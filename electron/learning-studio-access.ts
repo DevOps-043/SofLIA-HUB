@@ -25,6 +25,7 @@ const knownJoinUnavailableErrors: Record<string, string> = {
   'No se pudo verificar la organización': 'Learning no pudo consultar la organización de esta sesión. El administrador de Soflia debe revisar el servicio.',
 };
 const knownErrors: Record<string, string> = {
+  'La sesión ya tiene trabajo de participantes. Conserva el paquete vigente.': 'La sesión ya tiene trabajo de participantes. Conserva el paquete vigente.',
   [STUDIO_TUTOR_POLICY_REQUIRED]: STUDIO_TUTOR_POLICY_REQUIRED,
   [STUDIO_TUTOR_ROOM_CHANGED]: STUDIO_TUTOR_ROOM_CHANGED,
   [STUDIO_TUTOR_UNAVAILABLE]: STUDIO_TUTOR_UNAVAILABLE,
@@ -61,6 +62,8 @@ export async function requestLearningStudio(input: unknown, deps: { baseUrl: str
     const headers = {
       'Content-Type': 'application/json',
       'X-Soflia-Studio-Participation': '1',
+      'X-Soflia-Studio-Preparation': '1',
+      'X-Soflia-Studio-Documents': '1',
       'X-Soflia-Studio-Rooms': '1',
       [STUDIO_TUTOR_HEADER]: '1',
       Authorization: `Bearer ${identity.accessToken}`,
@@ -86,6 +89,7 @@ export async function requestLearningStudio(input: unknown, deps: { baseUrl: str
     }
     phase = 'respuesta';
     const result = studioResponseSchema.parse(await readLearningResponse(response, 2 * 1024 * 1024));
+    if (result.snapshot?.state.engine_preparation && !result.snapshot.can_manage) throw new Error('Preparación privada incompatible');
     if (result.tutor_answer && operation.type !== 'soflia_private') throw new Error('Respuesta de SofLIA incompatible');
     if (result.snapshot && (result.snapshot.session_id !== parsed.data.session_id || result.snapshot.user_id !== identity.userId)) throw new Error('Actor incompatible');
     if(result.recording_snapshot && (result.recording_snapshot.session_id!==parsed.data.session_id || result.recording_snapshot.user_id!==identity.userId))throw new Error('Archivo incompatible');

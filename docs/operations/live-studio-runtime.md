@@ -43,6 +43,12 @@ assets y firma están en `apps/web/src/features/live/studio*.ts` y `live-studio*
 La activación actual de Video SDK y el importador está publicada en `main` de
 Learning. Los pasos siguientes conservan la preparación y diagnóstico de Meeting.
 
+Las aulas híbridas programadas en Academy cargan la preparación y los documentos
+de la plantilla aprobada. El instructor consulta el plan y las notas en «Tu caja
+de herramientas» y elige qué documentos compartir. El participante recibe sus
+secciones en «Materiales». El transporte de Hub valida la sesión y el actor y
+descarta cualquier respuesta que incluya preparación privada para el participante.
+
 ## Prueba local de ambos paneles
 
 Ejecutar `npx vite --config test/manual/live-studio-runtime/vite.config.mts`. Abrir `http://127.0.0.1:4321/?actor=instructor` y `http://127.0.0.1:4321/?actor=alumno` en pestañas separadas. La fixture usa el mismo dominio y componentes con identidades explícitas de prueba, estado en memoria y notificaciones SSE. Sirve para probar interacción entre paneles sin credenciales; reiniciar el servidor elimina su estado. Solo escucha loopback y no se incluye en el empaquetado. No reemplaza el backend, RLS ni Realtime Supabase, y rechaza ingreso Zoom real.

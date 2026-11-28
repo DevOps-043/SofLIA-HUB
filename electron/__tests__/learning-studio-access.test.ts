@@ -30,6 +30,26 @@ describe('frontera HTTP del estudio', () => {
     expect(fetcher.mock.calls[0][1].headers['X-Soflia-Studio-Participation']).toBe('1');
     expect(fetcher.mock.calls[0][1].headers['X-Soflia-Studio-Rooms']).toBe('1');
   });
+  it('negocia preparación y documentos y descarta preparación privada para un participante', async () => {
+    const preparation = {
+      minutes: 15,
+      blocks: [{ id: 'inicio', purpose: 'Presentación', minutes: 15, explanation: 'Contexto', activity: 'Caso', criteria: ['Claridad'], practice_ids: [] }],
+      speaker_notes: [],
+    };
+    const state = { ...snapshot.state, engine_preparation: preparation };
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ snapshot: { ...snapshot, state, published_documents: [] } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ snapshot: { ...snapshot, state, can_manage: false } })));
+    expect(await requestLearningStudio(input, { ...deps, fetcher })).toMatchObject({
+      success: true, snapshot: { state: { engine_preparation: preparation } },
+    });
+    expect(fetcher.mock.calls[0][1].headers).toMatchObject({
+      'X-Soflia-Studio-Preparation': '1', 'X-Soflia-Studio-Documents': '1',
+    });
+    const denied = await requestLearningStudio(input, { ...deps, fetcher });
+    expect(denied).toMatchObject({ success: false });
+    expect(denied).not.toHaveProperty('snapshot');
+  });
   it('abre el instructor con API anterior estricta sin enviar el campo nuevo en JSON',async()=>{
     const legacyRequest=studioRequestSchema.omit({participation_version:true});
     expect(legacyRequest.safeParse({...input,participation_version:1}).success).toBe(false);

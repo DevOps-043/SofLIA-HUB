@@ -12,10 +12,6 @@ export const practiceCollaborationSchema=z.discriminatedUnion('mode',[
   z.object({mode:z.literal('teams'),team_size:z.number().int().min(2).max(50)}).strict(),
 ]);
 export const studioPracticeSchema=z.object({id,title:text(160),instructions:text(2000),collaboration:practiceCollaborationSchema.optional()}).strict();
-export const engineSessionManifestSchema=z.object({
-  version:z.literal(1),course_id:id,revision:text(100),scenes:z.array(scene).max(12),materials:z.array(material).max(20),
-  quizzes:z.array(quiz).max(20),practices:z.array(studioPracticeSchema).max(20),
-}).strict();
 export const engineConductionSchema = z.object({
   documents: z.array(engineSessionDocumentSchema).length(14).optional(),
   minutes: z.number().int().min(15).max(480),
@@ -48,6 +44,13 @@ export const engineConductionSchema = z.object({
     context.addIssue({ code: 'custom', path: ['speaker_notes'], message: 'Cada escena admite una sola nota del ponente.' });
   }
 });
+
+export const engineSessionManifestSchema = z.object({
+  version: z.literal(1), course_id: id, revision: text(100),
+  scenes: z.array(scene).max(12), materials: z.array(material).max(20),
+  quizzes: z.array(quiz).max(20), practices: z.array(studioPracticeSchema).max(20),
+  preparation: engineConductionSchema.optional(),
+}).strict();
 
 // Plantilla previa a la programación. Los archivos se resuelven en el servidor
 // desde el paquete autorizado antes de construir el manifiesto de impartición.
