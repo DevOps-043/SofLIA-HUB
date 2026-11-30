@@ -94,7 +94,7 @@ try {
     'integrated-browser/platform-types', 'integrated-browser/profile-scope',
     'integrated-browser/session-store', 'integrated-browser/session-checkpoint', 'integrated-browser/browser-history-store',
     'integrated-browser/resource-policy',
-    'integrated-browser/perception-state', 'integrated-browser/page-observation', 'integrated-browser/dom-limits',
+    'integrated-browser/perception-state', 'integrated-browser/page-observation', 'integrated-browser/page-interaction', 'integrated-browser/dom-limits',
     'integrated-browser/agent-world', 'integrated-browser/cdp-dom-snapshot',
     'integrated-browser/bookmark-store', 'integrated-browser/diagnostic-report',
     'integrated-browser/page-tools', 'integrated-browser/download-manager', 'main/shutdown-guard',

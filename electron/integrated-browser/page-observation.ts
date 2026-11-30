@@ -231,7 +231,7 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
   const measurements = new WeakMap();
   const sensitive = (el) => el && (el.matches?.('input,textarea,select,[contenteditable="true"],[contenteditable=""]') || el.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""]'));
   const measure = (el) => {
-    if (!(el instanceof Element)) return { visible: false, rect: { x: 0, y: 0, width: 0, height: 0 } };
+    if (el?.nodeType !== 1) return { visible: false, rect: { x: 0, y: 0, width: 0, height: 0 } };
     const cached = measurements.get(el);
     if (cached) return cached;
     const rect = el.getBoundingClientRect();
@@ -266,11 +266,12 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
     }
     return clean(el.getAttribute('alt') || el.getAttribute('title') || el.getAttribute('placeholder') || '');
   };
-  const scopeName = (scope, parent) => parent || (scope instanceof ShadowRoot ? 'shadow:' + clean(scope.host.tagName.toLowerCase() + '#' + (scope.host.id || ''), 100) : 'document');
+  const scopeName = (scope, parent) => parent || (scope.host ? 'shadow:' + clean(scope.host.tagName.toLowerCase() + '#' + (scope.host.id || ''), 100) : 'document');
+  const isHtmlTag = (el, tag) => el.localName === tag && el.namespaceURI === 'http://www.w3.org/1999/xhtml';
   const addControl = (el, scope, root) => {
     seen.add(el);
     const isField = sensitive(el);
-    const type = el instanceof HTMLInputElement ? clean(el.type, 40) : '';
+    const type = isHtmlTag(el, 'input') ? clean(el.type, 40) : '';
     let ref = identities.nodes.get(el);
     if (!ref) {
       ref = 'dom-' + identities.prefix + '-' + (++identities.next);
@@ -280,7 +281,7 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
     result.controls.push({
       ref, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') || '', name: label(el, root),
       text: isField || type === 'password' ? '' : clean(el.textContent), type,
-      href: el instanceof HTMLAnchorElement ? el.href : '', disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
+      href: isHtmlTag(el, 'a') ? el.href : '', disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
       checked: typeof el.checked === 'boolean' ? el.checked : null,
       rect: measure(el).rect, scope,
     });
@@ -294,7 +295,7 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
     if (links.length > limit) result.truncated = true;
     for (let i = 0; i < limit && !budgetExhausted(); i++) {
       const link = links[i];
-      if (!(link instanceof HTMLAnchorElement) || sensitive(link) || link.closest('[inert]') || link.getAttribute('aria-disabled') === 'true') continue;
+      if (!isHtmlTag(link, 'a') || sensitive(link) || link.closest('[inert]') || link.getAttribute('aria-disabled') === 'true') continue;
       if (link.protocol !== 'https:' && link.protocol !== 'http:') continue;
       if (![link.host + link.pathname, label(link, document), clean(link.innerText)].some(value => value.toLowerCase().includes(query))) continue;
       if (!link.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !link.getClientRects().length) continue;
@@ -307,7 +308,7 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
   }
   const walk = (root, scope = 'document', depth = 0) => {
     if (depth > 4) { result.truncated = true; return; }
-    const owner = root.ownerDocument || document;
+    const owner = root.ownerDocument || root;
     const walker = owner.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode()) && textLength < LIMITS.text && textNodesScanned < LIMITS.scanned) {

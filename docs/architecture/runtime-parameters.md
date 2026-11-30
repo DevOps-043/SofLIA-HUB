@@ -25,6 +25,16 @@ fragmento inmediato y vaciado al terminar. Puede añadirse una publicación fina
 con fuentes/imágenes; no es una cuota del transporte ni recorta el texto. No se
 crean timers para agrupar fragmentos. Fuente: `src/hooks/chat-processor/process-message.ts`.
 
+El chat OpenAI de computadora admite 24 rondas, con una acción local por ronda
+y un cierre adicional que resume la evidencia. Para el modelo, cada DOM se
+acota a 15 000 caracteres y se conservan las dos observaciones recientes. La
+lectura posterior a un enlace concede 250 ms para detectar el inicio de la carga
+y espera hasta seis segundos de estabilización. El registro de descargas espera
+hasta ocho segundos por el inicio y 45 segundos por el estado terminal de una
+transferencia identificada. Fuentes `src/services/openai-chat/send-message-stream.ts`,
+`src/services/gemini-chat/integrated-browser-tools.ts` y
+`src/services/gemini-chat/browser-download-tool.ts`.
+
 WhatsApp: un intento actual de conexión y un reintento programado por servicio.
 Backoff existente: `min(1000 * 2^intento, 30000)` ms, hasta cinco reintentos;
 timer con unref, revocado por desconexión/cambio de sesión. La carga SDK se difiere

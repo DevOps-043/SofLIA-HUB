@@ -4,7 +4,7 @@ import { createMainProcessEnvDefines, createPreloadEnvDefines, createPublicEnvDe
 const body = { model: 'gpt-6-luna', input: 'prueba', stream: true };
 describe('Contrato cerrado de inferencia OpenAI', () => {
   it('conserva el payload de herramientas del producto y lo copia', () => {
-    const input = { ...body, tools: [{ type: 'function', name: 'prueba', parameters: { type: 'object' }, strict: false }, { type: 'web_search' }, { type: 'file_search', vector_store_ids: ['ficticio'] }], reasoning: { effort: 'max' }, max_output_tokens: 32768, tool_choice: 'auto' };
+    const input = { ...body, tools: [{ type: 'function', name: 'prueba', parameters: { type: 'object' }, strict: false }, { type: 'web_search' }, { type: 'file_search', vector_store_ids: ['ficticio'] }], reasoning: { effort: 'max' }, max_output_tokens: 32768, tool_choice: 'auto', parallel_tool_calls: false };
     const parsed = validateOpenAIRequest(input); expect(parsed).toEqual(input); expect(parsed).not.toBe(input);
   });
   it.each([
@@ -13,6 +13,7 @@ describe('Contrato cerrado de inferencia OpenAI', () => {
     { ...body, tools: [{ type: 'computer' }] }, { ...body, tools: [{ type: 'mcp', server_url: 'https://ajeno.invalid' }] },
     { ...body, tools: [{ type: 'web_search', apiKey: 'secreto-ficticio' }] }, { ...body, reasoning: { effort: 'high', hidden: true } },
     { ...body, reasoning: { effort: ['high'] } }, { ...body, tool_choice: ['auto'] }, { ...body, tools: [{ type: ['web_search'] }] },
+    { ...body, parallel_tool_calls: 'false' },
   ])('rechaza capacidades/contratos ajenos %#', input => expect(() => validateOpenAIRequest(input)).toThrow());
   it('no evalúa getters ni acepta ciclos/prototipos', () => {
     const getter = vi.fn(); expect(() => validateOpenAIRequest(Object.defineProperty({ ...body }, 'model', { get: getter }))).toThrow(); expect(getter).not.toHaveBeenCalled();

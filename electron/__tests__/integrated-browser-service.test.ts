@@ -1848,6 +1848,14 @@ describe('IntegratedBrowserService', () => {
 
     contents.executeJavaScript.mockResolvedValueOnce({ ok: false, reason: 'referencia-vencida' });
     await expect(service.clickElement('dom-7')).rejects.toThrow(/vuelve a leer el DOM/i);
+    contents.sendInputEvent.mockClear();
+    contents.executeJavaScript.mockResolvedValueOnce({ ...target, occluded: true });
+    await expect(service.clickElement('dom-7')).rejects.toThrow('Otro elemento cubre el control');
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
+
+    contents.executeJavaScript.mockResolvedValueOnce(target).mockResolvedValueOnce({ ...target, href: 'https://mail.example/mensaje/2' });
+    await expect(service.clickElement('dom-7')).rejects.toThrow('El control cambió');
+    expect(contents.sendInputEvent).not.toHaveBeenCalled();
     service.detachWindow();
   });
 

@@ -36,6 +36,8 @@ const MAX_TOOL_ITERATIONS = 10;
  * usuario recibia un "he ejecutado las acciones" sobre una carpeta incompleta.
  */
 const MAX_TOOL_ITERATIONS_WITH_WORKSPACE = 20;
+const MAX_TOOL_ITERATIONS_WITH_COMPUTER = 24;
+const COMPUTER_RECOVERY_INSTRUCTION = 'El último resultado del navegador dejó un paso recuperable. Continúa desde la evidencia actual. Actualiza el DOM si cambió la página, consulta el registro de descargas si hay una transferencia pendiente o elige otro enlace oficial si la página confirma que el anterior falló. Evita repetir un clic de descarga. Si falta permiso o información esencial, explícalo sin continuar por otra vía.';
 const MAX_OUTPUT_TOKENS = 16384;
 /** Un documento HTML completo no cabe en 16k tokens de salida. */
 const MAX_OUTPUT_TOKENS_WITH_WORKSPACE = 32768;
@@ -118,7 +120,8 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
   const tools = buildTools(params, effort);
   const conWorkspace = Boolean(params.options?.activeSkill?.workspaceId);
   const bufferIteration = conWorkspace || params.computerActionTurn;
-  const maxIterations = conWorkspace ? MAX_TOOL_ITERATIONS_WITH_WORKSPACE : MAX_TOOL_ITERATIONS;
+  const maxIterations = params.computerActionTurn ? MAX_TOOL_ITERATIONS_WITH_COMPUTER
+    : conWorkspace ? MAX_TOOL_ITERATIONS_WITH_WORKSPACE : MAX_TOOL_ITERATIONS;
   const maxOutputTokens = conWorkspace ? MAX_OUTPUT_TOKENS_WITH_WORKSPACE : MAX_OUTPUT_TOKENS;
   const audio = await prepareAudioEvidence(options?.media ?? [], signal);
   const visual = projectVisualEvidence(options?.images ?? [], audio.remaining);
@@ -136,6 +139,8 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
   const stream = (async function* (): AsyncIterable<string> {
     let emittedText = false;
     let retriedWithoutAction = false;
+    let recoveredBrowserAction = false;
+    let retriedIncompleteResponse = false;
     if (params.prefixNotice) {
       emittedText = true;
       yield `${params.prefixNotice}\n\n`;
@@ -144,13 +149,17 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
       for (let iteration = 0; iteration <= maxIterations; iteration += 1) {
         if (signal?.aborted) return;
         const finalizing = iteration === maxIterations;
-        if (finalizing) input.push({ role: 'user', content: TOOL_BUDGET_FINAL_INSTRUCTION });
+        if (finalizing) {
+          input.push({ role: 'user', content: TOOL_BUDGET_FINAL_INSTRUCTION });
+          if (params.computerActionTurn) console.info('[OpenAIChat] Límite de rondas de computadora alcanzado.', { rounds: iteration, toolCalls: toolCalls.length });
+        }
         let iterationText = '';
+        let incompleteReason: 'max_output_tokens' | 'content_filter' | 'stream' | undefined;
 
         // Lo ya ejecutado se replica en cada peticion. Sin aligerarlo, escribir
         // un documento largo hace que su contenido viaje otra vez en cada
         // iteracion y el turno acaba topando el limite del proveedor.
-        if (iteration > 0) compactReplayedCalls(input);
+        if (iteration > 0) compactReplayedCalls(input, params.computerActionTurn === true);
 
         const outputItems: any[] = [];
         // El limite por minuto NO llega al abrir el stream: llega leyendolo, y
@@ -161,6 +170,7 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
         for (let intento = 0; ; intento += 1) {
           outputItems.length = 0;
           emitidoEnIntento = false;
+          let completed = false;
           // El canal visible a veces trae andamiaje interno del modelo (tokens
           // de control y el JSON de la llamada que el proveedor no separo en su
           // propio item). Eso es razonamiento y mecanica, no la respuesta.
@@ -173,7 +183,8 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
                 input,
                 max_output_tokens: maxOutputTokens,
                 stream: true,
-                ...(tools.length > 0 ? { tools, tool_choice: finalizing ? 'none' as const : 'auto' as const } : {}),
+                ...(tools.length > 0 ? { tools, tool_choice: finalizing ? 'none' as const : 'auto' as const,
+                  ...(params.computerActionTurn ? { parallel_tool_calls: false } : {}) } : {}),
                 ...(effort ? { reasoning: { effort } } : {}),
               },
               signal ? { signal } : undefined,
@@ -208,9 +219,14 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
                 continue;
               }
               if (event.type === 'response.completed') {
+                completed = true;
                 noteTokenUsage(params, event.response?.usage?.total_tokens);
               }
+              if (event.type === 'response.incomplete' && params.computerActionTurn) {
+                incompleteReason = event.response?.incomplete_details?.reason ?? 'stream';
+              }
             }
+            if (params.computerActionTurn && !completed) incompleteReason ??= 'stream';
             const safeTail = sanitizer.flush();
             if (safeTail) {
               if (bufferIteration) {
@@ -238,6 +254,18 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
             console.warn(`[OpenAIChat] limite del proveedor → reintento ${intento + 1} en ${espera}ms`);
             await sleepWithSignal(espera, signal);
           }
+        }
+
+        if (incompleteReason) {
+          console.info('[OpenAIChat] Inferencia de computadora incompleta.', { round: iteration + 1, reason: incompleteReason });
+          if (!finalizing && !retriedIncompleteResponse && incompleteReason !== 'content_filter') {
+            retriedIncompleteResponse = true;
+            input.push({ role: 'user', content: 'La generación anterior quedó incompleta. Retoma desde los resultados confirmados y emite sólo la siguiente acción necesaria o un cierre breve si ya hay evidencia suficiente.' });
+            continue;
+          }
+          yield incompleteReason === 'content_filter'
+            ? getPublicAiErrorMessage('safety') : `La generación terminó antes de poder verificar el encargo. ${computerActionIncompleteMessage(toolCalls)}`;
+          return;
         }
 
         const functionCalls = outputItems.filter((item) => item.type === 'function_call');
@@ -269,8 +297,14 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
             yield computerActionIncompleteMessage(toolCalls);
             return;
           }
+          if (params.computerActionTurn && !finalizing && !recoveredBrowserAction && hasRecoverableBrowserResult(toolCalls[toolCalls.length - 1])) {
+            recoveredBrowserAction = true;
+            input.push({ role: 'user', content: COMPUTER_RECOVERY_INSTRUCTION });
+            continue;
+          }
           if (iterationText) {
             emittedText = true;
+            if (params.computerActionTurn && finalizing) yield 'Se alcanzó el límite de acciones de este turno.\n\n';
             yield iterationText;
           }
           // Un turno cuyo canal visible solo traia andamiaje se queda sin texto
@@ -338,6 +372,15 @@ function promisesAction(text: string): boolean {
   return /^(?:(?:primero|ahora)[, ]+)?(?:voy a (?:abrir|buscar|descargar|navegar|revisar|comprobar)|abriré|buscaré|descargaré|revisaré|comprobaré)(?=\s|[,.!]|$)/u.test(normalized);
 }
 
+function hasRecoverableBrowserResult(last?: ToolCallInfo): boolean {
+  if (!last || !['navigate_integrated_browser', 'click_browser_element', 'read_browser_dom', 'inspect_browser_downloads'].includes(last.name)) return false;
+  try {
+    const result = JSON.parse(last.result || '{}');
+    return result.errorStage === 'target' || result.pageLoading === true
+      || result.downloadAttempt?.status === 'not-observed' || result.waitTimedOut === true && result.madeProgress === true;
+  } catch { return false; }
+}
+
 function computerActionIncompleteMessage(toolCalls: ToolCallInfo[]): string {
   const last = toolCalls[toolCalls.length - 1];
   if (!last) return 'No pude iniciar la acción en la computadora en este turno.';
@@ -360,8 +403,9 @@ function computerActionIncompleteMessage(toolCalls: ToolCallInfo[]): string {
  * sustituyen los valores voluminosos, y el propio marcador le dice al modelo
  * como recuperarlos.
  */
-function compactReplayedCalls(input: ResponseInput): void {
+function compactReplayedCalls(input: ResponseInput, computerActionTurn: boolean): void {
   dropStaleScreenshots(input);
+  if (computerActionTurn) dropStaleBrowserDom(input);
   fitInputBudget(input);
   for (const item of input as Array<{ type?: string; arguments?: string }>) {
     if (item?.type !== 'function_call' || typeof item.arguments !== 'string') continue;
@@ -382,6 +426,23 @@ function compactReplayedCalls(input: ResponseInput): void {
       aligerado = true;
     }
     if (aligerado) item.arguments = JSON.stringify(parsed);
+  }
+}
+
+/** Guarda la evidencia de las acciones anteriores y retira sus referencias DOM obsoletas. */
+function dropStaleBrowserDom(input: ResponseInput): void {
+  let recent = 0;
+  for (let index = input.length - 1; index >= 0; index -= 1) {
+    const item = input[index];
+    if (item.type !== 'function_call_output' || typeof item.output !== 'string') continue;
+    try {
+      const result = JSON.parse(item.output);
+      if (!result?.dom || !['integrated-browser-dom', 'integrated-browser-controller'].includes(result.source)) continue;
+      if (recent++ < 2) continue;
+      const { dom, ...evidence } = result;
+      item.output = JSON.stringify({ ...evidence, previousPage: { title: dom.title, url: dom.url },
+        observationNote: 'Observación anterior. Lee la pestaña activa para obtener referencias vigentes.' });
+    } catch { /* Las salidas sin JSON se conservan como llegaron. */ }
   }
 }
 
@@ -493,7 +554,13 @@ async function runFunctionCalls(
 ): Promise<number> {
   let ejecutadas = 0;
   for (const call of calls) {
-    if (!isKnownGeminiTool(call.name, params.options?.activeSkill)) continue;
+    if (params.options?.signal?.aborted) break;
+    if (!isKnownGeminiTool(call.name, params.options?.activeSkill) || (params.computerActionTurn && ejecutadas > 0)) {
+      input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify({
+        success: false, error: 'Esta llamada no se ejecutó. Elige una herramienta disponible a partir del resultado de la acción anterior.',
+      }) });
+      continue;
+    }
     const args = parseToolArguments(call.arguments);
     let output: unknown;
     let imagenes: string[] = [];

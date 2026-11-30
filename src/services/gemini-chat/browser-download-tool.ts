@@ -28,9 +28,18 @@ export async function inspectBrowserDownloads(args: Record<string, unknown>, sig
   if (!id) return JSON.stringify({ success: true, downloads: result.downloads?.slice(0, 10) ?? [], untrustedContent: true });
   const download = result.downloads?.find(record => record.id === id);
   if (!download) return JSON.stringify({ success: false, error: 'La descarga no está disponible en el perfil actual.' });
-  const final = args.wait === true && ACTIVE_STATES.has(download.state) ? await waitForDownload(download, signal) : download;
+  const waiting = args.wait === true && ACTIVE_STATES.has(download.state);
+  const final = waiting ? await waitForDownload(download, signal) : download;
   if (!final) return JSON.stringify({ success: false, error: 'La descarga dejó de estar disponible en el perfil actual.' });
-  return JSON.stringify({ success: true, download: final, completed: final.state === 'completed' && Boolean(final.savedPath), untrustedContent: true });
+  const waitTimedOut = waiting && ACTIVE_STATES.has(final.state);
+  return JSON.stringify({
+    success: true,
+    download: final,
+    completed: final.state === 'completed' && Boolean(final.savedPath),
+    waitTimedOut,
+    madeProgress: waitTimedOut && final.state === 'progressing' && final.receivedBytes > download.receivedBytes,
+    untrustedContent: true,
+  });
 }
 
 function waitForDownload(initial: BrowserDownloadRecord, signal?: AbortSignal): Promise<BrowserDownloadRecord | null> {

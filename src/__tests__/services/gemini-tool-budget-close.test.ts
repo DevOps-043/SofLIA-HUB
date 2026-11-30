@@ -6,7 +6,7 @@ vi.mock('../../services/gemini-chat/tool-dispatch', () => ({
 }));
 import { runAgenticLoop } from '../../services/gemini-chat/agentic-loop';
 import { collectStreamText } from '../../services/gemini-chat/streams';
-import { withToolTimeout } from '../../services/gemini-chat/resilience';
+import { assertGeminiCircuitClosed, resetGeminiResilienceState, withToolTimeout } from '../../services/gemini-chat/resilience';
 
 describe('cierre de Gemini en el límite', () => {
   it('timeout cancela el permiso antes de que una aprobación tardía pueda ejecutar', async () => {
@@ -16,6 +16,17 @@ describe('cierre de Gemini en el límite', () => {
       return await new Promise(resolve => signal.addEventListener('abort', () => resolve(false), { once: true }));
     }, 10)).rejects.toMatchObject({ name: 'TimeoutError' });
     expect(childSignal?.aborted).toBe(true);
+  });
+  it('los plazos de herramientas locales no abren el circuito del modelo', async () => {
+    resetGeminiResilienceState();
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await expect(withToolTimeout('herramienta local', signal => new Promise(resolve => {
+          signal.addEventListener('abort', resolve, { once: true });
+        }), 1)).rejects.toMatchObject({ name: 'TimeoutError' });
+      }
+      expect(assertGeminiCircuitClosed).not.toThrow();
+    } finally { resetGeminiResilienceState(); }
   });
   it.each([false, true])('procesa cierre y rechaza herramientas adicionales: %s', async insists => {
     dispatch.execute.mockReset();

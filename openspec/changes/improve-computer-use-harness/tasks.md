@@ -8,3 +8,4 @@
 - [x] 1.6 Restaurar los permisos guardados tras reiniciar y conservar la respuesta del turno cuando se abre el navegador.
 - [x] 1.7 Conservar la procedencia de descargas en pestañas nuevas, comprobar su inicio y retirar avisos DOM al terminar.
 - [x] 1.8 Independizar la lectura DOM de la captura, revelar enlaces fuera de vista y preservar la etapa y el motivo de fallo.
+- [x] 1.9 Verificar continuidad más allá de diez rondas, DOM acotado y navegación con clic físico en Electron.

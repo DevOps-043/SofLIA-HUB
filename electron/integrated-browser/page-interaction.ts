@@ -50,7 +50,7 @@ export function describeResolutionFailure(reason: BrowserElementFailureReason): 
 }
 
 /**
- * Localiza el elemento por referencia, lo desplaza al centro del viewport y
+ * Localiza el elemento por referencia, lo desplaza al viewport si hace falta y
  * devuelve su punto de impacto actual. Recalcular el rectangulo en el momento
  * del clic evita usar coordenadas de un snapshot que el scroll ya invalido.
  *
@@ -66,6 +66,13 @@ export async function resolveBrowserElement(contents: WebContents, ref: string):
     buildResolveScript(ref),
   ) as Record<string, unknown> | null;
   return normalizeResolution(raw, ref);
+}
+
+export function sendBrowserClick(contents: WebContents, x: number, y: number): void {
+  contents.focus();
+  contents.sendInputEvent({ type: 'mouseMove', x, y });
+  contents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, x, y });
+  contents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, x, y });
 }
 
 function normalizeResolution(raw: Record<string, unknown> | null, ref: string): BrowserElementResolution {
@@ -144,16 +151,30 @@ async function resolveViaCdp(contents: WebContents, ref: string): Promise<Browse
 const MEASURE_FUNCTION = `function () {
   const el = this;
   if (!el || !el.isConnected) return { ok: false, reason: 'referencia-vencida' };
-  try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch {}
+  try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch {}
   const rect = el.getBoundingClientRect();
   if (rect.width < 1 || rect.height < 1) return { ok: false, reason: 'oculto' };
   if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) {
     return { ok: false, reason: 'oculto' };
   }
-  let x = rect.left + rect.width / 2;
-  let y = rect.top + rect.height / 2;
-  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return { ok: false, reason: 'fuera-de-vista' };
-  let ventana = window;
+  let ventana = el.ownerDocument.defaultView;
+  if (!ventana) return { ok: false, reason: 'marco-aislado' };
+  let x = Math.round((Math.max(0, rect.left) + Math.min(ventana.innerWidth, rect.right)) / 2);
+  let y = Math.round((Math.max(0, rect.top) + Math.min(ventana.innerHeight, rect.bottom)) / 2);
+  if (x < 0 || y < 0 || x >= ventana.innerWidth || y >= ventana.innerHeight) return { ok: false, reason: 'fuera-de-vista' };
+  const covered = (element, px, py) => {
+    let target = element;
+    let root = target.getRootNode();
+    while (root.host) {
+      const hit = root.elementFromPoint(px, py);
+      if (!hit || (hit !== target && !target.contains(hit))) return true;
+      target = root.host;
+      root = target.getRootNode();
+    }
+    const hit = target.ownerDocument.elementFromPoint(px, py);
+    return !hit || (hit !== target && !target.contains(hit));
+  };
+  let occluded = covered(el, x, y);
   let guardia = 0;
   while (ventana !== ventana.top && guardia < 16) {
     guardia += 1;
@@ -161,17 +182,14 @@ const MEASURE_FUNCTION = `function () {
     try { marco = ventana.frameElement; } catch { return { ok: false, reason: 'marco-aislado' }; }
     if (!marco) return { ok: false, reason: 'marco-aislado' };
     const caja = marco.getBoundingClientRect();
-    x += caja.left;
-    y += caja.top;
+    x += caja.left + marco.clientLeft;
+    y += caja.top + marco.clientTop;
     ventana = ventana.parent;
+    if (covered(marco, x, y)) occluded = true;
   }
+  if (ventana !== ventana.top) return { ok: false, reason: 'marco-aislado' };
   x = Math.round(x);
   y = Math.round(y);
-  let occluded = false;
-  try {
-    const hit = el.ownerDocument.elementFromPoint(Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2));
-    occluded = !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
-  } catch {}
   const clean = (value) => String(value || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
   const editable = !!el.matches && el.matches('input,textarea,select,[contenteditable="true"],[contenteditable=""]');
   const type = clean(el.type);
@@ -192,36 +210,7 @@ function buildResolveScript(ref: string): string {
   return `(() => {
   const registry = window[${JSON.stringify(BROWSER_REF_REGISTRY_KEY)}];
   if (!registry || typeof registry.get !== 'function') return { ok: false, reason: 'sin-registro' };
-  const el = registry.get(${JSON.stringify(ref)});
-  if (!el || !el.isConnected) return { ok: false, reason: 'referencia-vencida' };
-  try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch {}
-  const rect = el.getBoundingClientRect();
-  if (rect.width < 1 || rect.height < 1) return { ok: false, reason: 'oculto' };
-  if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) {
-    return { ok: false, reason: 'oculto' };
-  }
-  const x = Math.round(rect.left + rect.width / 2);
-  const y = Math.round(rect.top + rect.height / 2);
-  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return { ok: false, reason: 'fuera-de-vista' };
-  let occluded = false;
-  try {
-    const hit = document.elementFromPoint(x, y);
-    occluded = !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
-  } catch {}
-  const clean = (value) => String(value || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
-  const editable = !!el.matches && el.matches('input,textarea,select,[contenteditable="true"],[contenteditable=""]');
-  const type = el instanceof HTMLInputElement ? clean(el.type) : '';
-  return {
-    ok: true,
-    tag: (el.tagName || '').toLowerCase(),
-    role: clean(el.getAttribute && el.getAttribute('role')),
-    name: clean((el.getAttribute && el.getAttribute('aria-label')) || el.title || (type === 'password' ? '' : el.textContent)),
-    type,
-    href: el instanceof HTMLAnchorElement ? String(el.href || '').slice(0, 500) : '',
-    disabled: !!el.disabled || (el.getAttribute && el.getAttribute('aria-disabled') === 'true'),
-    editable,
-    x, y, occluded,
-  };
+  return (${MEASURE_FUNCTION}).call(registry.get(${JSON.stringify(ref)}));
 })()`;
 }
 

@@ -4,6 +4,7 @@ import { integratedBrowserService } from '../integrated-browser-service';
 import { inspectBrowserDownloads, observeNewBrowserDownloads, type BrowserDownloadAttempt } from './browser-download-tool';
 import { normalizeBrowserLinkQuery } from '../../shared/browser-navigation';
 import { sanitizeObservedUrl } from '../../shared/browser-observed-url';
+import { sleepWithSignal } from './resilience';
 import {
   MEDIA_BUDGET,
   buildPlaybackWindow,
@@ -16,12 +17,10 @@ import type {
   IntegratedBrowserObservationResponse,
 } from '../integrated-browser-service';
 
-const MAX_TOOL_TEXT = 16_000;
-const MAX_TOOL_HEADINGS = 60;
-const MAX_TOOL_LANDMARKS = 40;
-const MAX_TOOL_CONTROLS = 120;
-const MAX_TOOL_FRAMES = 20;
-const MAX_TOOL_IMAGES = 16;
+const MAX_DOM_RESULT_CHARS = 15_000;
+const MAX_COMPACT_CONTROLS_CHARS = 9_000;
+const ACTION_NAVIGATION_WAIT_MS = 6_000;
+const LINK_OBSERVATION_GRACE_MS = 250;
 const MAX_DOCUMENT_CHUNK = 16_000;
 
 /**
@@ -130,11 +129,12 @@ export async function executeIntegratedBrowserTool(
         success: true,
         navigated: true,
         url: sanitizeObservedUrl(navigation.state.url),
+        pageLoading: isPageLoading(navigation) || undefined,
         errorStage: 'dom',
         domUnavailable: describeDomError(navigation),
       });
     }
-    return serializeObservation(navigation);
+    return serializeObservation(navigation, 'dom', { navigated: true });
   }
 
   if (toolName === 'click_browser_element') {
@@ -152,11 +152,18 @@ export async function executeIntegratedBrowserTool(
     }
     signal?.throwIfAborted();
     const result = review.requireFullAccess ? await api.clickElement(ref, true) : await api.clickElement(ref);
-    if (!result.success) return failure(result.error || 'No fue posible hacer clic en el elemento indicado.', 'interaction');
-    const downloadAttempt = previousDownloads && await observeNewBrowserDownloads(previousDownloads, signal);
-    const observation = await readDomAfterAction();
     signal?.throwIfAborted();
-    return serializeInteraction(result, observation, downloadAttempt && { ...downloadAttempt, sourcePage: review.sourcePage });
+    if (!result.success) return JSON.stringify({
+      success: false,
+      error: result.error || 'No fue posible hacer clic en el elemento indicado.',
+      errorStage: 'interaction',
+      target: { ref, href: review.href || undefined },
+      untrustedContent: true,
+    });
+    const downloadAttempt = previousDownloads && await observeNewBrowserDownloads(previousDownloads, signal);
+    const observation = await readDomAfterAction(signal, previousDownloads ? undefined : review.href && review.sourcePage);
+    signal?.throwIfAborted();
+    return serializeInteraction(result, observation, downloadAttempt && { ...downloadAttempt, sourcePage: review.sourcePage }, review.sourcePage);
   }
 
   if (toolName === 'type_in_browser_element') {
@@ -180,7 +187,7 @@ export async function executeIntegratedBrowserTool(
       ? await api.typeInElement(ref, args.text, submit, true)
       : await api.typeInElement(ref, args.text, submit);
     if (!result.success) return failure(result.error || 'No fue posible escribir en el campo indicado.');
-    return serializeInteraction(result, await readDomAfterAction());
+    return serializeInteraction(result, await readDomAfterAction(signal));
   }
 
   if (toolName === 'scroll_integrated_browser') {
@@ -201,7 +208,7 @@ export async function executeIntegratedBrowserTool(
       : undefined;
     const result = await api.scrollView(direction, amount);
     if (!result.success) return failure(result.error || 'No fue posible desplazar la página.');
-    return serializeObservation(await readDomAfterAction());
+    return serializeObservation(await readDomAfterAction(signal));
   }
 
   if (toolName === 'go_back_integrated_browser') {
@@ -209,7 +216,7 @@ export async function executeIntegratedBrowserTool(
     if (visible) return visible;
     const result = await api.goBack();
     if (!result.success) return failure(result.error || 'No fue posible volver a la página anterior.');
-    return serializeObservation(await readDomAfterAction());
+    return serializeObservation(await readDomAfterAction(signal));
   }
 
   return failure('Herramienta de navegador no reconocida.');
@@ -322,7 +329,7 @@ async function requireVisibleBrowser(action: string): Promise<string | null> {
   return null;
 }
 
-async function reviewBrowserClick(ref: string, reason: unknown): Promise<{ error: string } | { requireFullAccess: boolean; sourcePage: string }> {
+async function reviewBrowserClick(ref: string, reason: unknown): Promise<{ error: string } | { requireFullAccess: boolean; sourcePage: string; href: string }> {
   const cached = await integratedBrowserService.getDomObservation(false);
   if (!cached.success) return { error: failure(describeDomError(cached), 'dom') };
   const observation = cached.observation ? cached : await integratedBrowserService.getDomObservation();
@@ -330,16 +337,16 @@ async function reviewBrowserClick(ref: string, reason: unknown): Promise<{ error
   const control = observation.observation?.dom.controls.find((candidate) => candidate.ref === ref);
   if (!control) return { error: failure('La referencia del control ya no está disponible. Vuelve a leer el DOM antes de actuar.', 'target') };
   const sourcePage = observation.observation.dom.url;
-  const label = [control?.name, control?.text, control?.type].filter(Boolean).join(' ').trim();
-  if (!label || !DESTRUCTIVE_CONTROL_PATTERN.test(label)) return { requireFullAccess: false, sourcePage };
-  if (await isFullComputerAccess()) return { requireFullAccess: true, sourcePage };
+  const label = [control.name, control.text, control.type].filter(Boolean).join(' ').trim();
+  if (!label || !DESTRUCTIVE_CONTROL_PATTERN.test(label)) return { requireFullAccess: false, sourcePage, href: sanitizeObservedUrl(control.href) };
+  if (await isFullComputerAccess()) return { requireFullAccess: true, sourcePage, href: '' };
 
   const motive = typeof reason === 'string' && reason.trim() ? `\nMotivo: ${reason.trim().slice(0, 200)}` : '';
   const confirmed = await requestUserConfirmation(
     'click_browser_element',
     `Hacer clic en un control con efecto irreversible dentro del navegador integrado.\nControl: ${label.slice(0, 160)}${motive}`,
   );
-  return confirmed ? { requireFullAccess: false, sourcePage } : { error: failure('Acción cancelada por el usuario.') };
+  return confirmed ? { requireFullAccess: false, sourcePage, href: '' } : { error: failure('Acción cancelada por el usuario.') };
 }
 
 function readRef(value: unknown): string | null {
@@ -357,6 +364,7 @@ function serializeInteraction(
   result: IntegratedBrowserInteractionResponse,
   observation: IntegratedBrowserObservationResponse,
   downloadAttempt?: BrowserDownloadAttempt & { sourcePage: string },
+  sourcePage?: string,
 ): string {
   const dom = readObservationDom(observation);
   return JSON.stringify({
@@ -366,9 +374,12 @@ function serializeInteraction(
     warning: result.warning ?? undefined,
     observedAt: observation.observation?.capturedAt,
     tabId: observation.observation?.tabId,
+    url: sanitizeObservedUrl(dom?.url || observation.state?.url) || undefined,
+    destinationChanged: sourcePage && dom ? sourcePage !== dom.url : undefined,
+    pageLoading: isPageLoading(observation) || undefined,
     downloadAttempt,
     dom: dom ?? undefined,
-    errorStage: dom ? undefined : 'dom',
+    errorStage: dom ? undefined : observation.state?.error ? 'navigation' : 'dom',
     domUnavailable: dom ? undefined : describeDomError(observation),
     untrustedContent: true,
   });
@@ -385,13 +396,14 @@ function describeTarget(target?: BrowserElementTargetSummary): Record<string, un
   };
 }
 
-function serializeObservation(result: IntegratedBrowserObservationResponse, errorStage: 'dom' | 'interaction' = 'dom'): string {
+function serializeObservation(result: IntegratedBrowserObservationResponse, errorStage: 'dom' | 'interaction' = 'dom', extra?: { navigated: boolean }): string {
   const dom = readObservationDom(result);
-  if (!dom) return failure(describeDomError(result), errorStage);
+  if (!dom) return JSON.stringify({ success: false, error: describeDomError(result), errorStage, pageLoading: isPageLoading(result) || undefined });
 
   return JSON.stringify({
     success: true,
     source: 'integrated-browser-dom',
+    ...extra,
     observedAt: result.observation!.capturedAt,
     tabId: result.observation!.tabId,
     dom,
@@ -399,39 +411,83 @@ function serializeObservation(result: IntegratedBrowserObservationResponse, erro
   });
 }
 
-function readDomAfterAction(): Promise<IntegratedBrowserObservationResponse> {
-  return integratedBrowserService.getDomObservation().catch(() => ({
-    success: false,
-    error: 'Se perdió la conexión con el navegador al leer el DOM posterior.',
-  }));
+async function readDomAfterAction(signal?: AbortSignal, sourceLinkPage?: string): Promise<IntegratedBrowserObservationResponse> {
+  const deadline = Date.now() + ACTION_NAVIGATION_WAIT_MS;
+  try {
+    let result = await integratedBrowserService.getDomObservation();
+    if (sourceLinkPage && result.observation?.dom.url === sourceLinkPage && !result.state?.isLoading && !result.state?.error) {
+      // Chromium puede publicar el inicio del enlace después del acuse de entrada.
+      await sleepWithSignal(LINK_OBSERVATION_GRACE_MS, signal);
+      result = await integratedBrowserService.getDomObservation();
+    }
+    while (isPageLoading(result) && Date.now() < deadline) {
+      await sleepWithSignal(250, signal);
+      const current = await integratedBrowserService.getState();
+      result = current.state?.isLoading ? { ...current, observation: null } : await integratedBrowserService.getDomObservation();
+    }
+    signal?.throwIfAborted();
+    return result;
+  } catch {
+    signal?.throwIfAborted();
+    return { success: false, error: 'Se perdió la conexión con el navegador al leer el DOM posterior.' };
+  }
 }
 
 function describeDomError(result: IntegratedBrowserObservationResponse): string {
   if (result.observationStatus?.enabled === false) return 'La percepción del navegador está pausada.';
-  return result.observationError || result.error || 'No fue posible obtener el DOM de la pestaña activa.';
+  if (isPageLoading(result)) return 'La pestaña sigue cargando. Vuelve a leer el DOM cuando termine.';
+  return result.state?.error || result.observationError || result.error || 'No fue posible obtener el DOM de la pestaña activa.';
 }
 
-function readObservationDom(result: IntegratedBrowserObservationResponse): BrowserDomSnapshot | null {
-  if (!result.success || !result.state?.isVisible || !result.observation) return null;
+function isPageLoading(result: IntegratedBrowserObservationResponse): boolean {
+  return result.observationStatus?.enabled !== false && result.state?.isLoading === true && !result.state.error;
+}
+
+function readObservationDom(result: IntegratedBrowserObservationResponse) {
+  if (!result.success || !result.state?.isVisible || result.state.isLoading || result.state.error || !result.observation) return null;
   return compactDom(result.observation.dom);
 }
 
-function compactDom(dom: BrowserDomSnapshot): BrowserDomSnapshot {
-  return {
-    ...dom,
-    text: dom.text.slice(0, MAX_TOOL_TEXT),
-    headings: dom.headings.slice(0, MAX_TOOL_HEADINGS),
-    landmarks: dom.landmarks.slice(0, MAX_TOOL_LANDMARKS),
-    controls: dom.controls.slice(0, MAX_TOOL_CONTROLS),
-    images: (dom.images ?? []).slice(0, MAX_TOOL_IMAGES),
-    frames: dom.frames.slice(0, MAX_TOOL_FRAMES),
-    truncated: dom.truncated
-      || dom.text.length > MAX_TOOL_TEXT
-      || dom.headings.length > MAX_TOOL_HEADINGS
-      || dom.landmarks.length > MAX_TOOL_LANDMARKS
-      || dom.controls.length > MAX_TOOL_CONTROLS
-      || dom.frames.length > MAX_TOOL_FRAMES,
+function compactDom(dom: BrowserDomSnapshot) {
+  if (JSON.stringify(dom).length <= MAX_DOM_RESULT_CHARS) return dom;
+
+  const compact = {
+    title: dom.title, url: dom.url, language: dom.language, viewport: dom.viewport,
+    text: '', headings: [] as typeof dom.headings, landmarks: [] as typeof dom.landmarks,
+    frames: [] as typeof dom.frames, images: [] as typeof dom.images,
+    matchedLinkRef: dom.matchedLinkRef,
+    controls: [] as Array<Partial<BrowserDomSnapshot['controls'][number]>>,
+    truncated: true,
   };
+  // Reservar primero las referencias: perder todo el DOM inutiliza el siguiente clic.
+  const matched = dom.controls.find(item => item.ref === dom.matchedLinkRef);
+  const controls = matched ? [matched, ...dom.controls.filter(item => item !== matched)] : dom.controls;
+  for (const { ref, tag, role, name, text, type, href, disabled, checked, scope } of controls) {
+    compact.controls.push({ ref, tag, role, name, text: text === name ? undefined : text,
+      type: type || undefined, href: href || undefined, disabled, checked, scope });
+    if (JSON.stringify(compact.controls).length <= MAX_COMPACT_CONTROLS_CHARS) continue;
+    compact.controls.pop();
+    break;
+  }
+  // Acotar también el texto serializado para comillas y caracteres de control.
+  compact.text = dom.text.slice(0, 3_500);
+  while (compact.text && JSON.stringify(compact).length > MAX_DOM_RESULT_CHARS) {
+    compact.text = compact.text.slice(0, Math.floor(compact.text.length / 2));
+  }
+  appendDomItems(compact.headings, dom.headings);
+  appendDomItems(compact.images, dom.images ?? []);
+  appendDomItems(compact.landmarks, dom.landmarks);
+  appendDomItems(compact.frames, dom.frames);
+  return compact;
+
+  function appendDomItems<T>(output: T[], entries: T[]) {
+    for (const entry of entries) {
+      output.push(entry);
+      if (JSON.stringify(compact).length <= MAX_DOM_RESULT_CHARS) continue;
+      output.pop();
+      break;
+    }
+  }
 }
 
 function failure(error: string, errorStage?: 'navigation' | 'dom' | 'target' | 'interaction' | 'download-observation'): string {

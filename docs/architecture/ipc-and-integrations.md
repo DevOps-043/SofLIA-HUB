@@ -22,6 +22,8 @@ identidad main y sujeto Lia nativo, con revocación A/B/A/navegación. Los IDs n
 conceden autoridad por sí mismos. No admite URL/headers/endpoints arbitrarios ni
 ejecución de herramientas locales en main; el dispatcher/HITL actual se conserva.
 Detalles de [credenciales y límites](../security/security-and-privacy.md#inferencia-openai-nativa).
+El contrato admite `parallel_tool_calls` como booleano. El chat de computadora
+lo desactiva para que cada acción use la evidencia de la anterior.
 
 Los [23 canales Desktop Agent](../security/desktop-agent-ipc.md) validan fuente,
 sesión y tuplas cerradas. Efectos requieren revisión nativa; lecturas/controles

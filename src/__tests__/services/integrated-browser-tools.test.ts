@@ -3,6 +3,7 @@ import { executeIntegratedBrowserTool } from '../../services/gemini-chat/integra
 import { buildModelTools } from '../../services/gemini-chat/model-config';
 import { setConfirmationHandler } from '../../services/computer-use/confirmation';
 import * as permissions from '../../services/computer-use/permissions';
+import { prepareToolResult } from '../../services/gemini-chat/tool-result-payload';
 
 function observation() {
   return {
@@ -103,6 +104,24 @@ describe('herramientas deterministas del navegador integrado', () => {
     expect(api.clickElement).not.toHaveBeenCalled();
     expect(api.scrollView).not.toHaveBeenCalled();
     expect(result).toMatchObject({ success: true, dom: { matchedLinkRef: 'dom-1' } });
+  });
+
+  it('conserva el DOM útil en el payload real del modelo cuando la página es grande', async () => {
+    const api = installBrowserApi();
+    const current = observation();
+    const { dom } = current.observation;
+    dom.text = 'Contenido abundante "citado". '.repeat(800);
+    const link = { ...dom.controls[0], ref: 'dom-descarga', href: 'https://example.com/archivo.zip' };
+    dom.controls = [...Array.from({ length: 120 }, (_, index) => ({ ...dom.controls[0], ref: `dom-${index}`,
+      name: `Enlace ${index}`, text: 'a'.repeat(220), href: `https://example.com/${'ruta/'.repeat(40)}${index}` })), link];
+    api.getObservation.mockResolvedValueOnce({ ...current, observation: { ...current.observation,
+      dom: { ...dom, matchedLinkRef: link.ref } } });
+
+    const observed = await executeIntegratedBrowserTool('scroll_integrated_browser', { find_link: 'archivo.zip' });
+    const modelResult = JSON.parse(prepareToolResult(observed).text);
+    expect(modelResult.dom).toMatchObject({ title: 'Repositorio', matchedLinkRef: link.ref, truncated: true });
+    expect(modelResult.dom.controls).toContainEqual(expect.objectContaining({ ref: link.ref, href: link.href }));
+    expect(modelResult.dom.controls.length).toBeGreaterThan(1);
   });
 
   it('IBT-012: read_active_document devuelve el documento activo con identidad y paginación', async () => {
@@ -226,6 +245,21 @@ describe('herramientas deterministas del navegador integrado', () => {
     expect(api.onDownloadsChanged.mock.results[0].value).toHaveBeenCalledOnce();
   });
 
+  it('distingue el fin de la espera del fin de una transferencia que sigue avanzando', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const id = '1eb01ba1-65e4-4762-80f2-fa30f9000fd9';
+      const record = { id, filename: 'prueba.txt', state: 'progressing', receivedBytes: 1 };
+      api.listDownloads.mockResolvedValueOnce({ success: true, downloads: [record] })
+        .mockResolvedValueOnce({ success: true, downloads: [{ ...record, receivedBytes: 10 }] });
+      const operation = executeIntegratedBrowserTool('inspect_browser_downloads', { download_id: id, wait: true });
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(JSON.parse(await operation)).toMatchObject({ completed: false, waitTimedOut: true, madeProgress: true, download: { id, receivedBytes: 10 } });
+      expect(api.onDownloadsChanged.mock.results[0].value).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('un clic de descarga espera el registro nuevo y conserva el resultado aunque cambie el DOM', async () => {
     const api = installBrowserApi();
     const previous = { id: 'anterior', filename: 'anterior.zip', state: 'completed' };
@@ -279,6 +313,26 @@ describe('herramientas deterministas del navegador integrado', () => {
       untrustedContent: true,
     });
     Reflect.deleteProperty(window, 'desktopAgent');
+  });
+
+  it('espera al documento de destino y no entrega las referencias de la página anterior', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const source = observation();
+      const loading = { success: true, state: { isVisible: true, isLoading: true } };
+      const destination = observation();
+      destination.observation.dom.url = 'https://github.com/example/descargas';
+      destination.observation.dom.title = 'Descargas';
+      api.getObservation.mockResolvedValueOnce(source).mockResolvedValueOnce(source)
+        .mockResolvedValueOnce(loading).mockResolvedValueOnce(destination);
+      api.getState.mockResolvedValueOnce(source).mockResolvedValueOnce(loading).mockResolvedValueOnce(destination);
+
+      const operation = executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1' });
+      await vi.advanceTimersByTimeAsync(750);
+      expect(JSON.parse(await operation)).toMatchObject({ success: true, destinationChanged: true, dom: { title: 'Descargas' } });
+      expect(api.clickElement).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
   });
 
   it('renueva el DOM para revisar un clic y lo bloquea si la referencia ya no existe', async () => {

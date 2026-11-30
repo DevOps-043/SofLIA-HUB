@@ -72,3 +72,15 @@ El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todav�
 #### Scenario: Cierre de la indicación de un control DOM
 - **WHEN** el clic o la escritura terminan o detectan un control inválido
 - **THEN** se retira su indicación visual sin cerrar una indicación posterior de otra tarea
+
+#### Scenario: Página con más controles que el presupuesto de contexto
+- **WHEN** la observación del navegador excede el tamaño de una respuesta de herramienta
+- **THEN** el modelo conserva un DOM acotado con referencias utilizables y recibe el enlace revelado explícitamente aunque esté al final de la página
+
+#### Scenario: Un clic abre una página que tarda en cargar
+- **WHEN** el clic termina y el navegador sigue cargando el documento activo
+- **THEN** la herramienta espera de forma acotada y devuelve el DOM del destino o indica que sigue cargando. El clic sólo se envía una vez
+
+#### Scenario: Tarea de computadora con recuperación y pasos pendientes
+- **WHEN** el chat OpenAI necesita más de diez rondas para recuperar la navegación y verificar el resultado
+- **THEN** dispone de un presupuesto de 24 rondas con acciones secuenciales. Si el modelo intenta cerrar tras un fallo recuperable, el arnés ofrece una continuación acotada que conserva el contexto y respeta las decisiones de usuario y sitio

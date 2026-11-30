@@ -372,6 +372,58 @@ describe('turno de OpenAI con espacio de trabajo', () => {
     expect(openAiMocks.create).toHaveBeenCalledTimes(7);
   });
 
+  it('continúa más allá de diez rondas y conserva la evidencia de descarga al recortar el DOM', async () => {
+    const steps = [
+      ['click_browser_element', { ref: 'paquete', wait_for_download: true }],
+      ...Array.from({ length: 10 }, () => ['read_browser_dom', {}]),
+      ['inspect_browser_downloads', { download_id: 'transferencia', wait: true }],
+      ['move_item', { source_path: 'Descargas/prueba.txt', destination_path: 'Escritorio/prueba.txt', no_overwrite: true }],
+      ['get_file_info', { path: 'Escritorio/prueba.txt' }],
+    ] as Array<[string, Record<string, unknown>]>;
+    steps.forEach(([name, args], index) => openAiMocks.create.mockReturnValueOnce(toolCallStream(name, args, `paso-${index}`)));
+    dispatch.execute.mockImplementation(async (name) => ({ functionResponse: { name, response: {
+      success: true,
+      ...(name === 'click_browser_element' || name === 'read_browser_dom' ? { source: 'integrated-browser-dom', dom: { title: 'Descargas', controls: [{ ref: 'vieja' }] } } : {}),
+      ...(name === 'click_browser_element' ? { downloadAttempt: { status: 'observed', candidates: [{ id: 'transferencia' }] } } : {}),
+    } } }));
+    openAiMocks.create.mockReturnValueOnce(textStream('Archivo verificado en el Escritorio.'));
+
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toBe('Archivo verificado en el Escritorio.');
+    expect(dispatch.execute.mock.calls.map(([name, args]) => [name, args])).toEqual(steps);
+    const lastRequest = openAiMocks.create.mock.lastCall?.[0];
+    expect(lastRequest).toMatchObject({ tool_choice: 'auto', parallel_tool_calls: false });
+    const firstAction = lastRequest.input.find((item: { type?: string; call_id?: string }) => item.type === 'function_call_output' && item.call_id === 'paso-0');
+    expect(JSON.parse(firstAction.output)).toMatchObject({ previousPage: { title: 'Descargas' }, downloadAttempt: { candidates: [{ id: 'transferencia' }] } });
+    expect(JSON.parse(firstAction.output)).not.toHaveProperty('dom');
+  });
+
+  it('reanuda el trabajo una vez si el modelo intenta cerrar con una referencia vencida', async () => {
+    openAiMocks.create.mockReturnValueOnce(toolCallStream('click_browser_element', { ref: 'vieja' }))
+      .mockReturnValueOnce(textStream('No pude seguir navegando.'))
+      .mockReturnValueOnce(toolCallStream('read_browser_dom', {}, 'recuperar'))
+      .mockReturnValueOnce(textStream('Ya pude leer la página.'));
+    dispatch.execute.mockImplementationOnce(async (name, args, _options, calls) => {
+      const response = { success: false, errorStage: 'target' };
+      calls.push({ name, args, result: JSON.stringify(response) });
+      return { functionResponse: { name, response } };
+    });
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toBe('Ya pude leer la página.');
+    expect(dispatch.execute.mock.calls.map(([name]) => name)).toEqual(['click_browser_element', 'read_browser_dom']);
+  });
+
+  it('no ejecuta acciones de una generación incompleta y reintenta desde la última evidencia', async () => {
+    openAiMocks.create.mockReturnValueOnce((async function* () {
+      yield { type: 'response.output_item.done', item: { type: 'function_call', name: 'move_item', arguments: '{}', call_id: 'incompleta' } };
+      yield { type: 'response.incomplete', response: { incomplete_details: { reason: 'max_output_tokens' } } };
+    })()).mockReturnValueOnce(toolCallStream('inspect_browser_downloads', {}, 'lectura'))
+      .mockReturnValueOnce(textStream('Transferencia pendiente.'));
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toBe('Transferencia pendiente.');
+    expect(dispatch.execute.mock.calls.map(([name]) => name)).toEqual(['inspect_browser_downloads']);
+  });
+
   it('explica qué falló si OpenAI termina sin texto después de un intento visual', async () => {
     openAiMocks.create.mockReturnValueOnce(toolCallStream('use_computer', { task: 'Abre un sitio' }))
       .mockReturnValueOnce(textStream(''));

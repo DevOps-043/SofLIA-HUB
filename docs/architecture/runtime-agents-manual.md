@@ -323,9 +323,23 @@ fragmento de su etiqueta o ruta con `scroll_integrated_browser` y `find_link`.
 `click_browser_element` con `wait_for_download` espera hasta
 ocho segundos por registros nuevos y devuelve la página observada después del
 clic. Los registros son candidatos que se verifican por archivo y origen.
-`inspect_browser_downloads` confirma el estado y la ruta al completarse. Un
-rechazo del sitio orienta la búsqueda de otra opción oficial. La guía visual
-del clic o la escritura se retira al finalizar esa acción.
+Si el clic inicia una navegación, la lectura posterior espera hasta seis
+segundos y señala una carga pendiente. `inspect_browser_downloads` confirma
+el estado y la ruta al completarse. Si vence la espera y avanzaron los bytes,
+el agente puede esperar el mismo identificador. Tras un movimiento solicitado,
+comprueba el destino por su ruta. Un rechazo del sitio orienta la búsqueda de
+otra opción oficial. La indicación visual se retira al terminar la acción.
+
+El turno de computadora de OpenAI dispone de 24 rondas y ejecuta una acción
+local por inferencia. Una generación interrumpida puede reanudarse desde el
+último resultado confirmado. Un cierre anticipado tras un resultado recuperable
+permite una continuación acotada. Al alcanzar el límite, el chat indica el
+corte y resume el estado con las herramientas desactivadas.
+
+El DOM que cruza al modelo reserva espacio para los controles y el enlace
+revelado. El contexto del turno conserva las dos últimas observaciones DOM
+completas y retiene los estados de descarga de las anteriores. Los plazos de
+herramientas locales se gestionan de forma independiente del circuito de inferencia.
 
 Antes de la primera captura supervisada, main espera un viewport publicado por
 el renderer tras dibujar los controles del agente. Republicar la misma

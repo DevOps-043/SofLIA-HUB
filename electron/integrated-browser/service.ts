@@ -89,7 +89,7 @@ import {
 import { runInAgentWorldOn } from './agent-world';
 import { IntegratedBrowserBootstrap } from './browser-bootstrap';
 import { collectIntegratedBrowserDom } from './page-observation';
-import { describeResolutionFailure, resolveBrowserElement, type BrowserElementTarget } from './page-interaction';
+import { describeResolutionFailure, resolveBrowserElement, sendBrowserClick, type BrowserElementTarget } from './page-interaction';
 import { IntegratedBrowserPermissionGovernance } from './permission-governance';
 import { BrowserSitePermissionStore, normalizeOrigin } from './site-permissions';
 import { POLICY_RECOVERY_LABELS, validatePolicyRecoveryRequest } from '../../src/shared/browser-policy-recovery';
@@ -2513,10 +2513,11 @@ export class IntegratedBrowserService extends EventEmitter {
     const { contents, target } = await this.requireInteractiveTarget(rawRef);
     assertTarget();
     if (target.disabled) throw new Error(`El control "${target.name || target.tag}" esta deshabilitado.`);
+    if (target.occluded) throw new Error('Otro elemento cubre el control. Vuelve a leer la página para identificar qué lo bloquea.');
     const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
     await this.withGuidedBrowserTarget(target, point, assertTarget, () => sendBrowserClick(contents, point.x, point.y));
     this.noteInteraction();
-    return { target, warning: target.occluded ? 'Otro elemento cubria el punto de impacto; verifica el resultado antes de continuar.' : null };
+    return { target, warning: null };
   }
 
   /**
@@ -2535,6 +2536,7 @@ export class IntegratedBrowserService extends EventEmitter {
     assertTarget();
     if (!target.editable) throw new Error(`El elemento "${target.name || target.tag}" no es un campo editable.`);
     if (target.disabled) throw new Error(`El campo "${target.name || target.tag}" esta deshabilitado.`);
+    if (target.occluded) throw new Error('Otro elemento cubre el campo. Vuelve a leer la página para identificar qué lo bloquea.');
     const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
     await this.withGuidedBrowserTarget(target, point, assertTarget, async () => {
       sendBrowserClick(contents, point.x, point.y);
@@ -2595,7 +2597,10 @@ export class IntegratedBrowserService extends EventEmitter {
       assertGuided();
       const current = await this.requireInteractiveTarget(target.ref);
       assertGuided();
-      if (current.target.disabled || current.target.occluded || current.target.editable !== target.editable) throw new Error('El control cambió o está cubierto. Vuelve a localizarlo.');
+      if (current.target.disabled || current.target.occluded || current.target.editable !== target.editable
+        || current.target.href !== target.href || current.target.name !== target.name || current.target.type !== target.type) {
+        throw new Error('El control cambió o está cubierto. Vuelve a localizarlo.');
+      }
       const next = browserDomPoint(current.contents, current.target, this.getActiveTab()?.zoomFactor ?? 1);
       if (next.x !== point.x || next.y !== point.y || JSON.stringify(this.getGuidanceTarget(next)) !== JSON.stringify(cue)) throw new Error('El control cambió de posición. Vuelve a localizarlo.');
       await act();
@@ -5379,12 +5384,6 @@ function encodeBrowserCapture(
     })
     : image;
   return `data:image/jpeg;base64,${encodedImage.toJPEG(quality).toString('base64')}`;
-}
-
-function sendBrowserClick(contents: WebContents, x: number, y: number): void {
-  contents.sendInputEvent({ type: 'mouseMove', x, y });
-  contents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, x, y });
-  contents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, x, y });
 }
 
 function isMeaningfulBrowserInput(input: unknown): boolean {

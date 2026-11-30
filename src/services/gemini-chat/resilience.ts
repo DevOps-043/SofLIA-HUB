@@ -122,7 +122,8 @@ export async function withToolTimeout<T>(
   if (parentSignal?.aborted) controller.abort();
   try {
     if (controller.signal.aborted) throw new DOMException('Operación cancelada', 'AbortError');
-    return await withGeminiTimeout(label, () => operationFactory(controller.signal), timeoutMs, onAbort);
+    // Un fallo del navegador o del sistema de archivos no mide la salud del proveedor.
+    return await runWithTimeout(label, () => operationFactory(controller.signal), timeoutMs, onAbort);
   } finally {
     parentSignal?.removeEventListener('abort', onAbort);
   }
