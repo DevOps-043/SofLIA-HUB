@@ -1,3 +1,4 @@
+import { isBrowserHomeUrl } from '../shared/browser-home';
 import { sanitizeObservedUrl } from '../shared/browser-observed-url';
 import { integratedBrowserService } from './integrated-browser-service';
 import { safeWebUrl } from './project-web-url';
@@ -48,16 +49,19 @@ export const browserFloatingContext: FloatingContextReader = async signal => {
   const interrupted = new Promise<never>((_,reject) => {
     onAbort = () => reject(new Error('Se canceló la lectura de contexto.'));
     signal.addEventListener('abort',onAbort,{once:true});
-    timer = setTimeout(() => { expired = true; reject(new Error('No se pudo leer la página a tiempo. Reintenta o desactiva Contexto visible.')); },8000);
+    timer = setTimeout(() => { expired = true; reject(new Error('No se pudo leer la página a tiempo. Vuelve a enviar el mensaje.')); },8000);
   });
   const capture = async () => {
     check();
     const before = await integratedBrowserService.getState(); check();
     if (!before.success || !before.state?.isVisible) throw new Error('No hay una página visible para consultar.');
+    if (isBrowserHomeUrl(before.state.url) || before.state.url === 'about:blank') {
+      return { text: '', images: [] };
+    }
     const result = await integratedBrowserService.getObservation(true); check();
     const observation = result.observation;
     const after = await integratedBrowserService.getState(); check();
-    if (!result.success || !observation || !after.success || !after.state?.isVisible) throw new Error('No se pudo leer la página visible. Revisa sus permisos o desactiva Contexto visible.');
+    if (!result.success || !observation || !after.success || !after.state?.isVisible) throw new Error('No se pudo leer la página visible. Revisa sus permisos y vuelve a enviar el mensaje.');
     const observedUrl = sanitizeObservedUrl(before.state.url);
     if (
       before.state.activeTabId !== observation.tabId || after.state.activeTabId !== observation.tabId

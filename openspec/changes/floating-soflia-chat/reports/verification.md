@@ -67,3 +67,18 @@ sólo la URL saneada.
   fue del 64.04 % y se verificaron los cuatro umbrales del repositorio.
 - La verificación usó datos ficticios y un proveedor simulado. Revertir el
   cambio consiste en retirar el diff de la corrección.
+
+## Envío desde la portada del navegador
+
+La portada de SofLIA se dibuja en el renderer y Electron omite su observación
+web. El compositor pedía esa observación antes de enviar, por lo que el
+mensaje quedaba en el borrador. La captura se omite en Inicio y en
+`about:blank`. Las páginas web siguen sujetas a autorización y vigencia.
+
+- Antes del ajuste fallaron las tres regresiones que reproducen la portada,
+  la pestaña en blanco y el envío desde el compositor.
+- Después aprobaron 34 pruebas en tres archivos. El compositor de prueba
+  confirmó que el proveedor simulado recibe la solicitud desde Inicio sin
+  texto web ni captura y que los errores de lectura conservan el borrador.
+- `npm run verify:pr` completó con 7813 pruebas aprobadas y 5 omitidas.
+  La cobertura de líneas fue del 64.56 % en 2769 fuentes productivas.

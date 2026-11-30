@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appFloatingContext, browserFloatingContext, readVisibleAppText } from '../../services/floating-chat-context';
 import { integratedBrowserService } from '../../services/integrated-browser-service';
+import { BROWSER_HOME_URL } from '../../shared/browser-home';
 
 const state={isVisible:true,activeTabId:'tab-a',url:'https://example.test/',profileRevision:1};
 const observation={tabId:'tab-a',capturedAt:'2026-10-24T18:00:00Z',screenshot:'data:image/png;base64,YQ==',dom:{title:'Guía',url:state.url,text:'Contenido visible',controls:[],truncated:false}};
@@ -16,6 +17,12 @@ describe('Contexto puntual del chat flotante',()=>{
     expect(context.text).toContain('Contenido visible'); expect(context.images).toEqual([observation.screenshot]);
     expect(integratedBrowserService.getObservation).toHaveBeenCalledExactlyOnceWith(true);
     expect(integratedBrowserService.getState).toHaveBeenCalledTimes(2);
+  });
+  it.each([BROWSER_HOME_URL, 'about:blank'])('omite la captura si la pestaña visible está en %s', async url => {
+    vi.mocked(integratedBrowserService.getState).mockResolvedValue({ success: true, state: { ...state, url } } as never);
+    vi.mocked(integratedBrowserService.getObservation).mockResolvedValue({ success: true, observation: null } as never);
+    await expect(browserFloatingContext(new AbortController().signal)).resolves.toEqual({ text: '', images: [] });
+    expect(integratedBrowserService.getObservation).not.toHaveBeenCalled();
   });
   it.each([
     ['https://mail.google.com/mail/u/0/#chat/home', 'https://mail.google.com/mail/u/0/'],

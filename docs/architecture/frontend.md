@@ -31,7 +31,8 @@ El [chat flotante contextual](../../openspec/changes/floating-soflia-chat/design
 
 El chat lateral admite páginas con consultas o fragmentos en su URL, como Gmail.
 Comprueba que la dirección completa se mantenga estable durante la lectura y
-adjunta al turno la dirección saneada del DOM.
+adjunta al turno la dirección saneada del DOM. Desde Inicio de SofLIA o una
+pestaña en blanco, el chat envía el mensaje sin solicitar captura web.
 
 `src/main.tsx` selecciona la superficie antes de importar el shell: `view=orb`
 o `--view-mode=orb` carga `src/app/OrbApp.tsx`, con AuthProvider y tema, sin

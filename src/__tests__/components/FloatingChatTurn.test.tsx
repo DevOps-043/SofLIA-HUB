@@ -5,6 +5,7 @@ import { ChatUI } from '../../adapters/desktop_ui/ChatUI';
 import type { ChatMessage } from '../../services/chat-service';
 import { browserFloatingContext, type FloatingContextReader } from '../../services/floating-chat-context';
 import { integratedBrowserService } from '../../services/integrated-browser-service';
+import { BROWSER_HOME_URL } from '../../shared/browser-home';
 
 const mocks=vi.hoisted(()=>({send:vi.fn(),record:vi.fn()}));
 vi.mock('../../services/gemini-chat',()=>({sendMessageStream:mocks.send,getPublicAiErrorMessage:()=> 'No se pudo responder.',optimizePrompt:vi.fn()}));
@@ -46,6 +47,20 @@ describe('Turno real del compositor flotante con proveedor simulado',()=>{
     expect(document.querySelectorAll('.chat-avatar-profile[data-live="true"] .soflia-avatar')).toHaveLength(1);
     expect(document.querySelector('.chat-avatar-presence')).toBeNull();
     expect(screen.queryByAltText('SofLIA')).toBeNull();
+  });
+  it('envía una búsqueda desde Inicio sin adjuntar contexto web', async () => {
+    vi.spyOn(integratedBrowserService, 'getState').mockResolvedValue({
+      success: true, state: { isVisible: true, activeTabId: 'inicio', url: BROWSER_HOME_URL },
+    } as never);
+    const observe = vi.spyOn(integratedBrowserService, 'getObservation').mockResolvedValue({ success: true, observation: null });
+    render(<Chat read={browserFloatingContext} />);
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'Busca en la web si hay una actualización' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(await screen.findByText('Veo las tareas de tu proyecto.')).toBeVisible();
+    expect(mocks.send.mock.calls[0][0]).toBe('Busca en la web si hay una actualización');
+    expect(observe).not.toHaveBeenCalled();
   });
   it('envía la pregunta desde una pestaña estable de Gmail con fragmento', async () => {
     const url = 'https://mail.google.com/mail/u/0/';
