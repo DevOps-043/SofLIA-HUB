@@ -37,4 +37,4 @@ async function run(command, args) {
 console.log('[Documentos IPC nativo] Perfil temporal: ' + sandbox);
 await run(process.execPath, [path.join(sandbox, 'build.mjs')]); await run(require('electron'), [path.join(sandbox, 'main.cjs')]);
 const report = JSON.parse(await fs.readFile(path.join(sandbox, 'report.json'), 'utf8')); assert.equal(report.status, 'passed');
-console.log(`[Documentos IPC nativo] ${report.checks.length} comprobaciones aprobadas con lector simulado y cambio de privacidad directo.`);
+console.log(`[Documentos IPC nativo] ${report.checks.length} comprobaciones aprobadas con lector simulado y revisión integrada.`);

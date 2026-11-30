@@ -195,6 +195,16 @@ body {
   animation: fadeIn 180ms ease-out both;
 }
 
+.soflia-browser-overlay--center {
+  position: fixed;
+  place-items: center;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem;
+  background: rgb(3 12 22 / 0.58);
+  backdrop-filter: blur(0.48rem) saturate(108%);
+}
+
 .soflia-browser-dialog {
   display: flex;
   min-width: 0;
@@ -216,6 +226,12 @@ body {
   max-height: 44rem;
   align-self: flex-start;
   border-radius: 1.55rem;
+}
+
+.soflia-browser-dialog--confirmation {
+  width: min(27rem, calc(100vw - 2rem));
+  max-height: min(32rem, calc(100svh - 2rem));
+  border-radius: 1.65rem;
 }
 
 .soflia-browser-dialog__header {

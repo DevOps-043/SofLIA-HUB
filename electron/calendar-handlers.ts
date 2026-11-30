@@ -1,4 +1,3 @@
-import { captureAgentReview } from './computer-use/agent-review';
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { registerCalendarEventForwarders } from './calendar/event-forwarder';
 import { calendarCaller, calendarConfirmation } from './calendar/ipc-authorization';
@@ -56,12 +55,10 @@ export function registerCalendarHandlers(
         || connection.userId !== owner || connection.email !== email) throw new Error('connection_changed');
     };
     try {
-      if (!caller.parent) throw new Error('calendar_source_missing');
-      const review = await captureAgentReview({ ...caller, parent: caller.parent }, confirm);
-      const assertCurrent = () => { assert(); review.assertCurrent(); };
-      if (!await review.approve('Cuenta: ' + (email || 'Google') + '\n' + detail, assertCurrent)) return { success: false, cancelled: true };
-      assertCurrent();
-      return safeResult(await operation(assertCurrent));
+      assert();
+      if (!caller.parent || !await confirm(caller.parent, 'Cuenta: ' + (email || 'Google') + '\n' + detail, assert, caller.signal)) return { success: false, cancelled: true };
+      assert();
+      return safeResult(await operation(assert));
     } finally { service.off('connected', invalidate); service.off('disconnected', invalidate); }
   };
   handle('calendar:connect-google', async (caller, args) => { noArgs(args); return safeResult(await service.connectGoogle(caller.assert, caller.userId!)); });

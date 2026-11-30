@@ -17,13 +17,16 @@ app.whenReady().then(async () => {
   const { setAuthState } = require('./electron/main/auth-state');
   const { registerProjectHubHandlers } = require('./electron/project-hub-handlers');
   setAuthState({ authenticated: true, userId: 'usuario-ficticio' });
-  let registered, writes = 0, hold = false, release, entered;
+  let registered, writes = 0, accept = false, hold = false, detail = '', release, entered;
   let observed;
   const handle = ipcMain.handle.bind(ipcMain);
   ipcMain.handle = (channel, handler) => handle(channel, async (...args) => {
     const result = await handler(...args); observed?.({ channel, result }); return result;
   });
-  reviewApi.reviewInApp = async () => { throw new Error('Project Hub debe operar desde sus controles.'); };
+  reviewApi.reviewInApp = async (_parent, options) => {
+    assert.equal(options.defaultId, 0); assert.equal(options.cancelId, 0); detail = options.detail;
+    return { response: accept ? 1 : 0, checkboxChecked: false };
+  };
   const service = {
     getStatus: async auth => { auth.assertCurrent(); return { authenticated: true, workspaces: [{ id: ID, name: 'Workspace comprobado' }] }; },
     listProjects: async (_input, auth) => { auth.assertCurrent(); return { success: true, data: [] }; },
@@ -63,7 +66,9 @@ app.whenReady().then(async () => {
   checks.push('ventana-ausente-denegada');
   const invalid = await window.webContents.executeJavaScript(`window.projectHubApi.createProject({workspaceId:${JSON.stringify(ID)},project:{name:'Prueba',admin:true}})`);
   assert.equal(invalid.code, 'INVALID_PAYLOAD'); assert.equal(writes, 0); checks.push('payload-ajeno-denegado');
-  assert.equal((await mutate()).success, true); assert.equal(writes, 1); checks.push('mutacion-manual-directa');
+  assert.equal((await mutate()).cancelled, true); assert.equal(writes, 0); checks.push('cancelacion-sin-escritura');
+  accept = true; assert.equal((await mutate()).success, true); assert.equal(writes, 1);
+  assert.ok(detail.includes('Workspace comprobado')); checks.push('aprobacion-simulada-con-destino');
   fs.writeFileSync(path.join(__dirname, 'archivo-ficticio.txt'), 'dato');
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path.join(__dirname, 'archivo-ficticio.txt')] });
   const upload = await window.webContents.executeJavaScript(`window.projectHubApi.uploadFiles({workspaceId:${JSON.stringify(ID)},projectId:${JSON.stringify(ID)},operationId:'32345678-1234-4123-8123-123456789012'})`);
@@ -75,7 +80,7 @@ app.whenReady().then(async () => {
   };
   const download = await window.webContents.executeJavaScript(`window.projectHubApi.downloadFile({workspaceId:${JSON.stringify(ID)},projectId:${JSON.stringify(ID)},evidenceId:${JSON.stringify(ID)},operationId:'32345678-1234-4123-8123-123456789012'})`);
   assert.deepEqual(download, { success: true, data: { saved: true, bytes: 4 } });
-  assert.ok(!JSON.stringify(download).includes('ficticia'));
+  assert.ok(detail.includes('archivo-ficticio.txt')); assert.ok(!JSON.stringify(download).includes('ficticia'));
   assert.equal(await window.webContents.executeJavaScript(`'getDownload' in window.projectHubApi`), false);
   checks.push('descarga-nativa-sin-url-ruta-renderer');
   hold = true;

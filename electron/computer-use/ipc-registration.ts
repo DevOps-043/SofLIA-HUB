@@ -74,9 +74,6 @@ export function registerComputerUseHandlers(
       let message: string;
       try { [message] = computerInputs['confirm-action'].parse(computerInputSnapshot(params)); } catch { return { confirmed: false }; }
       if (!caller.parent) return { confirmed: false };
-      const fullAccess = await fullComputerAccessFor(caller.parent);
-      caller.assert();
-      if (fullAccess?.aborted === false) return { confirmed: true, always: false };
       return { confirmed: await showComputerApproval(caller.parent, 'Revisar acción en el equipo', message, caller.assert, caller.signal), always: false };
     });
     return 'confirmed' in result ? result : { confirmed: false };

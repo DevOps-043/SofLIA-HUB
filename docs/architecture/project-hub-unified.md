@@ -40,7 +40,7 @@ El tablero ocupa el alto restante de la sección y contiene su propio desplazami
 
 La dificultad usa `estimate_points`: sin estimar para nulo, baja hasta dos puntos, media mayor de dos y hasta cinco, alta mayor de cinco. El editor selecciona dos, cinco u ocho puntos y conserva valores existentes si no cambia esa selección. `priority_id` permanece separado y se conserva al editar; no se renombra ni se usa para simular dificultad. El filtro compartido `difficulty` se valida en el canal existente y la consulta directa lo aplica antes de paginar; no requiere tablas, columnas ni canales nuevos.
 
-Crear desde una columna precarga su estado. El arrastre sólo está habilitado para quien puede escribir y envía `status_id` junto con `expected_updated_at`, conservando la validación en main. No actualiza visualmente el estado antes de confirmar la escritura; cancelar o un resultado incierto conserva la ubicación anterior y no reenvía la mutación. Por teclado se abre el detalle y se cambia su selector Estado. Un lector mantiene acceso al detalle sin acciones de escritura.
+Crear desde una columna precarga su estado. El arrastre sólo está habilitado para quien puede escribir y envía `status_id` junto con `expected_updated_at`, conservando la confirmación main. No actualiza visualmente el estado antes de confirmar la escritura; cancelar o un resultado incierto conserva la ubicación anterior y no reenvía la mutación. Por teclado se abre el detalle y se cambia su selector Estado. Un lector mantiene acceso al detalle sin acciones de escritura.
 
 Implementación y evidencia en [el cambio de tablero](../../openspec/changes/redesign-task-board/proposal.md).
 
@@ -50,7 +50,7 @@ Implementación y evidencia en [el cambio de tablero](../../openspec/changes/red
 
 Antes de consultar IRIS, main exige la identidad SOFIA verificada, selección de organización vigente y `organization_users.status=active`. Comprueba `organizations.is_active`, resuelve `workspaces.sofia_org_id` y verifica su membresía activa. Si falta un espejo de organización, perfil o membresía, lo sincroniza desde los datos comprobados de Learning mediante los clientes existentes; no reactiva un espacio o membresía deshabilitados ni sustituye un rol IRIS existente.
 
-Cada operación limita el workspace al contexto activo y comprueba acceso al proyecto por administración del espacio, propiedad o membresía activa. El listado devuelve `role` y `membership.project_role` efectivos con la misma precedencia que el detalle, usando la consulta de membresías ya necesaria para acotar acceso, sin consultar cada proyecto por separado. Las mutaciones mantienen sus roles de escritura/administración. A/B/A y cambios de organización invalidan el resultado, incluidos los cambios durante una espera. No hay fallback al servidor web. Las lecturas llevan límites y paginación; no se inventan totales cuando no cabe calcularlos completos.
+Cada operación limita el workspace al contexto activo y comprueba acceso al proyecto por administración del espacio, propiedad o membresía activa. El listado devuelve `role` y `membership.project_role` efectivos con la misma precedencia que el detalle, usando la consulta de membresías ya necesaria para acotar acceso, sin consultar cada proyecto por separado. Las mutaciones mantienen la confirmación existente y sus roles de escritura/administración. A/B/A y cambios de organización invalidan el resultado, incluidos los cambios durante una espera. No hay fallback al servidor web. Las lecturas llevan límites y paginación; no se inventan totales cuando no cabe calcularlos completos.
 
 La propiedad del proyecto se registra en `created_by_user_id`; las lecturas la presentan como integrante propietario sin exigir una segunda inserción. Los colaboradores adicionales se guardan en `pm_project_members`. Tareas, hitos, documentos, miembros y referencias usan las tablas existentes; tareas siguen necesitando equipo/estados. Una operación compuesta puede dejar un efecto parcial y devuelve `uncertain/recoveryRequired`, sin compensar con borrados ni reenviar automáticamente. La importación de reuniones usa únicamente el RPC transaccional existente: si los permisos de la base no lo permiten, informa el error y no usa una clave de servicio ni cambia grants.
 
@@ -116,14 +116,22 @@ accesores, ciclos y valores fuera de JSON; metadata se admite como JSON dentro
 de la misma cuota. Los schemas derivan del código local del servidor v1, sin
 afirmar que ese código esté desplegado.
 
-Las mutaciones manuales validan sesión, workspace y, cuando existe, identidad y nombre del proyecto mediante una lectura autorizada. Un workspace nuevo exige repetir el canje. Para subir o guardar una copia, la selección de archivo o destino expresa la decisión de la persona. Intención, PUT y complete permanecen dentro de la operación de subida.
+Las diez mutaciones de dominio, la subida y la copia local piden confirmación, cancelar por defecto,
+vigencia de 120 segundos y un diálogo pendiente por registro. Antes se comprueba
+sesión/workspace y, cuando existe, identidad/nombre del proyecto con una lectura
+autorizada. El destino no se etiqueta desde el payload. Un workspace nuevo no
+incluido en la sesión exige repetir el canje; la lista local no sustituye roles
+efectivos del servidor. La aprobación muestra usuario, destino, operación y
+selección; textos grandes/listas se resumen y se indica que se comparten
+completos. `approved=true` de una reunión no sustituye el diálogo. La subida
+aprueba un lote nativo; intención/PUT/complete permanecen dentro de esa operación.
 
 El último argumento opcional de los métodos main conserva autorización del
 caller; nunca cruza desde renderer. Se revalida tras esperas y combina señales
 con la identidad. Cancelar retira la espera y listeners del caller aunque siga
 pendiente la custodia; la renovación del propietario puede continuar para otros
 consumidores. No se envía negocio desde el caller cancelado. Navegación, crash,
-destrucción y A/B/A invalidan el contexto y el resultado. Una mutación invocada que
+destrucción y A/B/A invalidan confirmación/resultado. Una mutación invocada que
 pierde su contexto o queda sin respuesta verificable informa
 `uncertain/recoveryRequired`, conservadoramente, sin certificar envío ni rollback.
 
@@ -165,7 +173,8 @@ metadata.upload_state=ready.
 
 Una operación de archivo activa por registro, compartida con descarga;
 cancelar un selector pendiente conserva el bloqueo
-hasta que se cierre. Caller/sesión/operación invalidan lectura/red. Los
+hasta que se cierre. La confirmación comparte exclusión con el resto de
+mutaciones Project Hub. Caller/sesión/operación invalidan lectura/red. Los
 contadores requested/prepared/stored/uploaded distinguen intención, PUT y
 validación final; un fallo conserva confirmados y comunica pendientes o
 incertidumbre. No se repite el lote automáticamente ni se borran huérfanos.
@@ -182,7 +191,8 @@ firmada, token, ruta local ni bytes del archivo llega al renderer.
 
 Main captura la sesión durante todo el flujo y consulta evidencia autorizada:
 upload ready sin archivar, IDs, MIME/extensión, tamaño, SHA-256 y storage_path
-exactos. El selector Guardar copia muestra el proyecto comprobado y permite elegir un nombre nuevo.
+exactos. Presenta archivo/hash/tamaño y proyecto comprobado en confirmación
+nativa compartida, y luego permite elegir un nombre nuevo con SaveDialog.
 El nombre sugerido se sanea; nunca se interpreta una ruta remota como destino.
 
 La URL se pide después de elegir destino. Sólo acepta el origen configurado de
@@ -242,7 +252,7 @@ La función Lia `project-hub-outbox` exige `PROJECT_HUB_OUTBOX_HMAC_SECRET`. Pro
 
 ## Gestión de tareas, archivos, hitos y equipos
 
-La implementación reutiliza fuente, iconos, Sidebar y controles del Hub. Cada mutación recorre servicio main, handler con caller vigente, preload con allowlist y wrapper tipado. Los formularios y detalles se abren dentro del proyecto.
+La implementación reutiliza fuente, iconos, Sidebar y controles del Hub. Cada mutación recorre servicio main, handler con caller vigente y confirmación nativa, preload con allowlist y wrapper tipado. Los formularios y detalles se abren dentro del proyecto.
 
 - Tareas: creación y edición en ventana modal con detalles y planificación, archivo lógico, estado, prioridad global (`task_priorities.level`), responsable activo del proyecto/espacio, inicio (`started_at`), vencimiento, estimaciones, ciclo del equipo, subtareas sin ciclos y etiquetas del equipo. El selector comparte las siete fases del tablero y conserva estados personalizados. Una fase ausente sólo se materializa durante la escritura confirmada si el actor administra el equipo o workspace; consultar opciones no escribe. `status_stage` es una solicitud de resolución, mientras `status_id` sigue siendo el identificador persistido. Los recursos por URL se clasifican como foto, documento, página web o chat del equipo en `external_links`; no se copian archivos ni se conceden accesos. Los campos opcionales viajan por los canales createTask/updateTask existentes. El inicio se captura como fecha y se serializa a medianoche UTC; editar sin cambiarlo conserva su hora original. Se validan fechas combinadas, URLs HTTP(S) sin credenciales y un máximo de 50 recursos; parámetros sensibles se retiran antes de guardar. Referencias heredadas desconocidas se conservan sin sobrescribirlas. El detalle incluye comentarios de texto, documentos e historial. Evidencia y límites en [editor de tareas](../../openspec/changes/redesign-task-editor/proposal.md).
 - Archivos: se conserva la transferencia nativa verificada. Las etiquetas/resúmenes comparan título y resumen originales antes de editar; retirar evidencia archiva su referencia. `pm_project_documents` y `task_issue_documents` se gestionan por separado. Desvincular elimina únicamente la asociación autorizada, nunca el objeto del proveedor. Se sanea la URL y no se infiere su ACL desde el rol del proyecto.

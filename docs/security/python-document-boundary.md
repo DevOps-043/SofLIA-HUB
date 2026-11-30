@@ -52,7 +52,8 @@ temporales ajenos si colisionan los nombres. No hay vigilancia de cambios
 externos de configuración mientras esté cacheada ni cifrado de esta preferencia.
 
 Activar protección puede guardarse aunque falte Python; las lecturas protegidas
-se rechazan hasta disponer de él. El control de privacidad aplica el cambio en main para la sesión activa. No revierte contenido ya
+se rechazan hasta disponer de él. Desactivar requiere una revisión dentro de SofLIA
+vigente, cancelable, con plazo de 120 segundos. No revierte contenido ya
 compartido. Cada cambio invalida lecturas anteriores, incluso un ciclo de
 activar/desactivar que regrese al valor original. Cambio de sesión o navegación
 descarta resultados pendientes. Contexto de escritorio limpia además el

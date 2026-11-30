@@ -301,6 +301,8 @@ export function AppContent() {
           onSetShareTarget={setShareTarget}
           onSetUserSettings={setUserSettings}
           onSetUnifiedSettingsOpen={setIsUnifiedSettingsOpen}
+          onConfirmDeleteFolder={handlers.handleConfirmDeleteFolder}
+          onCancelDeleteFolder={handlers.handleCancelDeleteFolder}
         /></Suspense>
       </div>
       {/* En el navegador el panel flota dentro de su layout para reservar espacio a la vista nativa. */}

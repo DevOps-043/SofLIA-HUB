@@ -78,8 +78,8 @@ export function registerPreloadChannelTests() {
 
   it('SEC-035: el navegador integrado expone solo su contrato allowlisted', () => {
     const browserChannels = ALLOWED_IPC_CHANNELS.filter((channel) => channel.startsWith('integrated-browser:'));
-    expect(browserChannels).toHaveLength(133);
-    expect(new Set(browserChannels).size).toBe(133);
+    expect(browserChannels).toHaveLength(132);
+    expect(new Set(browserChannels).size).toBe(132);
     expect(browserChannels).toContain('integrated-browser:chat-navigate');
     expect(browserChannels).toContain('integrated-browser:chat-cancel-navigation');
     expect(browserChannels).toContain('integrated-browser:cancel-frame-sampling');
@@ -152,7 +152,6 @@ export function registerPreloadChannelTests() {
     expect(browserChannels).toContain('integrated-browser:open-requested');
     expect(browserChannels).toContain('integrated-browser:credentials-save');
     expect(browserChannels).toContain('integrated-browser:credentials-autosave-set');
-    expect(browserChannels).toContain('integrated-browser:credentials-suggestion');
     expect(ALLOWED_IPC_CHANNELS).not.toContain('integrated-browser:credentials-offer');
     expect(ALLOWED_IPC_CHANNELS).not.toContain('__sofliaCredentialCandidate');
     expect(browserChannels).toContain('integrated-browser:extensions-install');

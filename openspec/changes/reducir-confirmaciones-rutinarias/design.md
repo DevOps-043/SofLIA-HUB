@@ -4,11 +4,11 @@
   de leer el estado físico o cambiarlo. La vinculación inicial se completa con
   el QR oficial de WhatsApp. Un transporte ya emparejado usa las credenciales
   locales que también permiten la restauración desde main.
-- Clasificar en main con la configuración vigente. Pulsar «Guardar permisos»
-  aplica la concesión o revocación con validación del administrador. Cada
-  herramienta se ejecuta bajo sus guardas de dominio. La revisión se reserva
-  para cambios de número maestro, apertura de listas y cambios de grupo que
-  puedan ampliar el alcance.
+- Clasificar en main con la configuración vigente. Mantener revisión para
+  permisos nuevos, cambios de número maestro (retirarlo desactiva los límites
+  por herramienta), apertura de listas y cambios de grupo que puedan ampliar
+  el alcance. Una revocación de contacto puede descubrir otra entrada con
+  sufijo coincidente y requiere revisión si esa entrada concede más permisos.
 - La lista de contactos también influye en destinatarios de avisos. Main
   confirma altas y cualquier cambio que redirija el resumen diario. Una
   edición de permisos que conserva el destinatario efectivo no lo modifica.

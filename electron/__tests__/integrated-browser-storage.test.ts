@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserWindow, safeStorage } from 'electron';
 import fs from 'node:fs/promises';
@@ -101,15 +102,18 @@ describe('persistencia privada del navegador integrado', () => {
     expect(await fs.readdir(testRoot)).toEqual(['fallo.json']);
   });
 
-  it.each([false, true])('la sugerencia sólo reemplaza tras una decisión explícita: %s', async (save) => {
+  it.each([0, 1])('el diálogo nativo decide el reemplazo, respuesta %s', async (response) => {
     const vault = new BrowserCredentialVault(path.join(testRoot, 'dialogo.json'));
     const saved = await vault.save('https://example.com', { username: 'cuenta', password: 'anterior-ficticia' });
-    const suggest = vi.fn(async () => save);
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response, checkboxChecked: false });
     const saver = new BrowserCredentialSaver(vault);
-    const result = await saver.save({ username: 'cuenta', password: 'nueva-ficticia' }, { origin: 'https://example.com', assertCurrent: () => {} }, suggest);
-    expect(result.canceled).toBe(!save);
-    expect(suggest).toHaveBeenCalledWith({ origin: 'https://example.com', updating: true });
-    expect((await vault.resolveSecret(saved.id, 'https://example.com')).password).toBe(save ? 'nueva-ficticia' : 'anterior-ficticia');
+    const result = await saver.save({ username: 'cuenta', password: 'nueva-ficticia' }, { origin: 'https://example.com', parent: new BrowserWindow(), assertCurrent: () => {} });
+    expect(result.canceled).toBe(response !== 1);
+    const calls = vi.mocked(reviewInApp).mock.calls as unknown[][];
+    const options = calls[calls.length - 1]?.[1];
+    expect(options).toMatchObject({ defaultId: 0, cancelId: 0, detail: expect.stringContaining('https://example.com') });
+    expect(JSON.stringify(options)).not.toContain('ficticia');
+    expect((await vault.resolveSecret(saved.id, 'https://example.com')).password).toBe(response === 1 ? 'nueva-ficticia' : 'anterior-ficticia');
   });
 
   it('una aprobación tardía no escribe si el contexto cambió y libera el siguiente intento', async () => {
@@ -117,20 +121,22 @@ describe('persistencia privada del navegador integrado', () => {
     await vault.save('https://example.com', { username: 'cuenta', password: 'anterior' });
     const saver = new BrowserCredentialSaver(vault);
     let changed = false;
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => { changed = true; return { response: 1, checkboxChecked: false }; });
     const context = { origin: 'https://example.com', parent: new BrowserWindow(), assertCurrent: () => { if (changed) throw new Error('Contexto cambiado'); } };
-    await expect(saver.save({ username: 'cuenta', password: 'nueva' }, context, async () => { changed = true; return true; })).rejects.toThrow('Contexto cambiado');
+    await expect(saver.save({ username: 'cuenta', password: 'nueva' }, context)).rejects.toThrow('Contexto cambiado');
     changed = false;
-    expect(await saver.save({ username: 'cuenta', password: 'nueva' }, context, async () => false)).toEqual({ canceled: true });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await saver.save({ username: 'cuenta', password: 'nueva' }, context)).toEqual({ canceled: true });
   });
 
   it('rechaza guardados superpuestos antes de mostrar otro diálogo', async () => {
     const vault = new BrowserCredentialVault(path.join(testRoot, 'pendiente.json'));
     await vault.save('https://example.com', { username: 'cuenta', password: 'anterior' });
     let finish!: () => void;
-    const suggestion = () => new Promise<boolean>((resolve) => { finish = () => resolve(false); });
+    vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ response: 0, checkboxChecked: false }); }));
     const saver = new BrowserCredentialSaver(vault);
     const context = { origin: 'https://example.com', parent: new BrowserWindow(), assertCurrent: () => {} };
-    const first = saver.save({ username: 'cuenta', password: 'nueva' }, context, suggestion);
+    const first = saver.save({ username: 'cuenta', password: 'nueva' }, context);
     await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
     await expect(saver.save({ username: 'otra', password: 'nueva' }, context)).rejects.toThrow('pendiente');
     finish(); await first;

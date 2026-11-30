@@ -54,7 +54,8 @@ describe('Contrato completo de creación configurada', () => {
     expect(fixtures.createDocument).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ name: 'Guía.pdf', external_id: 'drive-file' }) }), expect.objectContaining({ userId: 'usuario-qa' }));
     expect(await projectHubApi.previewLocationFile({ workspaceId: id, projectId: id, fileId: 'nota.txt' })).toMatchObject({ success: true, data: { mimeType: 'text/plain' } });
     expect(await handler('project-hub:link-cloud-file')(event, { workspaceId: id, projectId: id, selectionId: 'raw-drive-id' })).toMatchObject({ code: 'INVALID_PAYLOAD' });
-    expect(reviewInApp).not.toHaveBeenCalled();
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await projectHubApi.linkCloudFile({ workspaceId: id, projectId: id, selectionId: id })).toMatchObject({ cancelled: true });
     expect(fixtures.createDocument).toHaveBeenCalledOnce();
   });
   it('crear carpeta recorre las cuatro capas y rechaza nombres con rutas', async () => {

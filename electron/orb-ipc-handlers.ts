@@ -1,3 +1,4 @@
+import { reviewInApp } from './ipc/in-app-review';
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { executeBrowserVoiceCommand, type IntegratedBrowserService } from './integrated-browser/voice';
 import { onAuthStateChange } from './main/auth-state';
@@ -59,12 +60,22 @@ export function registerOrbIpcHandlers(options: OrbIpcOptions): void {
       ...(payload.error ? { error: 'La reproducción de voz fue interrumpida.' } : {}) });
     speech.clearId(payload.speechId);
   });
+  let browserVoicePending = false;
   register('orb:browser-command', 'orb', 1, 1, true, async (call, [input]) => {
     const parent = getMainWindow();
     const assertCaller = () => { call.assert(); if (!parent || parent.isDestroyed() || getMainWindow() !== parent) throw new Error('context_invalid'); };
     assertCaller();
     if (!options.integratedBrowser) throw new Error('voice_unavailable');
-    return executeBrowserVoiceCommand(options.integratedBrowser, input, async () => true, assertCaller);
+    if (browserVoicePending && input !== 'stop' && input !== 'take-control' && input !== 'pause') throw new Error('approval_pending');
+    return executeBrowserVoiceCommand(options.integratedBrowser, input, async () => {
+      browserVoicePending = true;
+      try {
+        const result = await reviewInApp(parent!, { type: 'question', title: 'Reanudar tarea del navegador',
+          message: '¿Permitir que SofLIA vuelva a controlar la pestaña?', detail: 'La orden provino de Orbe. Revisa el navegador antes de continuar.',
+          buttons: ['Cancelar', 'Reanudar'], defaultId: 0, cancelId: 0, signal: call.signal });
+        return result.response === 1;
+      } finally { browserVoicePending = false; }
+    }, assertCaller);
   });
   register('orb:get-pending-wake', 'orb', 0, 0, true, async () => ({ wake: voiceSession?.isApproved() === true && options.consumePendingWake() }));
   register('orb:get-pending-announcement', 'orb', 0, 0, true, async () => ({ announcement: announcements.consumePending() }));

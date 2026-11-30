@@ -103,8 +103,7 @@ export function exposeIntegratedBrowserApi(bridge: PreloadBridge, ipc: SafeIpc):
     saveBookmark: (input: { id?: string; url: string; title: string; folderId?: string | null; tags?: string[]; position?: number }) => safeInvoke('integrated-browser:bookmarks-save', input),
     removeBookmark: (id: string) => safeInvoke('integrated-browser:bookmarks-remove', { id }),
     migrateLegacyBookmarks: (entries: unknown[]) => safeInvoke('integrated-browser:bookmarks-migrate', { entries }),
-    importBookmarksHtml: (mode?: 'skip' | 'update') => mode === undefined
-      ? safeInvoke('integrated-browser:bookmarks-import-html') : safeInvoke('integrated-browser:bookmarks-import-html', mode),
+    importBookmarksHtml: () => safeInvoke('integrated-browser:bookmarks-import-html'),
     exportBookmarksHtml: () => safeInvoke('integrated-browser:bookmarks-export-html'),
     recoverBookmarks: () => safeInvoke('integrated-browser:bookmarks-recover'),
     recoverPolicyStore: (input: unknown) => safeInvoke('integrated-browser:policy-recover', input),
@@ -123,10 +122,8 @@ export function exposeIntegratedBrowserApi(bridge: PreloadBridge, ipc: SafeIpc):
       safeInvoke('integrated-browser:clear-browsing-data', input),
     listCredentials: () => safeInvoke('integrated-browser:credentials-list'),
     setCredentialAutosave: (enabled: boolean) => safeInvoke('integrated-browser:credentials-autosave-set', { enabled }),
-    decideCredentialSuggestion: (id: string, save: boolean) => safeInvoke('integrated-browser:credentials-suggestion', id, save),
     analyzeCredentialHealth: () => safeInvoke('integrated-browser:credentials-health'),
-    importCredentials: (mode?: 'skip' | 'update') => mode === undefined
-      ? safeInvoke('integrated-browser:credentials-import') : safeInvoke('integrated-browser:credentials-import', mode),
+    importCredentials: () => safeInvoke('integrated-browser:credentials-import'),
     exportCredentials: () => safeInvoke('integrated-browser:credentials-export'),
     recoverCredentials: () => safeInvoke('integrated-browser:credentials-recover'),
     saveCredential: (input: { id?: string; username: string; password: string; expectedOrigin: string }) => safeInvoke('integrated-browser:credentials-save', input),

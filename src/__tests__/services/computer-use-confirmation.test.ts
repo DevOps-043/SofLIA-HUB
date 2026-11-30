@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
-import { confirmToolExecution, isReadOnlyCommand, requestUserConfirmation, setConfirmationHandler } from '../../services/computer-use/confirmation';
-import { computerPermissionMode, onComputerPermissionModeChange } from '../../services/computer-use/permissions';
+import { confirmToolExecution, isReadOnlyCommand, setConfirmationHandler } from '../../services/computer-use/confirmation';
 import { setUserPreferenceScope } from '../../services/user-scope';
 import { canRememberCommand } from '../../shared/command-approval';
 import { clearCommandApprovals } from '../../services/computer-use/command-approvals';
@@ -43,30 +42,6 @@ describe('Aprobación nativa de Desktop Agent', () => {
     vi.stubGlobal('window', { desktopAgent: { nativeActionReview: true } });
     expect(await confirmToolExecution('repair_background_host', {}, {} as ComputerUseApi)).toBe(false);
     expect(handler).toHaveBeenCalledOnce();
-  });
-  it('el agente sólo muestra la revisión en modo Aprobar por mí', async () => {
-    let mode: 'review' | 'full' = 'review';
-    const permissionMode = vi.fn(async (next?: typeof mode) => {
-      if (next) mode = next;
-      return { success: true, mode };
-    });
-    vi.stubGlobal('window', { computerUse: { permissionMode } });
-    const handler = vi.fn(async () => false);
-    setConfirmationHandler(handler);
-    const onChange = vi.fn();
-    const unsubscribe = onComputerPermissionModeChange(onChange);
-    try {
-      expect(await requestUserConfirmation('browser_click', 'Acción de prueba')).toBe(false);
-      expect(handler).toHaveBeenCalledOnce();
-      expect(await computerPermissionMode('full')).toMatchObject({ mode: 'full' });
-      expect(await requestUserConfirmation('browser_click', 'Acción de prueba')).toBe(true);
-      expect(await confirmToolExecution('delete_item', { path: 'archivo-ficticio' }, undefined)).toBe(true);
-      expect(handler).toHaveBeenCalledOnce();
-      expect(await computerPermissionMode('review')).toMatchObject({ mode: 'review' });
-      expect(await requestUserConfirmation('browser_click', 'Otra acción')).toBe(false);
-      expect(handler).toHaveBeenCalledTimes(2);
-      expect(onChange.mock.calls).toEqual([['full'], ['review']]);
-    } finally { unsubscribe(); }
   });
 });
 

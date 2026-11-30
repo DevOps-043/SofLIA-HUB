@@ -59,16 +59,24 @@ describe('bitácora cifrada del navegador', () => {
     expect(() => store.record({ ...input(), result: 'secreto' as never })).toThrow();
     expect(fs.existsSync(file)).toBe(false);
   });
-  it('borra la bitácora en el perfil actual y rechaza mientras el agente tiene el control', async () => {
+  it.each(['confirm', 'cancel', 'control', 'window', 'error', 'expired'] as const)('borrado y retención sólo con HITL vigente: %s', async (mode) => {
     const browser = new IntegratedBrowserService(); browser.attachWindow(new BrowserWindow());
     const clear = vi.spyOn(BrowserAgentAuditStore.prototype, 'clear').mockImplementation(() => undefined);
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
+      expect(clear).not.toHaveBeenCalled();
+      if (mode === 'control') {
+        (browser as unknown as { setAgentControlling: (active: boolean) => void }).setAgentControlling(true);
+        browser.releaseAgentControl();
+      }
+      if (mode === 'window') browser.detachWindow();
+      if (mode === 'expired') vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5 * 60_000);
+      if (mode === 'error') throw new Error('C:/privado/token');
+      return { response: mode === 'cancel' ? 0 : 1, checkboxChecked: false };
+    });
     try {
-      expect(await browser.changeAgentAudit('clear')).toEqual({ cancelled: false });
-      expect(clear).toHaveBeenCalledOnce();
-      (browser as unknown as { setAgentControlling(active: boolean): void }).setAgentControlling(true);
-      await expect(browser.changeAgentAudit('clear')).rejects.toThrow('Toma el control');
-      expect(clear).toHaveBeenCalledOnce();
-      expect(reviewInApp).not.toHaveBeenCalled();
+      if (mode === 'confirm' || mode === 'cancel') expect(await browser.changeAgentAudit('clear')).toEqual({ cancelled: mode === 'cancel' });
+      else await expect(browser.changeAgentAudit('clear')).rejects.toThrow(mode === 'control' || mode === 'expired' ? 'Toma el control' : 'No se pudo modificar');
+      expect(clear).toHaveBeenCalledTimes(mode === 'confirm' ? 1 : 0);
     } finally { browser.detachWindow(); }
   });
   it('registra inicio y resultado en orden sin incluir valor devuelto ni error', async () => {
@@ -87,11 +95,18 @@ describe('bitácora cifrada del navegador', () => {
       expect(action).not.toHaveBeenCalled();
     } finally { browser.detachWindow(); }
   });
-  it('no recrea un contexto cerrado al terminar una operación', async () => {
+  it('rechaza diálogos concurrentes y no recrea un contexto cerrado al terminar una operación', async () => {
     vi.stubEnv('BROWSER_AGENT_GOVERNANCE_ENABLED', 'true');
     const record = vi.spyOn(BrowserAgentAuditStore.prototype, 'record').mockImplementation(() => undefined);
+    const clear = vi.spyOn(BrowserAgentAuditStore.prototype, 'clear').mockImplementation(() => undefined);
     const browser = new IntegratedBrowserService(); browser.attachWindow(new BrowserWindow());
+    let confirm!: (value: { response: number; checkboxChecked: boolean }) => void;
+    vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
     try {
+      const review = browser.changeAgentAudit('clear');
+      await expect(browser.changeAgentAudit('retention', 7)).rejects.toThrow('pendiente');
+      confirm({ response: 0, checkboxChecked: false });
+      expect(await review).toEqual({ cancelled: true }); expect(clear).not.toHaveBeenCalled();
       await expect(browser.auditAgentOperation('dom', async () => { browser.detachWindow(); return 'privado'; })).rejects.toThrow();
       expect(record.mock.calls.map(([entry]) => entry.result)).toEqual(['started']);
     } finally { browser.detachWindow(); }

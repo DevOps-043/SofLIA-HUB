@@ -3,12 +3,13 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
 import { registerProjectHubHandlers } from '../project-hub-handlers';
 import type { ProjectHubApiService } from '../project-hub';
 import { resetAuthStateForTests, setAuthState } from '../main/auth-state';
 import { projectHubIpcCases } from './project-hub/ipc-cases';
 import { deferred } from './project-hub/fixtures';
+import { IPC_APPROVAL_MS } from '../ipc/caller-authorization';
 import { isExplicitBrowserBookmark } from '../project-hub/browser-bookmark';
 
 const ID = '12345678-1234-4123-8123-123456789012';
@@ -76,8 +77,8 @@ describe('Autorización IPC Project Hub', () => {
       { ...bookmark, evidence: { ...bookmark.evidence, metadata: { ...bookmark.evidence.metadata, url: 'https://example.test/?token=secreto' } } },
     ];
     for (const input of invalid) expect(isExplicitBrowserBookmark(input)).toBe(false);
-    expect(await invoke('add-evidence', invalid[0])).toMatchObject({ success: true });
-    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.getProject).toHaveBeenCalled();
+    expect(await invoke('add-evidence', invalid[0])).toMatchObject({ cancelled: true });
+    expect(reviewInApp).toHaveBeenCalledOnce(); expect(service.addEvidence).not.toHaveBeenCalled();
   });
   it('un marcador sigue exigiendo sesión, origen y contrato correctos', async () => {
     setAuthState({ authenticated: false, userId: null });
@@ -100,15 +101,19 @@ describe('Autorización IPC Project Hub', () => {
     expect(await invoke('list-projects', { workspaceId: ID }, 'extra')).toMatchObject({ success: false });
     expect(service.getStatus).not.toHaveBeenCalled(); expect(service.listProjects).not.toHaveBeenCalled();
   });
+  it('cancelar confirmación nativa no crea un proyecto', async () => {
+    expect(await invoke('create-project', { workspaceId: ID, project: { name: 'Proyecto ficticio' } })).toMatchObject({ success: false });
+    expect(reviewInApp).toHaveBeenCalledOnce(); expect(service.createProject).not.toHaveBeenCalled();
+  });
   it('rechaza campos ajenos del proyecto antes de confirmar', async () => {
     expect(await invoke('create-project', { workspaceId: ID, project: { name: 'Proyecto ficticio', access_token: 'no-permitido-ficticio' } })).toMatchObject({ success: false });
     expect(reviewInApp).not.toHaveBeenCalled(); expect(service.createProject).not.toHaveBeenCalled();
   });
-  it.each(projectHubIpcCases)('conserva el contrato sin pedir confirmación para $channel', async item => {
+  it.each(projectHubIpcCases)('conserva contrato válido y aprobación de $channel', async item => {
     vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
     const result = await invoke(item.channel, ...(item.input === undefined ? [] : [item.input]));
     expect(result).toMatchObject({ success: true }); expect(service[item.method]).toHaveBeenCalledOnce();
-    expect(reviewInApp).not.toHaveBeenCalled();
+    expect(reviewInApp).toHaveBeenCalledTimes(item.mutation ? 1 : 0);
     const args = service[item.method].mock.calls[0];
     const auth = args[args.length - 1];
     expect(auth).toMatchObject({ userId: 'usuario-ficticio', assertCurrent: expect.any(Function), signal: expect.any(AbortSignal) });
@@ -119,22 +124,21 @@ describe('Autorización IPC Project Hub', () => {
     expect(await invoke(item.channel, ...(item.input === undefined ? [] : [item.input]), 'extra')).toMatchObject({ code: 'INVALID_PAYLOAD' });
     expect(service[item.method]).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
-  it.each(projectHubIpcCases.filter(item => item.mutation))('una sesión revocada impide $channel', async item => {
-    setAuthState({ authenticated: false, userId: null });
-    expect(await invoke(item.channel, item.input)).toMatchObject({ success: false });
+  it.each(projectHubIpcCases.filter(item => item.mutation))('cancelar $channel impide su mutación', async item => {
+    expect(await invoke(item.channel, item.input)).toMatchObject({ cancelled: true });
     expect(service[item.method]).not.toHaveBeenCalled();
   });
-  it('congela la selección antes de comprobar el destino', async () => {
+  it('congela la selección antes de esperar la aprobación', async () => {
     const input = { workspaceId: ID, project: { name: 'Nombre aprobado', tags: ['original'] } };
-    service.getStatus.mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       input.project.name = 'Nombre alterado'; input.project.tags.push('oculto');
-      return { authenticated: true, workspaces: [{ id: ID, name: "Workspace comprobado" }] };
+      return { response: 1, checkboxChecked: false };
     });
     expect(await invoke('create-project', input)).toMatchObject({ success: true });
     expect(service.createProject.mock.calls[0][0].project).toEqual({ name: 'Nombre aprobado', tags: ['original'] });
   });
-  it.each(['logout', 'A/B/A', 'navegación', 'destrucción', 'proceso', 'marco', 'registro'])('invalida la comprobación de destino tras %s', async mode => {
-    service.getStatus.mockImplementationOnce(async () => {
+  it.each(['logout', 'A/B/A', 'navegación', 'destrucción', 'proceso', 'marco', 'registro'])('invalida confirmación tras %s', async mode => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       if (mode === 'logout' || mode === 'A/B/A') {
         setAuthState({ authenticated: false, userId: null });
         if (mode === 'A/B/A') setAuthState({ authenticated: true, userId: 'usuario-ficticio' });
@@ -144,10 +148,23 @@ describe('Autorización IPC Project Hub', () => {
       if (mode === 'proceso') sender.emit('render-process-gone');
       if (mode === 'marco') sender.mainFrame = { url: sender.mainFrame.url };
       if (mode === 'registro') win = null;
-      return { authenticated: true, workspaces: [{ workspace_id: ID, name: "Workspace comprobado" }] };
+      return { response: 1, checkboxChecked: false };
     });
     expect(await invoke('create-project', { workspaceId: ID, project: { name: 'Proyecto ficticio' } })).toMatchObject({ success: false });
     expect(service.createProject).not.toHaveBeenCalled(); expect(sender.eventNames()).toEqual([]);
+  });
+  it('bloquea otro diálogo hasta cerrar el vencido y rechaza aceptación tardía', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const response = deferred<{ response: number; checkboxChecked: boolean }>(); const started = deferred<void>();
+    vi.mocked(reviewInApp).mockImplementationOnce(() => { started.resolve(); return response.promise; });
+    const input = { workspaceId: ID, project: { name: 'Proyecto ficticio' } };
+    const pending = invoke('create-project', input); await started.promise;
+    await vi.advanceTimersByTimeAsync(IPC_APPROVAL_MS);
+    expect(await pending).toMatchObject({ success: false });
+    expect(await invoke('create-project', input)).toMatchObject({ success: false });
+    expect(reviewInApp).toHaveBeenCalledOnce(); response.resolve({ response: 1, checkboxChecked: false });
+    await Promise.resolve(); await Promise.resolve(); expect(service.createProject).not.toHaveBeenCalled();
+    expect(sender.eventNames()).toEqual([]); expect(vi.getTimerCount()).toBe(0);
   });
   it.each([true, false])('descarta resultado anterior y conserva incertidumbre sólo de mutación: %s', async mutation => {
     const waiting = deferred<unknown>(); const started = deferred<void>();
@@ -177,11 +194,13 @@ describe('Autorización IPC Project Hub', () => {
     expect(await invoke('update-project', { workspaceId: ID, projectId: ID, updates: { status: 'archived' } })).toMatchObject({ success: false });
     expect(reviewInApp).not.toHaveBeenCalled(); expect(service.updateProject).not.toHaveBeenCalled();
   });
-  it('entrega el destinatario y rol elegidos en el control', async () => {
-    expect(await invoke('add-member', { workspaceId: ID, projectId: ID, userId: ID, role: 'owner' })).toMatchObject({ success: true });
-    expect(service.addMember).toHaveBeenCalledOnce();
-    expect(JSON.stringify(service.addMember.mock.calls[0])).toContain('owner');
-    expect(reviewInApp).not.toHaveBeenCalled();
+  it('muestra nombres comprobados, rol y destinatario exactos en la confirmación', async () => {
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    await invoke('add-member', { workspaceId: ID, projectId: ID, userId: ID, role: 'owner' });
+    const options = (vi.mocked(reviewInApp).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][])[0][1];
+    expect(options).toMatchObject({ defaultId: 0, cancelId: 0 });
+    expect(options.detail).toContain('Workspace comprobado'); expect(options.detail).toContain('Proyecto comprobado');
+    expect(options.detail).toContain('usuario-ficticio'); expect(options.detail).toContain('owner'); expect(options.detail).toContain(ID);
   });
 });
 

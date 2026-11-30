@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { integratedBrowserService, type BrowserHistoryRetention, type BrowserRecentlyClosedTab } from '../../services/integrated-browser-service';
+import { BrowserConfirmDialog } from './BrowserDialog';
 
 export function BrowserHistorySettings({ onChanged, onClose }: { onChanged: () => void; onClose: () => void }) {
   const [retention, setRetention] = useState<BrowserHistoryRetention | null>(null);
   const [selected, setSelected] = useState('all');
   const [closedTabs, setClosedTabs] = useState<BrowserRecentlyClosedTab[]>([]);
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export function BrowserHistorySettings({ onChanged, onClose }: { onChanged: () =
       if (!response.success || !response.historyRetention) throw new Error(response.error || 'No se pudo aplicar la retención.');
       setRetention(response.historyRetention);
       setNotice(`Retención actualizada. ${response.historyRetention.removed ?? 0} visitas eliminadas.`);
+      setConfirming(false);
       await load(); onChanged();
     } catch (failure) { setError(message(failure)); }
     finally { setBusy(false); }
@@ -58,7 +61,7 @@ export function BrowserHistorySettings({ onChanged, onClose }: { onChanged: () =
   };
 
   return <section aria-label="Conservación del historial" className="mb-4 space-y-3 rounded-2xl border border-border p-3">
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (!busy) void apply(); }}>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setConfirming(true); }}>
       <label className="min-w-0 flex-1 text-xs">Conservar visitas
         <select aria-label="Retención del historial" className="soflia-browser-field mt-1" value={selected} disabled={!retention || retention.managed || busy} onChange={(event) => setSelected(event.target.value)}>
           <option value="all">Sin límite temporal</option>
@@ -71,7 +74,7 @@ export function BrowserHistorySettings({ onChanged, onClose }: { onChanged: () =
     <p className="text-[11px] text-secondary">{retention?.managed ? 'Administrado por tu organización. ' : ''}Máximo 50 000 visitas. La limpieza automática se ejecuta al consultar o registrar actividad.</p>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="soflia-browser-button px-3" disabled={!retention || busy} onClick={() => void importHistory()}>Importar historial</button>
-      <span className="text-[11px] text-secondary">JSON/JSONL de hasta 5 MB.</span>
+      <span className="text-[11px] text-secondary">JSON/JSONL de hasta 5 MB; se revisa antes de escribir.</span>
     </div>
     <details className="rounded-xl bg-surface-2 p-2">
       <summary className="cursor-pointer text-xs">Cerradas recientemente ({closedTabs.length})</summary>
@@ -84,6 +87,10 @@ export function BrowserHistorySettings({ onChanged, onClose }: { onChanged: () =
     </details>
     {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     {notice && <p role="status" className="text-xs text-secondary">{notice}</p>}
+    {confirming && <BrowserConfirmDialog title="Cambiar retención del historial"
+      description={selected === 'all' ? 'Se dejará de borrar por antigüedad; se conserva el límite de 50 000 visitas.' : `Se eliminarán ahora y en futuras limpiezas las visitas de más de ${selected} días.`}
+      detail={selected === 'all' ? 'Las visitas eliminadas anteriormente no se recuperarán. Se retiran las copias locales anteriores de recuperación.' : 'No se puede deshacer. El respaldo del historial antiguo y las copias locales de recuperación se eliminan completos. Marcadores, contraseñas y pestañas abiertas no se modifican.'}
+      confirmLabel="Confirmar retención" busy={busy} onCancel={() => setConfirming(false)} onConfirm={() => void apply()} />}
   </section>;
 }
 

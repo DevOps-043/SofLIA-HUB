@@ -1,4 +1,3 @@
-import { captureAgentReview } from '../computer-use/agent-review';
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { gmailBatchOptionsSchema, gmailLabelNameSchema, gmailListOptionsSchema, gmailModifyLabelsSchema, gmailObjectIdSchema } from '../../src/shared/gmail-mailbox';
@@ -22,7 +21,8 @@ export function registerGmailMailboxHandlers(service: GmailService, windows: () 
         caller.assert();
         if (!caller.parent || !caller.userId) throw new Error('Contexto inválido.');
         const input = parse(args);
-        const auth: GmailOperationAuthorization = { userId: caller.userId, ...await captureAgentReview({ ...caller, parent: caller.parent }, confirm) };
+        const auth: GmailOperationAuthorization = { userId: caller.userId, assertCurrent: caller.assert, signal: caller.signal,
+          approve: (detail, assert) => confirm(caller.parent!, detail, assert, caller.signal) };
         invoked = true; result = await operation(input, auth); caller.assert(); return result;
       } catch {
         // Tras cambiar actor no devolver contenido, nombres ni IDs de su buzón anterior.

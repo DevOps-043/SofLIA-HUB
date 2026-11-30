@@ -8,6 +8,7 @@ type BrowserDialogProps = {
   children: ReactNode;
   footer?: ReactNode;
   onClose: () => void;
+  variant?: 'panel' | 'confirmation';
   closeLabel?: string;
   closeDisabled?: boolean;
 };
@@ -67,9 +68,9 @@ export function BrowserDialog(props: BrowserDialogProps) {
 
   return (
     <div
-      className="soflia-browser-overlay"
+      className={`soflia-browser-overlay ${props.variant === 'confirmation' ? 'soflia-browser-overlay--center' : ''}`}
       onKeyDown={handleKeyDown}
-      data-testid="browser-panel-overlay"
+      data-testid={`browser-${props.variant ?? 'panel'}-overlay`}
     >
       <section
         ref={dialogRef}
@@ -78,7 +79,7 @@ export function BrowserDialog(props: BrowserDialogProps) {
         aria-labelledby={titleId}
         aria-describedby={props.description ? descriptionId : undefined}
         tabIndex={-1}
-        className="soflia-browser-dialog soflia-browser-dialog--panel"
+        className={`soflia-browser-dialog ${props.variant === 'confirmation' ? 'soflia-browser-dialog--confirmation' : 'soflia-browser-dialog--panel'}`}
       >
         <header className="soflia-browser-dialog__header">
           <span className="soflia-browser-dialog__icon" aria-hidden="true">{props.icon}</span>
@@ -102,5 +103,42 @@ export function BrowserDialog(props: BrowserDialogProps) {
         {props.footer && <footer className="soflia-browser-dialog__footer">{props.footer}</footer>}
       </section>
     </div>
+  );
+}
+
+export function BrowserConfirmDialog(props: {
+  title: string;
+  description: string;
+  detail?: string;
+  confirmLabel: string;
+  tone?: 'danger' | 'primary';
+  busy?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <BrowserDialog
+      variant="confirmation"
+      eyebrow={props.tone === 'primary' ? 'Revisión de permisos' : 'Confirmación requerida'}
+      title={props.title}
+      description={props.description}
+      onClose={() => { if (!props.busy) props.onCancel(); }}
+      closeDisabled={props.busy}
+      icon={<svg viewBox="0 0 24 24"><path d="M12 3L2.8 19h18.4L12 3zM12 9v4M12 17h.01" /></svg>}
+      footer={(
+        <>
+          <button type="button" className="soflia-browser-button soflia-browser-button--secondary" onClick={props.onCancel} disabled={props.busy}>Cancelar</button>
+          <button type="button" data-autofocus className={`soflia-browser-button ${props.tone === 'primary' ? 'soflia-browser-button--primary' : 'soflia-browser-button--danger'}`} onClick={props.onConfirm} disabled={props.busy}>
+            {props.busy ? 'Procesando…' : props.confirmLabel}
+          </button>
+        </>
+      )}
+    >
+      {props.detail && (
+        <div className="rounded-2xl border border-danger/15 bg-danger/[0.06] px-4 py-3 text-[13px] leading-relaxed text-secondary dark:text-white/65">
+          {props.detail}
+        </div>
+      )}
+    </BrowserDialog>
   );
 }

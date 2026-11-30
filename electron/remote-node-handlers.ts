@@ -2,7 +2,6 @@ import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import type { z } from 'zod';
 import { remoteNodeService } from './remote-node-service';
 import { inAppConfirmation, trustedAppCaller } from './ipc/caller-authorization';
-import { captureAgentReview } from './computer-use/agent-review';
 import { remoteNodeBaseUrl, remoteNodeInputs, remoteNodeSnapshot } from '../src/shared/remote-node-input';
 import type { RemoteNodeOperationContext } from './remote-node/operation-context';
 import { sanitizeNodeId } from './remote-node/state-utils';
@@ -18,7 +17,7 @@ export function registerRemoteNodeHandlers(getMainWindow: () => BrowserWindow | 
   const windows = () => [getMainWindow(), getOrbWindow()];
   const confirm = inAppConfirmation('Autorizar operación de nodo remoto');
   const handle = <A extends unknown[]>(
-    name: keyof typeof remoteNodeInputs | `manual-${'update-host-config' | 'register-node' | 'remove-node' | 'take-screenshot'}`, schema: z.ZodType<A>,
+    name: keyof typeof remoteNodeInputs, schema: z.ZodType<A>,
     operation: (context: RemoteNodeOperationContext, ...args: A) => Promise<unknown>,
     review?: (review: Review, ...args: A) => Promise<string>, effects = false,
   ) => {
@@ -29,9 +28,8 @@ export function registerRemoteNodeHandlers(getMainWindow: () => BrowserWindow | 
       try {
         caller = trustedAppCaller(event, windows); caller.assert();
         phase = 'validation'; const input = schema.parse(remoteNodeSnapshot(args));
-        phase = review ? 'review' : 'authorization';
-        const agentReview = review && caller.parent ? await captureAgentReview({ ...caller, parent: caller.parent }, confirm) : undefined;
-        const context = await remoteNodeService.captureConfigurationReview({ assertCurrent: agentReview?.assertCurrent ?? caller.assert, signal: agentReview?.signal ?? caller.signal, onDispatch: () => { admitted = true; } });
+        phase = 'review';
+        const context = await remoteNodeService.captureConfigurationReview({ assertCurrent: caller.assert, signal: caller.signal, onDispatch: () => { admitted = true; } });
         const target = async (nodeId: string) => {
           const nodes = await remoteNodeService.listNodes(); context.assertCurrent();
           const node = nodes.find(item => item.id === nodeId);
@@ -40,7 +38,7 @@ export function registerRemoteNodeHandlers(getMainWindow: () => BrowserWindow | 
         };
         if (review) {
           const detail = await review({ context, target }, ...input); context.assertCurrent();
-          if (!agentReview || !await agentReview.approve(detail, context.assertCurrent)) {
+          if (!caller.parent || !await confirm(caller.parent, detail, context.assertCurrent, context.signal)) {
             if (name === 'update-host-config') throw new Error('cancelled');
             return { success: false, cancelled: true, code: 'CANCELLED', error: 'Operación de nodo remoto cancelada.' };
           }
@@ -53,16 +51,12 @@ export function registerRemoteNodeHandlers(getMainWindow: () => BrowserWindow | 
         const uncertain = admitted && effects;
         log.warn({ channel: name, durationMs: Date.now() - started, uncertain }, 'Operación de nodo remoto rechazada o fallida.');
         const error = uncertain ? 'La operación puede haberse aplicado. Revisa el nodo antes de repetir.' : cause instanceof RemoteNodeStorageUnavailableError ? cause.message : 'No se pudo completar la operación. Revisa sesión, datos y confirmación.';
-        if (name === 'get-host-status' || name === 'update-host-config' || name === 'manual-update-host-config') return rejectHost(error);
+        if (name === 'get-host-status' || name === 'update-host-config') return rejectHost(error);
         return { success: false, error, code: uncertain ? 'REMOTE_NODE_UNCERTAIN' : phase === 'validation' ? 'INVALID_PAYLOAD' : 'REMOTE_NODE_DENIED',
           ...(uncertain ? { uncertain: true } : phase === 'review' ? { cancelled: true } : {}) };
       } finally { caller?.dispose(); }
     }));
   };
-  handle('manual-update-host-config', remoteNodeInputs['update-host-config'], (context, updates) => remoteNodeService.updateHostConfig(updates, context), undefined, true);
-  handle('manual-register-node', remoteNodeInputs['register-node'], (context, node) => remoteNodeService.registerNode(node, context), undefined, true);
-  handle('manual-remove-node', remoteNodeInputs['remove-node'], (context, id) => remoteNodeService.removeNode(id, context), undefined, true);
-  handle('manual-take-screenshot', remoteNodeInputs['take-screenshot'], (context, id, args?) => remoteNodeService.takeScreenshotOnNode(id, args ?? {}, context));
   const nodeReview = async ({ target }: Review, nodeId: string, input?: unknown) => 'Equipo: ' + await target(nodeId) + '\nArgumentos: ' + JSON.stringify(input ?? {});
   handle('get-host-status', remoteNodeInputs['get-host-status'], () => remoteNodeService.getHostStatus());
   handle('update-host-config', remoteNodeInputs['update-host-config'], (context, updates) => remoteNodeService.updateHostConfig(updates, context), async ({ context }, updates) => {

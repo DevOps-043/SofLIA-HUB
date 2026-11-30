@@ -1,5 +1,37 @@
 # Verificación
 
+## Integración de x3 y xd 2
+
+Se combinaron `0513631f` y `785643a9` conservando la revisión en main
+para efectos sensibles y los cambios de navegación, descargas y skills.
+La revisión de la integración comprobó los contratos de IPC, los controles
+de sesión durante una decisión y el rechazo de gestos sobre elementos
+cubiertos o modificados.
+
+- `npm run typecheck` y `npm run lint:changed` aprobaron.
+- `npm run verify:pr` llegó a la suite con cobertura. Vitest registró
+  7809 pruebas aprobadas, 5 omitidas y un fallo en Project Hub. Esa prueba
+  consultaba la vista previa local tras ver el error de Drive, aunque las
+  fuentes cargan por separado. Se ajustó la prueba para esperar la vista
+  previa y se verificó el archivo completo con 17 pruebas aprobadas. La
+  ejecución global corresponde al estado anterior al ajuste de la prueba.
+- Las 478 pruebas dirigidas de 11 archivos aprobaron. Incluyeron WhatsApp,
+  canales, revisión en Electron, cierre de aplicación, navegador, skills,
+  Project Hub y continuidad del chat.
+- En Electron aprobaron las fases aisladas de percepción (9 comprobaciones),
+  bóveda (11) y recuperación de políticas (32), con perfiles temporales.
+  La prueba de percepción verificó el clic en un marco y una descarga local.
+  En la corrida completa se registraron errores intermitentes `EPERM` de
+  Windows al reemplazar archivos temporales de las pruebas de recuperación.
+- La migración del comando de skills se incorporó al historial de Git.
+  Su ejecución en Lia queda fuera del merge.
+
+## Evidencia histórica de xd 2
+
+Los resultados siguientes corresponden a la rama antes de integrarse con x3.
+La política resultante conserva las revisiones de efectos sensibles descritas
+en el diseño de este cambio.
+
 | Caso | Evidencia |
 | --- | --- |
 | Cambio manual en comunicaciones, privacidad y Project Hub | Contratos main y preload con sesión válida, entradas inválidas y emisor ajeno. Las pruebas comprueban que el guardado no abre una revisión. |

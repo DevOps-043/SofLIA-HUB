@@ -28,6 +28,20 @@ async function fixture(html = '<a href="https://example.com/?token=privado">Tít
 }
 
 describe('importación de marcadores con revisión', () => {
+  it('seleccionar no escribe; cancelar la revisión deja la biblioteca intacta', async () => {
+    const f = await fixture();
+    vi.mocked(reviewInApp).mockImplementation(async () => {
+      expect(await f.store.list()).toHaveLength(0);
+      return { response: 1, checkboxChecked: false };
+    });
+    expect(await f.importer.importFromDialog()).toMatchObject({ cancelled: true, imported: 0, updated: 0 });
+    expect(await f.store.list()).toHaveLength(0);
+    const call: unknown[] = vi.mocked(reviewInApp).mock.calls[0];
+    const options = call[call.length - 1];
+    expect(options).toMatchObject({ defaultId: 1, cancelId: 1 });
+    expect(JSON.stringify(options)).not.toMatch(/privado|example\.com|marcadores\.html/);
+  });
+
   it('no acepta un archivo después de cancelar la selección', async () => {
     const f = await fixture();
     vi.mocked(dialog.showOpenDialog).mockResolvedValue({ canceled: true, filePaths: [f.source] });
@@ -39,7 +53,8 @@ describe('importación de marcadores con revisión', () => {
   it('aplica la resolución explícita y devuelve sólo los conteos al renderer', async () => {
     const f = await fixture('<a href="https://example.com">Cambio</a><a href="https://nuevo.example">Nuevo</a><a href="file:///privado">Inválido</a>');
     await f.store.save({ url: 'https://example.com', title: 'Anterior' });
-    const result = await f.importer.importFromDialog('update');
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 2, checkboxChecked: false });
+    const result = await f.importer.importFromDialog();
     expect(result).toEqual({ cancelled: false, imported: 1, updated: 1, skipped: 1, duplicates: 0, invalid: 1 });
     expect(JSON.stringify(result)).not.toMatch(/example|privado|Cambio/);
     expect((await f.store.list())[0].title).toBe('Cambio');
@@ -55,18 +70,18 @@ describe('importación de marcadores con revisión', () => {
   it('explica archivos sin entradas importables sin escribir ni pedir actualización', async () => {
     const f = await fixture('<a href="javascript:alert(1)">Inválido</a>');
     expect(await f.importer.importFromDialog()).toMatchObject({ imported: 0, updated: 0, invalid: 1 });
-    expect(reviewInApp).not.toHaveBeenCalled();
+    expect(reviewInApp).toHaveBeenCalledWith(f.context.parent, expect.objectContaining({ type: 'info' }));
     expect(await f.store.list()).toHaveLength(0);
   });
 
   it.each(['scope', 'generation', 'window', 'transition'] as const)('invalida la confirmación al cambiar %s', async (change) => {
     const f = await fixture();
-    vi.mocked(dialog.showOpenDialog).mockImplementation(async () => {
+    vi.mocked(reviewInApp).mockImplementation(async () => {
       if (change === 'scope') f.context.scopeId = 'b';
       if (change === 'generation') f.context.generation++;
       if (change === 'window') f.context.parent = null;
       if (change === 'transition') f.context.changing = true;
-      return { canceled: false, filePaths: [f.source] };
+      return { response: 0, checkboxChecked: false };
     });
     await expect(f.importer.importFromDialog()).rejects.toThrow('perfil o la ventana cambió');
     expect(await f.store.list()).toHaveLength(0);
@@ -105,7 +120,7 @@ describe('importación de marcadores con revisión', () => {
 
   it('el fallo de un diálogo libera la importación pendiente', async () => {
     const f = await fixture();
-    vi.mocked(dialog.showOpenDialog).mockRejectedValueOnce(new Error('Selector no disponible'));
+    vi.mocked(reviewInApp).mockRejectedValueOnce(new Error('Diálogo no disponible'));
     await expect(f.importer.importFromDialog()).rejects.toThrow('No se pudo completar la importación');
     expect(await f.store.list()).toHaveLength(0);
     expect((await f.importer.importFromDialog()).imported).toBe(1);

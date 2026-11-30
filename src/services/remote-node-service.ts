@@ -9,14 +9,14 @@ function getAPI() {
 }
 
 export function getRemoteNodeHostStatus(): Promise<RemoteNodeHostStatus> { return getAPI().getHostStatus(); }
-export function updateRemoteNodeHostConfig(updates: RemoteNodeHostUpdates): Promise<RemoteNodeHostStatus> { return getAPI().manual.updateHostConfig(updates); }
+export function updateRemoteNodeHostConfig(updates: RemoteNodeHostUpdates): Promise<RemoteNodeHostStatus> { return getAPI().updateHostConfig(updates); }
 export function listRemoteNodes(): Promise<{ success: boolean; nodes?: RemoteNodeRecord[]; error?: string }> { return getAPI().listNodes(); }
-export function registerRemoteNode(node: RegisterRemoteNodeInput) { return getAPI().manual.registerNode(node); }
-export function removeRemoteNode(nodeId: string) { return getAPI().manual.removeNode(nodeId); }
+export function registerRemoteNode(node: RegisterRemoteNodeInput) { return getAPI().registerNode(node); }
+export function removeRemoteNode(nodeId: string) { return getAPI().removeNode(nodeId); }
 export function testRemoteNode(nodeId: string): Promise<RemoteNodeHealthResult> { return getAPI().testNode(nodeId); }
 
 export async function takeRemoteNodeScreenshot(nodeId: string, args?: { display_id?: string }): Promise<RemoteNodeScreenshotResult> {
-  const value = await getAPI().manual.takeScreenshot(nodeId, args || {});
+  const value = await getAPI().takeScreenshot(nodeId, args || {});
   if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.success !== 'boolean'
     || (value.image !== undefined && typeof value.image !== 'string')
     || (value.error !== undefined && typeof value.error !== 'string')) {

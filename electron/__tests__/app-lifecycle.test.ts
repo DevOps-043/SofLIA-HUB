@@ -91,7 +91,8 @@ describe('cierre de la aplicación', () => {
     f.services.integratedBrowserService.flushSessionForShutdown.mockRejectedValueOnce(new Error('ruta privada'));
     f.events.emit('before-quit', { preventDefault: vi.fn() });
     await settle();
-    expect(reviewInApp).not.toHaveBeenCalled();
+    expect(reviewInApp).toHaveBeenCalledWith(f.state.win, expect.objectContaining({ defaultId: 1, cancelId: 1 }));
+    expect(JSON.stringify(vi.mocked(reviewInApp).mock.calls)).not.toContain('ruta privada');
     expect(app.quit).not.toHaveBeenCalled();
     expect(f.state.isQuitting).toBe(false);
     expect(f.services.integratedBrowserService.resumeAfterShutdown).toHaveBeenCalledOnce();
@@ -129,14 +130,14 @@ describe('cierre de la aplicación', () => {
     expect(JSON.stringify(vi.mocked(reviewInApp).mock.calls)).not.toContain('ruta privada del equipo');
   });
 
-  it('permite reintentar el cierre tras una limpieza incompleta', async () => {
+  it('sólo permite salir con limpieza incompleta por una decisión explícita', async () => {
     const f = fixture();
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 2, checkboxChecked: false });
     f.services.integratedBrowserService.flushClosedProfileForShutdown.mockRejectedValueOnce(new Error('ocupado'));
     f.events.emit('will-quit', { preventDefault: vi.fn() });
     await settle();
-    expect(app.quit).not.toHaveBeenCalled();
-    expect(f.controls.createWindow).toHaveBeenCalledOnce();
-    expect(reviewInApp).not.toHaveBeenCalled();
+    expect(app.quit).toHaveBeenCalledOnce();
+    expect(f.controls.createWindow).not.toHaveBeenCalled();
   });
 
   it('la misma protección espera antes de iniciar una instalación explícita', async () => {

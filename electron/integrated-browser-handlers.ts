@@ -367,9 +367,8 @@ export function registerIntegratedBrowserHandlers(
   }, (migration) => ({ migration }));
   handle('integrated-browser:bookmarks-import-html', (event, ...args) => {
     if (!event.senderFrame || event.senderFrame !== getMainWindow()?.webContents.mainFrame) throw new Error('La importación sólo se permite desde la ventana principal.');
-    const [mode] = args;
-    if (args.length > 1 || (mode !== undefined && mode !== 'skip' && mode !== 'update')) throw new Error('La opción de importación no es válida.');
-    return mode === undefined ? service.importBookmarksHtml() : service.importBookmarksHtml(mode);
+    if (args.length) throw new Error('La importación no acepta rutas ni opciones desde el renderer.');
+    return service.importBookmarksHtml();
   }, (bookmarkTransfer) => ({ bookmarkTransfer }));
   handle('integrated-browser:bookmarks-export-html', () => service.exportBookmarksHtml(), (bookmarkTransfer) => ({ bookmarkTransfer }));
   handle('integrated-browser:bookmarks-recover', (event, ...args) => {
@@ -427,17 +426,9 @@ export function registerIntegratedBrowserHandlers(
     }
     return service.setCredentialAutosave(input.enabled);
   }, (result) => result as Record<string, unknown>);
-  credentialHandler('integrated-browser:credentials-suggestion', (...args) => {
-    const [id, save] = args;
-    if (args.length !== 2 || typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || typeof save !== 'boolean') {
-      throw new BrowserCredentialError('La decisión sobre la credencial no es válida.');
-    }
-    return service.decideCredentialSuggestion(id, save);
-  }, (state) => ({ state }));
   credentialHandler('integrated-browser:credentials-import', (...args) => {
-    const [mode] = args;
-    if (args.length > 1 || (mode !== undefined && mode !== 'skip' && mode !== 'update')) throw new BrowserCredentialError('La opción de importación no es válida.');
-    return mode === undefined ? service.importCredentials() : service.importCredentials(mode);
+    if (args.length) throw new Error('La importación no acepta argumentos.');
+    return service.importCredentials();
   }, (transfer) => transfer as Record<string, unknown>);
   credentialHandler('integrated-browser:credentials-export', (...args) => {
     if (args.length) throw new Error('La exportación no acepta argumentos.');

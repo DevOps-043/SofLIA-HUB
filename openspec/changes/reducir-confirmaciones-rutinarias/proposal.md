@@ -7,8 +7,8 @@ en cada llamada sin interrumpir al administrador para operaciones rutinarias.
 ## What Changes
 
 - El inicio de vinculación de WhatsApp abre el flujo de QR directamente.
-- Ajustes guarda los permisos de herramientas juntos por número. «Guardar
-  permisos» aplica la edición con validación del actor en main.
+- Ajustes guarda los permisos juntos por número. Main compara la configuración
+  vigente y confirma las ampliaciones de acceso, con nombres de permisos legibles.
 - La personalización, las restricciones que sólo reducen acceso y la prueba
   de conexión a Telegram se ejecutan con la sesión y el rol vigentes.
 - Se verifica que guardar una skill personal o pasiva desde su editor sigue

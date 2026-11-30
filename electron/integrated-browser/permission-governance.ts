@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { systemPreferences, type BrowserWindow, type Session, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { BrowserSitePermissionStore, normalizeOrigin } from './site-permissions';
@@ -145,7 +146,7 @@ export class IntegratedBrowserPermissionGovernance {
       const blocked = await this.requestOsMediaAccess([kind]);
       if (this.disposed) throw new Error('El perfil de permisos ya se cerró.');
       if (blocked.length) {
-        this.reportOsBlockedPermission(blocked);
+        this.showOsBlockedDialog(blocked);
         throw new Error(`El sistema tiene bloqueado el acceso a ${describeKinds(blocked)}.`);
       }
     }
@@ -301,7 +302,7 @@ export class IntegratedBrowserPermissionGovernance {
     if (porDecidir.length) {
       const blockedBeforeAsking = this.inspectOsMediaAccess(porDecidir);
       if (blockedBeforeAsking.length) {
-        this.reportOsBlockedPermission(blockedBeforeAsking);
+        this.showOsBlockedDialog(blockedBeforeAsking);
         return false;
       }
       if (!await this.askUser(origin, porDecidir)) return false;
@@ -309,7 +310,7 @@ export class IntegratedBrowserPermissionGovernance {
 
     const blocked = await this.requestOsMediaAccess(kinds);
     if (blocked.length) {
-      this.reportOsBlockedPermission(blocked);
+      this.showOsBlockedDialog(blocked);
       return false;
     }
     return true;
@@ -400,8 +401,23 @@ export class IntegratedBrowserPermissionGovernance {
     return blocked;
   }
 
-  private reportOsBlockedPermission(kinds: BrowserSitePermissionKind[]): void {
-    console.warn('[Navegador] Acceso bloqueado por el sistema para ' + describeKinds(kinds) + '.');
+  private showOsBlockedDialog(kinds: BrowserSitePermissionKind[]): void {
+    const parent = this.input.getParentWindow();
+    const ruta = process.platform === 'darwin'
+      ? 'Ajustes del Sistema > Privacidad y seguridad'
+      : 'Configuracion > Privacidad y seguridad';
+    const options = {
+      type: 'warning' as const,
+      title: 'Permiso del sistema bloqueado',
+      message: `El sistema tiene bloqueado el acceso a ${describeKinds(kinds)}.`,
+      detail: `Habilitalo en ${ruta} para Soflia Hub y vuelve a intentarlo desde la pagina.`,
+      buttons: ['Entendido'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    };
+    const shown = reviewInApp(parent, options);
+    void shown.catch(() => {});
   }
 }
 

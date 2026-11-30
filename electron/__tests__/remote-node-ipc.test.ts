@@ -75,7 +75,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
     expect(service[item.method].mock.calls[0].slice(0, item.args.length)).toEqual(item.args);
     if ('confirm' in item) {
       const options = approvalOptions();
-      expect(options).toMatchObject({ defaultId: 0, cancelId: 0, buttons: ['Cancelar', 'Permitir'] });
+      expect(options).toMatchObject({ defaultId: 0, cancelId: 0, buttons: ['Cancelar', 'Confirmar'] });
       expect(JSON.stringify(options)).not.toContain(node.token); expect(JSON.stringify(options)).not.toContain('token-host-ficticio');
     }
     expect(hub.sender.listenerCount('did-start-navigation')).toBe(0);
@@ -170,8 +170,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
     vi.stubGlobal('window', { remoteNode: api });
     expect(await listRemoteNodes()).toMatchObject({ nodes: [node] });
     expect(await registerRemoteNode({ name: node.name, base_url: node.baseUrl, token: node.token })).toEqual({ success: true, node });
-    expect(transport.mock.calls[1][0]).toBe('remote-node:manual-register-node');
-    expect(reviewInApp).not.toHaveBeenCalled();
+    expect(transport.mock.calls[1][0]).toBe('remote-node:register-node');
     expect(() => safe.safeInvoke('remote-node:request', '/ajeno')).toThrow();
     vi.unstubAllGlobals();
   });

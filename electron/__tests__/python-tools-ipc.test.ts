@@ -74,7 +74,10 @@ describe('Frontera IPC documental Python', () => {
     const pending = invoke('pytools:parse-document'); await vi.waitFor(() => expect(service.parseDocument).toHaveBeenCalledOnce()); revision++;
     result.resolve({ success: true, data: { markdown: 'anterior', tables: [], metadata: {} } }); expect(await pending).toMatchObject({ success: false, code: 'PRIVACY_CHANGED' }); expect(fs.readdirSync(root)).toEqual(['elegido.pdf']);
   });
-  it('guarda el ajuste de privacidad directamente para el caller autorizado', async () => { config = { redactDocuments: true }; expect(await invoke('pytools:set-privacy-config', { redactDocuments: false })).toMatchObject({ success: true }); expect(service.setPrivacyConfig).toHaveBeenCalledExactlyOnceWith({ redactDocuments: false }); expect(reviewInApp).not.toHaveBeenCalled(); });
+  it('desactivar exige confirmación y cancelarla no escribe', async () => {
+    config = { redactDocuments: true }; vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await invoke('pytools:set-privacy-config', { redactDocuments: false })).toMatchObject({ success: false, cancelled: true }); expect(service.setPrivacyConfig).not.toHaveBeenCalled();
+  });
   it('preload y safeIpc conservan cinco operaciones sin ruta renderer', async () => {
     let bridge!: PythonToolsApi;
     const ipc = createSafeIpc({ invoke: (channel, ...args) => harness._getHandler(channel)(event, ...args), send: vi.fn(), on: vi.fn(), off: vi.fn(), removeAllListeners: vi.fn() });

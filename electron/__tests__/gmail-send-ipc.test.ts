@@ -12,7 +12,6 @@ import { resetAuthStateForTests, setAuthState } from '../main/auth-state';
 import { IPC_APPROVAL_MS } from '../ipc/caller-authorization';
 import { exposeGoogleApis } from '../preload/google-apis';
 import type { SendEmailParams } from '../../src/shared/gmail-delivery';
-import * as computerPermissions from '../computer-use/permission-mode';
 
 const harness = ipcMain as unknown as { _getHandler(channel: string): (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown> };
 let sender: EventEmitter & { mainFrame: { url: string }; isDestroyed(): boolean };
@@ -60,17 +59,6 @@ describe('Autorización del envío Gmail por IPC', () => {
     expect(JSON.stringify(call[1])).toContain('Contenido íntegro');
     expect(send).toHaveBeenCalledOnce();
     expect(sender.listenerCount('did-start-navigation')).toBe(0);
-  });
-
-  it('Acceso completo omite la confirmación del agente y respeta su revocación', async () => {
-    const grant = new AbortController();
-    vi.spyOn(computerPermissions, 'fullComputerAccessFor').mockResolvedValue(grant.signal);
-    expect(await invoke(input())).toEqual({ success: true, messageId: 'mensaje-1' });
-    expect(send).toHaveBeenCalledOnce();
-    grant.abort();
-    expect(await invoke(input())).toMatchObject({ success: false });
-    expect(send).toHaveBeenCalledOnce();
-    expect(reviewInApp).not.toHaveBeenCalled();
   });
 
   it.each(['sesión', 'emisor', 'subframe', 'origen', 'ventana', 'dueño'])('rechaza %s inválido antes de confirmar', async mode => {

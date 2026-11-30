@@ -14,7 +14,7 @@ import {
   type BrowserBookmark,
   type BrowserAgentPolicyMode,
 } from '../../services/integrated-browser-service';
-import { BrowserDialog } from './BrowserDialog';
+import { BrowserConfirmDialog, BrowserDialog } from './BrowserDialog';
 import { BrowserPrivacyPanel } from './BrowserPrivacyPanel';
 import { BrowserHistorySettings } from './BrowserHistorySettings';
 import { BrowserRuntimeSupportPanel } from './BrowserRuntimeSupportPanel';
@@ -207,6 +207,7 @@ function BookmarksPanel({ onClose }: { onClose: () => void }) {
   const [tags, setTags] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<BrowserBookmark | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (search = '') => {
@@ -255,24 +256,25 @@ function BookmarksPanel({ onClose }: { onClose: () => void }) {
     finally { setBusy(false); }
   };
 
-  const remove = async (bookmark: BrowserBookmark) => {
-    if (busy) return;
+  const remove = async () => {
+    if (!removing) return;
     setBusy(true);
     try {
-      const response = await integratedBrowserService.removeBookmark(bookmark.id);
+      const response = await integratedBrowserService.removeBookmark(removing.id);
       if (consume(response, setError) && response.removed) {
+        setRemoving(null);
         await load(query);
       }
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo eliminar el marcador.'); }
     finally { setBusy(false); }
   };
 
-  const transfer = async (kind: 'import' | 'export', mode: 'skip' | 'update' = 'skip') => {
+  const transfer = async (kind: 'import' | 'export') => {
     setBusy(true);
     setNotice(null);
     try {
       const response = kind === 'import'
-      ? await integratedBrowserService.importBookmarksHtml(mode)
+      ? await integratedBrowserService.importBookmarksHtml()
       : await integratedBrowserService.exportBookmarksHtml();
       if (!consume(response, setError) || !response.bookmarkTransfer || response.bookmarkTransfer.cancelled) return;
       const summary = response.bookmarkTransfer;
@@ -306,8 +308,7 @@ function BookmarksPanel({ onClose }: { onClose: () => void }) {
       <SectionIntro label="Biblioteca local" detail={`${bookmarks.length} marcadores visibles`} />
       <button type="button" disabled={busy} title="Revisar el respaldo si falta el archivo principal o está dañado" className="soflia-browser-button min-h-9 px-3" onClick={() => void recover()}>Recuperar respaldo</button>
       <div className="flex gap-2">
-        <button type="button" disabled={busy} title="Conservar los marcadores que ya existen" className="soflia-browser-button min-h-9 px-3" onClick={() => void transfer('import')}>Importar HTML</button>
-        <button type="button" disabled={busy} className="soflia-browser-button min-h-9 px-3" onClick={() => void transfer('import', 'update')}>Importar y actualizar duplicados</button>
+        <button type="button" disabled={busy} title="Revisar conteos y conflictos antes de importar" className="soflia-browser-button min-h-9 px-3" onClick={() => void transfer('import')}>Importar HTML</button>
         <button type="button" disabled={busy || bookmarks.length === 0} className="soflia-browser-button min-h-9 px-3" onClick={() => void transfer('export')}>Exportar HTML</button>
       </div>
     </div>
@@ -336,9 +337,10 @@ function BookmarksPanel({ onClose }: { onClose: () => void }) {
         <button type="button" disabled={busy} aria-label={`Editar ${bookmark.title}`} className="soflia-browser-button px-2" onClick={() => { setEditingId(bookmark.id); setTitle(bookmark.title); setUrl(bookmark.url); setFolder(bookmark.folderId ?? ''); setTags(bookmark.tags.join(', ')); }}>Editar</button>
         <button type="button" disabled={busy || Boolean(query) || bookmark.position === 0} aria-label={`Subir ${bookmark.title}`} className="soflia-browser-button px-2" onClick={() => void move(bookmark, -1)}>↑</button>
         <button type="button" disabled={busy || Boolean(query) || bookmark.position >= bookmarks.length - 1} aria-label={`Bajar ${bookmark.title}`} className="soflia-browser-button px-2" onClick={() => void move(bookmark, 1)}>↓</button>
-        <IconAction label="Eliminar marcador" danger onClick={() => void remove(bookmark)}><path d="M4 7h16M9 7V4h6v3M8 11v6M12 11v6M16 11v6M6 7l1 14h10l1-14" /></IconAction>
+        <IconAction label="Eliminar marcador" danger onClick={() => setRemoving(bookmark)}><path d="M4 7h16M9 7V4h6v3M8 11v6M12 11v6M16 11v6M6 7l1 14h10l1-14" /></IconAction>
       </div>)}
     </div>
+    {removing && <BrowserConfirmDialog title="Eliminar marcador" description={`Se eliminará “${removing.title}”.`} detail="La página no se modifica." confirmLabel="Eliminar" busy={busy} onCancel={() => setRemoving(null)} onConfirm={() => void remove()} />}
   </>;
 }
 
@@ -423,6 +425,7 @@ function HistoryPanel({ onClose }: { onClose: () => void }) {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (offset = 0) => {
@@ -458,6 +461,7 @@ function HistoryPanel({ onClose }: { onClose: () => void }) {
       if (consume(response, setError) && response.cleared) {
         setEntries([]); setHasMore(false);
         setSettingsRevision((revision) => revision + 1);
+        setConfirmClear(false);
       }
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'No se pudo borrar el historial.'); }
     finally { setBusy(false); setLoading(false); }
@@ -472,7 +476,7 @@ function HistoryPanel({ onClose }: { onClose: () => void }) {
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
         <SectionIntro label="Actividad reciente" detail={`${entries.length} visitas visibles`} />
-        <button type="button" className="soflia-browser-button min-h-9 border-danger/20 bg-danger/[0.06] px-3 text-danger" onClick={() => void clear()} disabled={busy || entries.length === 0}>
+        <button type="button" className="soflia-browser-button min-h-9 border-danger/20 bg-danger/[0.06] px-3 text-danger" onClick={() => setConfirmClear(true)} disabled={entries.length === 0}>
           Borrar historial
         </button>
       </div>
@@ -504,6 +508,17 @@ function HistoryPanel({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       {hasMore && <button type="button" disabled={loading} className="soflia-browser-button mt-3 w-full" onClick={() => void load(entries.length)}>{loading ? 'Cargando…' : 'Cargar más'}</button>}
+      {confirmClear && (
+        <BrowserConfirmDialog
+          title="Borrar todo el historial"
+          description="Esta acción elimina las visitas guardadas en este equipo."
+          detail="Se retiran también las copias locales anteriores del historial, incluidas las de recuperación. Tus cookies, sesiones, contraseñas y extensiones permanecerán intactas."
+          confirmLabel="Borrar historial"
+          busy={busy}
+          onCancel={() => setConfirmClear(false)}
+          onConfirm={() => void clear()}
+        />
+      )}
     </>
   );
 }
@@ -534,6 +549,7 @@ function UnlockedCredentialsPanel({ onFillCredential }: { onFillCredential: (id:
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<BrowserCredentialMetadata | null>(null);
   const [busy, setBusy] = useState(false);
   const operationPending = useRef(false);
   const lifetime = useRef(0);
@@ -591,17 +607,17 @@ function UnlockedCredentialsPanel({ onFillCredential }: { onFillCredential: (id:
     }
   };
 
-  const remove = async (credential: BrowserCredentialMetadata) => {
-    if (operationPending.current) return;
+  const remove = async () => {
+    if (!removing || operationPending.current) return;
     operationPending.current = true;
     const generation = lifetime.current;
     setBusy(true);
     try {
-      const response = await integratedBrowserService.removeCredential(credential.id);
+      const response = await integratedBrowserService.removeCredential(removing.id);
       if (generation !== lifetime.current) return;
       if (consume(response, setError) && response.removed) {
-        if (editing?.id === credential.id) { setEditing(null); setUsername(''); setPassword(''); }
-        await load();
+        if (editing?.id === removing.id) { setEditing(null); setUsername(''); setPassword(''); }
+        setRemoving(null); await load();
       }
     } catch { if (generation === lifetime.current) setError('No se pudo eliminar la credencial. Vuelve a intentarlo.'); }
     finally { operationPending.current = false; if (generation === lifetime.current) setBusy(false); }
@@ -619,14 +635,14 @@ function UnlockedCredentialsPanel({ onFillCredential }: { onFillCredential: (id:
     finally { operationPending.current = false; if (generation === lifetime.current) setBusy(false); }
   };
 
-  const transfer = async (kind: 'import' | 'export', mode: 'skip' | 'update' = 'skip') => {
+  const transfer = async (kind: 'import' | 'export') => {
     if (operationPending.current) return;
     operationPending.current = true;
     const generation = lifetime.current;
     setBusy(true); setError(null); setNotice(null);
     try {
       const response = kind === 'import'
-        ? await integratedBrowserService.importCredentials(mode)
+        ? await integratedBrowserService.importCredentials()
         : await integratedBrowserService.exportCredentials();
       if (generation !== lifetime.current) return;
       if (!consume(response, setError)) return;
@@ -674,12 +690,11 @@ function UnlockedCredentialsPanel({ onFillCredential }: { onFillCredential: (id:
       {origin && <p className="mt-2 break-all text-xs text-secondary">Sitio de la credencial: {origin}</p>}
       <label className="mt-3 flex items-start gap-2 text-xs text-secondary">
         <input type="checkbox" checked={autosave} disabled={busy || loading || !origin} onChange={() => void toggleAutosave()} />
-        <span>Sugerir guardar al enviar un formulario<span className="mt-1 block text-[11px]">La sugerencia aparece en la barra del navegador para formularios compatibles del sitio principal. También puedes guardar una contraseña desde esta pantalla.</span></span>
+        <span>Sugerir guardar al enviar un formulario<span className="mt-1 block text-[11px]">Requiere confirmación. Sólo formularios compatibles del sitio principal; no funciona mientras el agente controla la pestaña. Si no aparece, usa el guardado manual.</span></span>
       </label>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="soflia-browser-button soflia-browser-button--secondary min-h-9 px-3" disabled={busy} onClick={() => void transfer('import')}>Importar…</button>
-        <button type="button" className="soflia-browser-button min-h-9 px-3" disabled={busy} onClick={() => void transfer('import', 'update')}>Importar y actualizar duplicadas</button>
-        <button type="button" className="soflia-browser-button min-h-9 px-3" disabled={busy} onClick={() => void transfer('export')}>Exportar en texto legible…</button>
+        <button type="button" className="soflia-browser-button min-h-9 px-3" disabled={busy} onClick={() => void transfer('export')}>Exportar…</button>
         <button type="button" className="soflia-browser-button min-h-9 px-3" disabled={busy || loading} onClick={() => void recoverVault()}>Restaurar bóveda desde respaldo</button>
       </div>
       {editing && <p className="mt-2 text-xs text-secondary">Actualizando {editing.username}. Escribe una nueva contraseña; la anterior permanece oculta.</p>}
@@ -712,10 +727,21 @@ function UnlockedCredentialsPanel({ onFillCredential }: { onFillCredential: (id:
             </span>
             <button type="button" disabled={busy} className="soflia-browser-button soflia-browser-button--secondary min-h-9 px-3" onClick={() => void fill(credential.id)}>Rellenar</button>
             <button type="button" disabled={busy} aria-label={`Actualizar contraseña de ${credential.username}`} className="soflia-browser-button min-h-9 px-3" onClick={() => { setEditing(credential); setUsername(credential.username); setPassword(''); setNotice(null); setError(null); }}>Actualizar</button>
-            <IconAction label="Eliminar credencial" danger onClick={() => void remove(credential)}><path d="M4 7h16M9 7V4h6v3M8 11v6M12 11v6M16 11v6M6 7l1 14h10l1-14" /></IconAction>
+            <IconAction label="Eliminar credencial" danger onClick={() => { if (!operationPending.current) setRemoving(credential); }}><path d="M4 7h16M9 7V4h6v3M8 11v6M12 11v6M16 11v6M6 7l1 14h10l1-14" /></IconAction>
           </div>
         ))}
       </div>
+      {removing && (
+        <BrowserConfirmDialog
+          title="Eliminar credencial"
+          description={`Se eliminará la credencial de ${removing.username}.`}
+          detail={`Sitio protegido: ${removing.origin}. También se eliminarán completas las copias cifradas de recuperación de bóvedas dañadas de este perfil. Esta acción no puede deshacerse.`}
+          confirmLabel="Eliminar credencial"
+          busy={busy}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => void remove()}
+        />
+      )}
     </>
   );
 }
@@ -723,6 +749,7 @@ function UnlockedCredentialsPanel({ onFillCredential }: { onFillCredential: (id:
 function ExtensionsPanel() {
   const [extensions, setExtensions] = useState<BrowserExtensionMetadata[]>([]);
   const [preview, setPreview] = useState<BrowserExtensionInstallPreview | null>(null);
+  const [removing, setRemoving] = useState<BrowserExtensionMetadata | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -766,12 +793,13 @@ function ExtensionsPanel() {
     }
   };
 
-  const remove = async (extension: BrowserExtensionMetadata) => {
-    if (busy) return;
+  const remove = async () => {
+    if (!removing) return;
     setBusy(true);
-    const response = await integratedBrowserService.removeExtension(extension.installId);
+    const response = await integratedBrowserService.removeExtension(removing.installId);
     setBusy(false);
     if (consume(response, setError) && response.removed) {
+      setRemoving(null);
       await load();
     }
   };
@@ -803,7 +831,7 @@ function ExtensionsPanel() {
                 <span className={`block text-[11px] ${extension.status === 'error' ? 'text-danger' : 'text-secondary'}`}>{extension.error || (extension.enabled ? 'Activa' : 'Deshabilitada')}</span>
               </span>
               <button type="button" disabled={retrying} className="soflia-browser-button soflia-browser-button--secondary min-h-9 px-3" onClick={() => void toggle(extension)}>{retrying ? 'Aplicando…' : extension.status === 'error' ? 'Reintentar' : extension.enabled ? 'Deshabilitar' : 'Habilitar'}</button>
-              <IconAction label="Remover extensión" danger onClick={() => void remove(extension)}><path d="M4 7h16M9 7V4h6v3M8 11v6M12 11v6M16 11v6M6 7l1 14h10l1-14" /></IconAction>
+              <IconAction label="Remover extensión" danger onClick={() => setRemoving(extension)}><path d="M4 7h16M9 7V4h6v3M8 11v6M12 11v6M16 11v6M6 7l1 14h10l1-14" /></IconAction>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border/70 pt-2">
               {declared.length === 0
@@ -816,16 +844,27 @@ function ExtensionsPanel() {
         })}
       </div>
       {preview && (
-        <section className="mt-3 space-y-2 rounded-xl border border-border p-3" aria-label="Permisos de la extensión">
-          <h3 className="text-sm font-semibold">{preview.name} · {preview.version}</h3>
-          {preview.catalogName && <p className="text-xs">Fuente {preview.catalogName}</p>}
-          <p className="text-xs">La extensión ejecutará código dentro del navegador.</p>
-          {declared.length > 0 && <p className="text-xs break-words">{declared.join(', ')}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="soflia-browser-button px-3" disabled={busy} onClick={() => setPreview(null)}>Cerrar</button>
-            <button type="button" className="soflia-browser-button soflia-browser-button--primary px-3" disabled={busy} onClick={() => void confirmInstall()}>{preview.updateName ? 'Actualizar extensión' : 'Instalar extensión'}</button>
-          </div>
-        </section>
+        <BrowserConfirmDialog
+          tone="primary"
+          title={`${preview.updateName ? 'Actualizar' : 'Instalar'} ${preview.name}`}
+          description={`Versión ${preview.version}. ${preview.catalogName ? 'Fuente: ' + preview.catalogName + '. ' : ''}${preview.updateName ? 'Sustituirá la copia anterior y conservará restricciones por sitio. ' : ''}La extensión podrá ejecutar código dentro del navegador.`}
+          detail={declared.length ? `Permisos y sitios declarados: ${declared.join(', ')}` : 'No declara permisos ni sitios adicionales.'}
+          confirmLabel={preview.updateName ? 'Actualizar extensión' : 'Instalar extensión'}
+          busy={busy}
+          onCancel={() => setPreview(null)}
+          onConfirm={() => void confirmInstall()}
+        />
+      )}
+      {removing && (
+        <BrowserConfirmDialog
+          title={`Remover ${removing.name}`}
+          description="La extensión se descargará de la sesión y se eliminará su copia administrada."
+          detail="Esta acción no afecta el historial, las contraseñas ni las cookies del navegador."
+          confirmLabel="Remover extensión"
+          busy={busy}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => void remove()}
+        />
       )}
     </>
   );

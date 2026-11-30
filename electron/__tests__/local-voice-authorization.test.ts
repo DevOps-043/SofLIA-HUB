@@ -102,17 +102,17 @@ describe('Autorización integrada de voz local', () => {
     expect(() => authorize('start_dictation', {})).toThrow('voice_approval_required');
     setAuthState({ authenticated: true, userId: 'usuario-A' });
     expect(await invokeOrb('orb:start-dictation')).toMatchObject({ success: true });
-    expect(reviewInApp).not.toHaveBeenCalled();
+    expect(reviewInApp).toHaveBeenCalledOnce();
   });
-  it('detener elimina el consentimiento recordado y el siguiente inicio manual lo vuelve a guardar', async () => {
+  it('detener elimina el consentimiento recordado y el próximo inicio lo pide', async () => {
     await invokeOrb('orb:start-dictation'); await invoke('voice:stop');
     expect(savedConsents.size).toBe(0);
-    await invokeOrb('orb:start-dictation'); expect(reviewInApp).not.toHaveBeenCalled();
+    await invokeOrb('orb:start-dictation'); expect(reviewInApp).toHaveBeenCalledTimes(2);
   });
   it('cambiar micrófono invalida la aprobación recordada', async () => {
     await invokeOrb('orb:start-dictation'); session.cancelCapture();
     await invoke('voice:set-config', { micDevice: 2 });
-    await invokeOrb('orb:start-dictation'); expect(reviewInApp).not.toHaveBeenCalled();
+    await invokeOrb('orb:start-dictation'); expect(reviewInApp).toHaveBeenCalledTimes(2);
   });
   it.each(['dictado', 'prueba'] as const)('un fallo devuelto por %s retira el hijo y el grant', async mode => {
     if (mode === 'dictado') runtime.startDictation.mockResolvedValueOnce({ success: false, error: 'Fallo nativo ficticio.' });
@@ -144,20 +144,17 @@ describe('Autorización integrada de voz local', () => {
     const second = await invokeOrb('orb:start-dictation'); resumed.resolve(); await pending; orb.sender.send.mockClear();
     runtime.emit('dictation-partial', { sessionId: second.sessionId, text: 'actual' }); expect(orb.sender.send).toHaveBeenCalledOnce();
   });
-  it('restaurar la escucha sin consentimiento de la cuenta la deja inactiva', async () => {
-    config.enabled = true;
+  it('restaurar enabled pide autorización nueva y cancelarla conserva inactividad', async () => {
+    config.enabled = true; vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     setAuthState({ authenticated: true, userId: 'usuario-B' });
-    await vi.waitFor(() => expect(runtime.prepareVoice).toHaveBeenCalled());
-    expect(runtime.startPassiveListening).not.toHaveBeenCalled();
-    expect(reviewInApp).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalledOnce()); await Promise.resolve();
+    expect(runtime.startPassiveListening).not.toHaveBeenCalled(); expect(config.enabled).toBe(true); expect(session.isApproved()).toBe(false);
   });
-  it('conserva la configuración original durante la preparación', async () => {
-    const ready = deferred<void>(); runtime.prepareVoice.mockReturnValueOnce(ready.promise);
-    const input = { enabled: true, micDevice: 0, wakeWords: ['soflia'] };
-    const pending = invoke('voice:set-config', input);
-    await vi.waitFor(() => expect(runtime.prepareVoice).toHaveBeenCalledOnce());
-    input.micDevice = 9; input.wakeWords[0] = 'otra';
-    ready.resolve(); expect(await pending).toMatchObject({ success: true });
+  it('el resumen aprobado es una copia independiente del payload original', async () => {
+    const answer = deferred<{ response: number; checkboxChecked: boolean }>(); vi.mocked(reviewInApp).mockReturnValueOnce(answer.promise);
+    const input = { enabled: true, micDevice: 0, wakeWords: ['soflia'] }; const pending = invoke('voice:set-config', input);
+    await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalledOnce()); input.micDevice = 9; input.wakeWords[0] = 'otra';
+    answer.resolve({ response: 1, checkboxChecked: false }); expect(await pending).toMatchObject({ success: true });
     expect(config.micDevice).toBe(0); expect(config.wakeWords).toEqual(['soflia']);
   });
   it('una voz antigua que termina después no retira el consumidor nuevo', async () => {
@@ -167,6 +164,12 @@ describe('Autorización integrada de voz local', () => {
     const current = await invokeOrb('orb:speak', 'Prueba nueva'); result.resolve({ success: false }); await old;
     orb.sender.send.mockClear(); runtime.emit('tts-chunk', { speechId: current.speechId, audioBase64: 'actual' });
     expect(orb.sender.send).toHaveBeenCalledOnce();
+  });
+  it('Orbe puede cancelar el dictado antes de que termine la aprobación', async () => {
+    const answer = deferred<{ response: number; checkboxChecked: boolean }>(); vi.mocked(reviewInApp).mockReturnValueOnce(answer.promise);
+    const pending = invokeOrb('orb:start-dictation'); await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalledOnce());
+    expect(await invokeOrb('orb:stop-dictation')).toMatchObject({ success: true }); answer.resolve({ response: 1, checkboxChecked: false });
+    expect(await pending).toMatchObject({ success: false }); expect(runtime.startDictation).not.toHaveBeenCalled();
   });
   const channels = ['voice:get-status', 'voice:set-config', 'voice:start', 'voice:stop', 'voice:install-model', 'voice:install-tts-voice', 'voice:list-tts-voices', 'voice:list-mic-devices', 'voice:test-mic'];
   it.each(channels)('deniega %s sin sesión antes de consultar servicios', async channel => {
@@ -194,18 +197,29 @@ describe('Autorización integrada de voz local', () => {
     const result = await invoke('voice:get-status');
     expect(result).toMatchObject({ success: true, status: { modelInstalled: true, approvalRequired: true } }); expect(JSON.stringify(result)).not.toContain('privado');
   });
+  it('cancelar no concede captura y conserva la preferencia', async () => {
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await invoke('voice:set-config', { enabled: true })).toMatchObject({ success: false });
+    expect(runtime.startPassiveListening).not.toHaveBeenCalled(); expect(runtime.setConfig).not.toHaveBeenCalled(); expect(session.isApproved()).toBe(false);
+  });
   it('aprobar habilita la configuración de sesión y no repite diálogo para dictado', async () => {
     expect(await invoke('voice:set-config', { enabled: true })).toMatchObject({ success: true, status: { listening: true, approvalRequired: false } });
-    expect(await invokeOrb('orb:start-dictation')).toMatchObject({ success: true }); expect(reviewInApp).not.toHaveBeenCalled();
+    expect(await invokeOrb('orb:start-dictation')).toMatchObject({ success: true }); expect(reviewInApp).toHaveBeenCalledOnce();
     expect(session.isApproved()).toBe(true);
   });
-  it('detener interrumpe la preparación de la escucha', async () => {
-    const ready = deferred<void>(); runtime.prepareVoice.mockReturnValueOnce(ready.promise);
-    const pending = invoke('voice:start');
-    await vi.waitFor(() => expect(runtime.prepareVoice).toHaveBeenCalledOnce());
-    expect(await invoke('voice:stop')).toMatchObject({ success: true });
-    ready.resolve(); expect(await pending).toMatchObject({ success: false });
-    expect(runtime.startPassiveListening).not.toHaveBeenCalled();
+  it('detener no espera una aprobación pendiente ni permite su respuesta tardía', async () => {
+    const answer = deferred<{ response: number; checkboxChecked: boolean }>();
+    vi.mocked(reviewInApp).mockReturnValueOnce(answer.promise);
+    const pending = invoke('voice:start'); await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalledOnce());
+    expect(await invoke('voice:stop')).toMatchObject({ success: true }); answer.resolve({ response: 1, checkboxChecked: false });
+    expect(await pending).toMatchObject({ success: false }); expect(runtime.startPassiveListening).not.toHaveBeenCalled();
+  });
+  it.each(['sesión', 'navegación'] as const)('no instala tras invalidar %s durante aprobación', async mode => {
+    const answer = deferred<{ response: number; checkboxChecked: boolean }>(); vi.mocked(reviewInApp).mockReturnValueOnce(answer.promise);
+    const pending = invoke('voice:install-model', 'large'); await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalledOnce());
+    if (mode === 'sesión') { setAuthState({ authenticated: true, userId: 'usuario-B' }); setAuthState({ authenticated: true, userId: 'usuario-A' }); }
+    else main.sender.emit('did-start-navigation', {}, main.sender.mainFrame.url, true, true);
+    answer.resolve({ response: 1, checkboxChecked: false }); expect(await pending).toMatchObject({ success: false }); expect(runtime.installModel).not.toHaveBeenCalled();
   });
   it('una instalación iniciada devuelve incertidumbre al perder contexto, sin repetir', async () => {
     const effect = deferred<{ success: boolean }>(); runtime.installModel.mockReturnValueOnce(effect.promise);

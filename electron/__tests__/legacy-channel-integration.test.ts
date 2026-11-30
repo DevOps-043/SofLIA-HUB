@@ -19,8 +19,12 @@ describe('Quince rutas heredadas activas', () => {
   it('no inicializa agente si falla persistir la clave', async () => { f.wa.saveApiKey.mockRejectedValueOnce(new Error('clave-ficticia-no-publicar')); const reply = await f.call('whatsapp:set-api-key', 'otra-clave-ficticia'); expect(reply.success).toBe(false); expect(f.init).not.toHaveBeenCalled(); expect(JSON.stringify(reply)).not.toContain('clave-ficticia'); });
   it('no activa agente si cambia sesión tras persistir', async () => { f.wa.saveApiKey.mockImplementationOnce(async () => { setAuthState({ authenticated: false, userId: null }); }); expect(await f.call('whatsapp:set-api-key', 'otra-clave-ficticia')).toMatchObject({ success: false }); expect(f.init).not.toHaveBeenCalled(); });
   it('actor falso no alcanza consulta ni configuración', async () => { expect(await f.call('whatsapp:set-group-config', { actor: { userId: 'otro' }, groupPolicy: 'open' })).toMatchObject({ success: false }); expect(legacyMocks.user).not.toHaveBeenCalled(); expect(f.wa.setGroupConfig).not.toHaveBeenCalled(); });
-  it('desconecta y envía por el control manual sin revisión adicional', async () => { expect(await f.call('whatsapp:disconnect')).toMatchObject({ success: true }); expect(await f.call('telegram:send-message', '-12345', 'Prueba')).toMatchObject({ success: true }); expect(f.wa.disconnect).toHaveBeenCalledOnce(); expect(f.telegram.sendMessage).toHaveBeenCalledOnce(); expect(reviewInApp).not.toHaveBeenCalled(); });
-
+  it('cancelar aprobación conserva la conexión e impide el envío', async () => { vi.mocked(reviewInApp).mockResolvedValue({ response: 0, checkboxChecked: false }); expect(await f.call('whatsapp:disconnect')).toMatchObject({ success: false }); expect(await f.call('telegram:send-message', '-12345', 'Prueba')).toMatchObject({ success: false }); expect(f.wa.disconnect).not.toHaveBeenCalled(); expect(f.telegram.sendMessage).not.toHaveBeenCalled(); });
+  it('se revalida rol tras aprobación', async () => { vi.mocked(reviewInApp).mockImplementationOnce(async () => { legacyMocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null }); return { response: 1, checkboxChecked: false }; }); expect(await f.call('whatsapp:disconnect')).toMatchObject({ success: false }); expect(f.wa.disconnect).not.toHaveBeenCalled(); });
+  it('comparten aprobación entre canales antiguos y nuevos', async () => {
+    let finish!: (v: { response: number; checkboxChecked: boolean }) => void; vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const pending = f.call('whatsapp:disconnect'); await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalled()); expect(await f.call('channels:update-policy', actor, { campaigns: { dailyLimit: 10 } })).toMatchObject({ success: false }); expect(await f.call('telegram:test-connection')).toMatchObject({ success: true }); expect(reviewInApp).toHaveBeenCalledOnce(); finish({ response: 0, checkboxChecked: false }); await pending;
+  });
   it.each(['sesion', 'organizacion', 'navegacion'])('A/B/A durante consulta no revela estado: %s', async mode => {
     let finish!: (v: unknown) => void; legacyMocks.user.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); const pending = f.call('whatsapp:get-status'); await vi.waitFor(() => expect(legacyMocks.user).toHaveBeenCalled());
     if (mode === 'sesion') { setAuthState({ authenticated: true, userId: 'otro' }); setAuthState({ authenticated: true, userId: 'usuario' }); }
@@ -39,7 +43,7 @@ describe('Quince rutas heredadas activas', () => {
     expect(reviewInApp).not.toHaveBeenCalled();
   });
 
-  it('guarda concesiones y revocaciones de permisos directamente', async () => {
+  it('revoca permisos existentes directamente y confirma varias concesiones una sola vez', async () => {
     f.wa.config.masterNumber = '5215555555555';
     f.wa.config.masterPermissions = ['files_read', 'screen_view'];
     expect(await f.call('whatsapp:set-access-config', { actor, masterPermissions: ['screen_view'] })).toMatchObject({ success: true });
@@ -47,28 +51,70 @@ describe('Quince rutas heredadas activas', () => {
     expect(f.briefing).not.toHaveBeenCalled();
 
     const grants = { actor, contactPermissions: { '5215555555556': ['files_read', 'screen_view'] } };
-    expect(await f.call('whatsapp:set-access-config', grants)).toMatchObject({ success: true });
-    expect(await f.call('whatsapp:set-access-config', { actor, masterPermissions: ['files_read', 'screen_view', 'clipboard'] })).toMatchObject({ success: true });
-    expect(f.wa.setAccessConfig).toHaveBeenCalledTimes(3);
-    expect(f.wa.setAccessConfig).toHaveBeenNthCalledWith(2, { contactPermissions: grants.contactPermissions });
-    expect(reviewInApp).not.toHaveBeenCalled();
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await f.call('whatsapp:set-access-config', grants)).toMatchObject({ success: false });
+    expect(f.wa.setAccessConfig).toHaveBeenCalledOnce();
+    expect(reviewInApp).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
+      detail: expect.stringContaining('Añadir a +5215555555556: ver archivos, ver pantalla.'),
+    }));
   });
 
-  it('validaciones y rol protegen el guardado directo de permisos', async () => {
-    const valid = { actor, contactPermissions: { '5215555555556': ['files_read'] } };
-    expect(await f.call('whatsapp:set-access-config', { ...valid, actor: { ...actor, userId: 'otro' } })).toMatchObject({ success: false });
-    expect(await f.call('whatsapp:set-access-config', { actor, masterPermissions: ['permiso-inexistente'] })).toMatchObject({ success: false });
-    legacyMocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null });
-    expect(await f.call('whatsapp:set-access-config', valid)).toMatchObject({ success: false });
+  it('revisa retirar el número maestro, abrir la whitelist y descubrir permisos de un alias', async () => {
+    f.wa.config.masterNumber = '5215555555555';
+    f.wa.config.allowedNumbers = ['5215555555556'];
+    f.wa.config.whitelistEnabled = true;
+    f.wa.config.contactPermissions = { '5215555555556': ['files_read'], '525555555556': ['screen_view'] };
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 0, checkboxChecked: false });
+    expect(await f.call('whatsapp:set-access-config', { actor, masterNumber: null })).toMatchObject({ success: false });
+    expect(await f.call('whatsapp:set-allowed-numbers', [], actor)).toMatchObject({ success: false });
+    expect(await f.call('whatsapp:set-personalization', { actor, whitelistEnabled: false })).toMatchObject({ success: false });
+    expect(await f.call('whatsapp:set-access-config', { actor, contactPermissions: { '5215555555556': null } })).toMatchObject({ success: false });
+    expect(reviewInApp).toHaveBeenCalledTimes(4);
     expect(f.wa.setAccessConfig).not.toHaveBeenCalled();
-    expect(reviewInApp).not.toHaveBeenCalled();
+    expect(f.wa.setAllowedNumbers).not.toHaveBeenCalled();
+    expect(f.wa.setPersonalization).not.toHaveBeenCalled();
   });
 
-  it('permite retirar el número maestro y abrir el filtro desde Ajustes', async () => { f.wa.config.masterNumber = '5215555555555'; expect(await f.call('whatsapp:set-access-config', { actor, masterNumber: null })).toMatchObject({ success: true }); expect(await f.call('whatsapp:set-personalization', { actor, whitelistEnabled: false })).toMatchObject({ success: true }); expect(reviewInApp).not.toHaveBeenCalled(); });
+  it('bloquea mutaciones solapadas y rechaza una aprobación si el estado revisado cambió', async () => {
+    let finish!: (value: { response: number; checkboxChecked: boolean }) => void;
+    vi.mocked(reviewInApp).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const pending = f.call('whatsapp:set-access-config', { actor, masterNumber: '5215555555555' });
+    await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalledOnce());
+    expect(await f.call('whatsapp:set-group-config', { actor, groupPolicy: 'disabled' })).toMatchObject({ success: false });
+    f.wa.config = { ...f.wa.config, masterPermissions: [] };
+    finish({ response: 1, checkboxChecked: false });
+    expect(await pending).toMatchObject({ success: false });
+    expect(f.wa.setAccessConfig).not.toHaveBeenCalled();
+    expect(await f.call('whatsapp:set-group-config', { actor, groupPolicy: 'disabled' })).toMatchObject({ success: true });
+  });
 
-  it('mantiene exclusión durante una escritura de WhatsApp', async () => { let finish!: () => void; f.wa.setAccessConfig.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })); const pending = f.call('whatsapp:set-access-config', { actor, masterNumber: '5215555555555' }); await vi.waitFor(() => expect(f.wa.setAccessConfig).toHaveBeenCalledOnce()); expect(await f.call('whatsapp:set-group-config', { actor, groupPolicy: 'disabled' })).toMatchObject({ success: false }); finish(); expect(await pending).toMatchObject({ success: true }); expect(reviewInApp).not.toHaveBeenCalled(); });
+  it('habilitar grupos requiere revisión y deshabilitarlos es directo', async () => {
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await f.call('whatsapp:set-group-config', { actor, groupPolicy: 'open' })).toMatchObject({ success: false });
+    expect(f.wa.setGroupConfig).not.toHaveBeenCalled();
+    f.wa.config.groupPolicy = 'open';
+    expect(await f.call('whatsapp:set-group-config', { actor, groupPolicy: 'disabled' })).toMatchObject({ success: true });
+    expect(reviewInApp).toHaveBeenCalledOnce();
+  });
 
-  it('habilita y deshabilita grupos directamente', async () => { expect(await f.call('whatsapp:set-group-config', { actor, groupPolicy: 'open' })).toMatchObject({ success: true }); expect(await f.call('whatsapp:set-group-config', { actor, groupPolicy: 'disabled' })).toMatchObject({ success: true }); expect(reviewInApp).not.toHaveBeenCalled(); });
+  it('revisa los nuevos destinatarios incluso con la whitelist apagada', async () => {
+    f.wa.config.allowedNumbers = ['5215555555555'];
+    f.wa.config.whitelistEnabled = false;
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await f.call('whatsapp:set-allowed-numbers', ['5215555555555', '5215555555556'], actor)).toMatchObject({ success: false });
+    expect(f.wa.setAllowedNumbers).not.toHaveBeenCalled();
+    expect(f.briefing).not.toHaveBeenCalled();
+  });
 
-  it('actualiza el destino del resumen al guardar la lista', async () => { f.wa.config.allowedNumbers = ['5215555555555', '5215555555556']; f.wa.setAllowedNumbers.mockImplementationOnce(async () => { f.wa.config = { ...f.wa.config, allowedNumbers: ['5215555555556'] }; }); expect(await f.call('whatsapp:set-allowed-numbers', ['5215555555556'], actor)).toMatchObject({ success: true }); expect(f.briefing).toHaveBeenCalledExactlyOnceWith({ ownerNumber: '5215555555556' }); expect(reviewInApp).not.toHaveBeenCalled(); });
+  it('revisa retirar el primer contacto si cambia el destino del resumen diario', async () => {
+    f.wa.config.allowedNumbers = ['5215555555555', '5215555555556'];
+    f.wa.setAllowedNumbers.mockImplementationOnce(async () => {
+      f.wa.config = { ...f.wa.config, allowedNumbers: ['5215555555556'] };
+    });
+    expect(await f.call('whatsapp:set-allowed-numbers', ['5215555555556'], actor)).toMatchObject({ success: true });
+    expect(reviewInApp).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
+      detail: expect.stringContaining('+5215555555556 como destino del resumen diario'),
+    }));
+    expect(f.briefing).toHaveBeenCalledExactlyOnceWith({ ownerNumber: '5215555555556' });
+  });
 });

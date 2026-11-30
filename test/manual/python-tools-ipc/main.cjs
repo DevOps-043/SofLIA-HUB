@@ -35,16 +35,31 @@ app.whenReady().then(async () => {
   assert.equal((await invoke('window.pythonTools.redactText("correo ficticio")')).success, true);
   assert.equal((await invoke('window.pythonTools.getPrivacyConfig()')).success, true); checks.push('cinco-metodos-preload-ipc');
   assert.equal((await invoke('window.pythonTools.setPrivacyConfig({redactDocuments:true})')).success, true);
-  assert.equal((await invoke('window.pythonTools.setPrivacyConfig({redactDocuments:false})')).success, true);
-  assert.equal(store.get().redactDocuments, false);
-  assert.ok(!window.contentView.children.some(child => child.webContents?.getURL().startsWith('data:text/html')));
-  assert.equal(BrowserWindow.getAllWindows().length, 2);
-  checks.push('cambio-directo-sin-ventana-o-franja');
+  const choose = async index => {
+    const result = invoke('window.pythonTools.setPrivacyConfig({redactDocuments:false})');
+    let view;
+    for (let i = 0; i < 100 && !view; i++) {
+      view = window.contentView.children.find(child => child.webContents?.getURL().startsWith('data:text/html'));
+      if (!view) await new Promise(resolve => setTimeout(resolve, 40));
+    }
+    assert.ok(view, 'La revisión debe adjuntarse a la ventana principal.');
+    assert.equal(BrowserWindow.getAllWindows().length, 2);
+    assert.equal(store.get().redactDocuments, true);
+    const contents = view.webContents;
+    const html = decodeURIComponent(contents.getURL().split(',')[1]);
+    assert.match(html, /Cambiar protección de documentos/);
+    const link = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]).find(url => url.endsWith('/' + index));
+    assert.ok(link);
+    contents.emit('will-navigate', { url: link, preventDefault() {} });
+    return result;
+  };
+  assert.equal((await choose(0)).cancelled, true); assert.equal(store.get().redactDocuments, true); checks.push('cancelar-desactivacion-no-escribe');
+  assert.equal((await choose(1)).success, true); checks.push('revision-interna-en-electron-real');
   const started = new Promise(resolve => { entered = resolve; }); const pending = invoke('window.pythonTools.parseDocument()'); await started;
   setAuthState({ authenticated: true, userId: 'qa-B' }); setAuthState({ authenticated: true, userId: 'qa-A' }); release(); assert.equal((await pending).success, false); checks.push('sesion-aba-descarta-lectura');
   await window.loadFile(path.join(__dirname, 'dist/other.html')); assert.equal((await invoke('window.pythonTools.getStatus()')).success, false); checks.push('documento-ajeno-denegado');
   assert.ok(!Object.keys(require.cache).some(file => /(?:sofia-session|dotenv|python-tools-service|python-runtime-service)/i.test(file)));
   registration.dispose(); fs.writeFileSync(path.join(__dirname, 'report.json'), JSON.stringify({ status: 'passed', electron: process.versions.electron, checks,
-    nativeIpc: true, serviceSimulated: true, inAppReview: false, profileIsolated: true, realUserDocumentsUsed: false, realCredentialsUsed: false, networkBlocked: true }, null, 2));
+    nativeIpc: true, serviceSimulated: true, inAppReview: true, profileIsolated: true, realUserDocumentsUsed: false, realCredentialsUsed: false, networkBlocked: true }, null, 2));
   window.destroy(); other.destroy(); app.exit(0);
 }).catch(error => { console.error('[Documentos IPC nativo] Falló:', error.message); window?.destroy(); other?.destroy(); app.exit(1); });

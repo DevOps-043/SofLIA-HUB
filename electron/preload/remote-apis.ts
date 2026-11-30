@@ -13,13 +13,6 @@ export function exposeRemoteApis(bridge: PreloadBridge, ipc: SafeIpc): void {
     repair: () => safeInvoke('background-host:repair'),
   });
   const remoteNode: RemoteNodeApi = {
-    agentActionReview: true,
-    manual: {
-      updateHostConfig: updates => safeInvoke('remote-node:manual-update-host-config', updates),
-      registerNode: node => safeInvoke('remote-node:manual-register-node', node),
-      removeNode: id => safeInvoke('remote-node:manual-remove-node', id),
-      takeScreenshot: (id, args) => safeInvoke('remote-node:manual-take-screenshot', id, args),
-    },
     getHostStatus: () => safeInvoke('remote-node:get-host-status'),
     updateHostConfig: updates => safeInvoke('remote-node:update-host-config', updates),
     listNodes: () => safeInvoke('remote-node:list-nodes'),

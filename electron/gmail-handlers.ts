@@ -1,4 +1,3 @@
-import { captureAgentReview } from './computer-use/agent-review';
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import type { GmailService } from './gmail-service';
 import { inAppConfirmation, trustedAppCaller } from './ipc/caller-authorization';
@@ -17,8 +16,10 @@ export function registerGmailHandlers(gmailService: GmailService, getMainWindow:
       caller.assert();
       if (args.length !== 1 || !caller.parent || !caller.userId) throw new Error('invalid_send');
       const params = gmailSendSchema.parse(args[0]);
-      const authorization = await captureAgentReview({ ...caller, parent: caller.parent }, confirm);
-      return await gmailService.sendEmail(params, { userId: caller.userId, ...authorization });
+      return await gmailService.sendEmail(params, {
+        userId: caller.userId, assertCurrent: caller.assert, signal: caller.signal,
+        approve: (detail, assert) => confirm(caller.parent!, detail, assert, caller.signal),
+      });
     } catch { return { success: false, error: GMAIL_SEND_FAILED }; }
     finally { caller.dispose(); }
   });

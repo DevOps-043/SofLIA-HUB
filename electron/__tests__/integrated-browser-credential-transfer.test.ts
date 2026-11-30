@@ -55,11 +55,12 @@ describe('transferencia de credenciales con consentimiento', () => {
     expect(JSON.parse(await fs.readFile(destination, 'utf8'))).toMatchObject({ version: 1, credentials: [{ username: 'cuenta', password: 'secreto-exportado' }] });
   });
 
-  it('cancelar el selector de importación no escribe', async () => {
+  it('importa con revisión nativa y no escribe si se cancela', async () => {
     const f = await fixture();
     const source = path.join(f.root, 'import.json');
     await fs.writeFile(source, JSON.stringify({ version: 1, credentials: [{ origin: 'https://example.com', username: 'cuenta', password: 'secreto-importado' }] }));
-    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: true, filePaths: [source] });
+    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: false, filePaths: [source] });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
     expect(await f.transfer.importFromDialog(f.context)).toEqual({ cancelled: true });
     expect(await f.vault.list()).toEqual([]);
   });

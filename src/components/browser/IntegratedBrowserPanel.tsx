@@ -793,17 +793,6 @@ export function IntegratedBrowserPanel(props: {
         )}
         <BrowserNavigationSafetyNotice verdict={activeTab?.navigationSafety} />
         <BrowserSensitiveHandoffNotice handoff={activeTab?.sensitiveHandoff} />
-        {state.credentialSuggestion && <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-accent/10 px-3 py-1.5 text-xs">
-          <span className="min-w-0 break-all">Contraseña detectada para {state.credentialSuggestion.origin}</span>
-          <button type="button" className="soflia-browser-button px-2 py-1" onClick={() => {
-            const suggestion = state.credentialSuggestion;
-            if (suggestion) void run(() => integratedBrowserService.decideCredentialSuggestion(suggestion.id, true));
-          }}>{state.credentialSuggestion.updating ? 'Actualizar contraseña' : 'Guardar contraseña'}</button>
-          <button type="button" className="soflia-browser-button px-2 py-1" onClick={() => {
-            const suggestion = state.credentialSuggestion;
-            if (suggestion) void run(() => integratedBrowserService.decideCredentialSuggestion(suggestion.id, false));
-          }}>Descartar</button>
-        </div>}
         {(localError || state.error || bookmarks.error) && (
           <div role="alert" className="rounded-lg bg-danger/10 px-3 py-1.5 text-xs text-danger">
             {localError || state.error || bookmarks.error}

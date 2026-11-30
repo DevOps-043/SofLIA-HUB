@@ -66,11 +66,27 @@ describe('instantánea de diagnóstico del navegador', () => {
 });
 
 describe('exportación local con consentimiento nativo', () => {
-  it('elegir destino guarda el JSON sin presentar otra revisión', async () => {
+  it('confirmar y elegir archivo crea un JSON completo sin devolver rutas ni reporte', async () => {
     const f = await fixture();
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
+      expect(await fs.readdir(f.root)).toEqual([]);
+      return { response: 0, checkboxChecked: false };
+    });
     expect(await f.exporter.exportFromDialog()).toEqual({ cancelled: false, exported: true });
-    expect(JSON.parse(await fs.readFile(f.destination, 'utf8'))).toEqual(buildBrowserDiagnosticReport(input()));
-    expect(reviewInApp).not.toHaveBeenCalled();
+    const saved = JSON.parse(await fs.readFile(f.destination, 'utf8'));
+    expect(saved).toEqual(buildBrowserDiagnosticReport(input()));
+    expect(await fs.readdir(f.root)).toEqual(['reporte.json']);
+    const args: unknown[] = vi.mocked(reviewInApp).mock.calls[0];
+    expect(args[args.length - 1]).toMatchObject({ defaultId: 1, cancelId: 1 });
+    expect(JSON.stringify(args[args.length - 1])).not.toContain(f.root);
+  });
+
+  it('cancelar la confirmación no abre selector ni escribe', async () => {
+    const f = await fixture();
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    expect(await f.exporter.exportFromDialog()).toEqual({ cancelled: true, exported: false });
+    expect(dialog.showSaveDialog).not.toHaveBeenCalled();
+    expect(await fs.readdir(f.root)).toEqual([]);
   });
 
   it('cancelar el selector no escribe', async () => {
@@ -127,7 +143,7 @@ describe('exportación local con consentimiento nativo', () => {
   });
 
   it('un fallo de diálogo tampoco expone el error crudo', async () => {
-    const f = await fixture(); vi.mocked(dialog.showSaveDialog).mockRejectedValueOnce(new Error('token-ficticio'));
+    const f = await fixture(); vi.mocked(reviewInApp).mockRejectedValueOnce(new Error('token-ficticio'));
     await expect(f.exporter.exportFromDialog()).rejects.toThrow('No se pudo exportar el diagnóstico.');
     expect(await fs.readdir(f.root)).toEqual([]);
   });
@@ -140,11 +156,11 @@ describe('exportación local con consentimiento nativo', () => {
 
   it('mantiene una sola exportación pendiente y libera la cancelada', async () => {
     const f = await fixture();
-    let resolve!: (value: { canceled: boolean; filePath: string }) => void;
-    vi.mocked(dialog.showSaveDialog).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    let resolve!: (value: { response: number; checkboxChecked: boolean }) => void;
+    vi.mocked(reviewInApp).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
     const pending = f.exporter.exportFromDialog();
     await expect(f.exporter.exportFromDialog()).rejects.toThrow('pendiente');
-    resolve({ canceled: true, filePath: '' });
+    resolve({ response: 1, checkboxChecked: false });
     expect(await pending).toEqual({ cancelled: true, exported: false });
     expect(await f.exporter.exportFromDialog()).toEqual({ cancelled: false, exported: true });
   });

@@ -34,13 +34,11 @@ async function fixture(source = [
 }
 
 describe('importación de historial con revisión', () => {
-  it('cancelar el selector no escribe ni expone URLs', async () => {
+  it('cancelar la revisión no escribe y no expone URLs en el resumen', async () => {
     const f = await fixture();
-    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
     expect(await f.importer.importFromDialog()).toMatchObject({ cancelled: true, imported: 0 });
-    const call = vi.mocked(dialog.showOpenDialog).mock.calls[0] as unknown[];
-    const options = call[call.length - 1];
-    expect(JSON.stringify(options)).not.toMatch(/example|privado|historial\.json/);
+    expect(JSON.stringify(vi.mocked(reviewInApp).mock.calls[0])).not.toMatch(/example|privado|historial\.json/);
     expect(await f.store.list()).toHaveLength(0);
   });
 
@@ -60,9 +58,9 @@ describe('importación de historial con revisión', () => {
     await f.store.importEntries([{ url: 'https://example.com/', title: 'Anterior', visitedAt: '2026-08-28T12:00:00.000Z' }]);
     expect(await f.importer.importFromDialog()).toMatchObject({ imported: 0, skipped: 1 });
     expect((await f.store.list())[0].title).toBe('Anterior');
-    vi.mocked(dialog.showOpenDialog).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementation(async () => {
       f.context.scopeId = 'b';
-      return { canceled: false, filePaths: [f.file] };
+      return { response: 0, checkboxChecked: false };
     });
     await expect(f.importer.importFromDialog()).rejects.toThrow('perfil o la ventana cambió');
   });

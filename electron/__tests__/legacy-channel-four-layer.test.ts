@@ -47,7 +47,10 @@ describe('Renderer, preload y handlers de canales heredados', () => {
     expect(await getWhatsAppApi().setGroupConfig({ actor, groupPolicy: 'open' })).toMatchObject({ success: false });
     expect(f.wa.setGroupConfig).not.toHaveBeenCalled();
   });
-  it('desconecta desde el wrapper sin revisión adicional', async () => { expect(await getWhatsAppApi().disconnect()).toMatchObject({ success: true }); expect(f.wa.disconnect).toHaveBeenCalledOnce(); expect(reviewInApp).not.toHaveBeenCalled(); });
+  it('una cancelación se propaga al wrapper sin desconectar el proveedor', async () => {    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await getWhatsAppApi().disconnect()).toMatchObject({ success: false });
+    expect(f.wa.disconnect).not.toHaveBeenCalled();
+  });
   it('serializa fechas del historial antes de cruzar preload', async () => {
     const since = new Date('2026-01-01T00:00:00.000Z');
     await getWhatsAppApi().getConversationHistory({ actor, since });

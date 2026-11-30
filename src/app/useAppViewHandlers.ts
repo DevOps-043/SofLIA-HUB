@@ -45,6 +45,13 @@ export function useAppViewHandlers(options: UseAppViewHandlersOptions) {
 
   const handleDeleteFolder = useCallback(async (folderId: string, event: MouseEvent) => {
     event.stopPropagation();
+    folder.setDeletingFolderId(folderId);
+  }, [folder]);
+
+  const handleConfirmDeleteFolder = useCallback(async () => {
+    const folderId = folder.deletingFolderId;
+    if (!folderId) return;
+    folder.setDeletingFolderId(null);
     await folder.handleDeleteFolder(folderId);
     if (folder.currentFolderId === folderId) {
       folder.setCurrentFolderId(null);
@@ -52,6 +59,9 @@ export function useAppViewHandlers(options: UseAppViewHandlersOptions) {
     }
   }, [folder, setActiveView]);
 
+  const handleCancelDeleteFolder = useCallback(() => {
+    folder.setDeletingFolderId(null);
+  }, [folder]);
 
   const handleOpenProject = useCallback((folderId: string) => {
     folder.setCurrentFolderId(folderId);
@@ -70,6 +80,8 @@ export function useAppViewHandlers(options: UseAppViewHandlersOptions) {
   }, [handleNewChat]);
 
   return {
+    handleCancelDeleteFolder,
+    handleConfirmDeleteFolder,
     handleDeleteConversation,
     handleDeleteFolder,
     handleIrisIssueClick,

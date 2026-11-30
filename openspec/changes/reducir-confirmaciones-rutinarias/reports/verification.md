@@ -1,21 +1,5 @@
 # Verificación de confirmaciones en Ajustes
 
-## Guardado directo de permisos de WhatsApp
-
-La decisión posterior retira la revisión adicional al pulsar «Guardar
-permisos». Las pruebas del handler verifican que un administrador puede
-habilitar o retirar permisos de herramientas directamente. Un actor ajeno,
-un miembro sin rol de administración y un permiso desconocido se rechazan
-antes de persistir.
-
-En el checkout de desarrollo, aprobaron 100 pruebas dirigidas en cinco
-archivos. La revisión del número maestro sigue sujeta al contexto vigente.
-Vite reinició la instancia de Electron que estaba abierta y se comprobó que
-el compilado cargado incluye el guardado directo. `npm run verify:pr` completó
-con 7 811 pruebas aprobadas y 5 omitidas.
-
-## Verificación anterior
-
 - `npm run test -- <archivos dirigidos>` aprobó 196 pruebas en 11 archivos.
 - `npm run typecheck`, `npm run lint:changed`, `npm run docs:check`,
   `npm run docs:system:check`, `npm run harness:validate` y

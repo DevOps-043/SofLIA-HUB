@@ -50,6 +50,7 @@ describe('Autoridad nativa Desktop Agent', () => {
     registerComputerPermissions(() => [hub.window]);
     const permission = (...args: unknown[]) => ipc._getHandler('computer:permission-mode')(hub.event, ...args);
     try {
+      review.mockResolvedValueOnce(true);
       expect(await permission('full')).toMatchObject({ mode: 'full' });
       service.executeTaskDetailed.mockImplementationOnce(async (_task, options) => {
         expect(options?.signal).toBe(options?.fullAccess);
@@ -59,9 +60,9 @@ describe('Autoridad nativa Desktop Agent', () => {
         return { taskId: 'qa', estado: 'cancelada', mensaje: 'Cancelada.', pasosEjecutados: 0, duracionMs: 1 };
       });
       expect(await invoke('execute-task', ['Observa la aplicación activa.', { backend: 'desktop', maxSteps: 3 }])).toMatchObject({ outcome: { estado: 'cancelada' } });
-      expect(review).not.toHaveBeenCalled();
-      expect(await invoke('execute-task', ['Observa la aplicación activa.', { backend: 'desktop' }])).toMatchObject({ error: 'CANCELLED' });
       expect(review).toHaveBeenCalledOnce();
+      expect(await invoke('execute-task', ['Observa la aplicación activa.', { backend: 'desktop' }])).toMatchObject({ error: 'CANCELLED' });
+      expect(review).toHaveBeenCalledTimes(2);
     } finally { await profile.dispose(); }
   });
   it('sin sesión no lee estado', async () => {

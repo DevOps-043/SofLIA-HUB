@@ -22,16 +22,3 @@
 
 La prueba de documentos usó un lector simulado y un PDF ficticio. Las
 pruebas de voz, Project Hub y comunicaciones usaron datos y cuentas ficticias.
-
-## Aplicación de la corrección al entorno de desarrollo
-
-La instancia abierta compilaba el checkout principal. Se llevó la corrección
-a ese checkout y se combinaron cuatro archivos compartidos con el trabajo
-preparado. El contenido de los 23 archivos del índice se verificó contra la
-copia previa a la integración.
-
-Vite recompiló y reinició Electron. Entre los módulos referenciados por el
-compilado nuevo aparece la revisión integrada y ya no aparece el aviso anterior
-de permisos de WhatsApp. La interfaz de desarrollo sirvió «Guardar permisos».
-En el checkout combinado aprobaron el typecheck, 385 pruebas dirigidas y las
-11 comprobaciones del smoke de privacidad en Electron con un perfil temporal.

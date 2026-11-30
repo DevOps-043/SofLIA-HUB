@@ -22,8 +22,6 @@ identidad main y sujeto Lia nativo, con revocación A/B/A/navegación. Los IDs n
 conceden autoridad por sí mismos. No admite URL/headers/endpoints arbitrarios ni
 ejecución de herramientas locales en main; el dispatcher/HITL actual se conserva.
 Detalles de [credenciales y límites](../security/security-and-privacy.md#inferencia-openai-nativa).
-El contrato admite `parallel_tool_calls` como booleano. El chat de computadora
-lo desactiva para que cada acción use la evidencia de la anterior.
 
 Los [23 canales Desktop Agent](../security/desktop-agent-ipc.md) validan fuente,
 sesión y tuplas cerradas. Efectos requieren revisión nativa; lecturas/controles
@@ -345,7 +343,7 @@ aprobación fabricada del renderer. El servicio comprueba capacidad, política,
 perfil y control humano; el borrado pregunta en main. Responde con biblioteca
 versionada, cancelación o error saneado. No existe IPC de ejecución de atajos.
 
-La allowlist actual contiene 552 canales derivados de cinco arrays (88, 52, 63, 162 y 187). El numero es verificable en `electron/preload/channel-group-*.ts`; si cambia,
+La allowlist actual contiene 547 canales derivados de cinco arrays (84, 52, 63, 162 y 186). El numero es verificable en `electron/preload/channel-group-*.ts`; si cambia,
 el catalogo y su validador deben actualizarse juntos.
 
 | Namespace | Canales | Proposito |
@@ -723,7 +721,7 @@ documenta persistencia, citas y restricciones del turno.
 
 ### Guardado de contraseñas
 
-Los canales `integrated-browser:credentials-*` sólo aceptan el frame
+Los ocho canales `integrated-browser:credentials-*` sólo aceptan el frame
 principal del renderer autenticado. `credentials-list` no recibe argumentos y
 devuelve metadata, `credentialAutosaveEnabled` y `credentialOrigin`, obtenido de la página activa en main.
 `credentials-save` recibe un único objeto cerrado con `username`, `password`,
@@ -731,7 +729,7 @@ devuelve metadata, `credentialAutosaveEnabled` y `credentialOrigin`, obtenido de
 IDs ajenos o eliminados y cambios de contexto durante la revisión. El secreto
 introducido manualmente sólo viaja hacia main; nunca se devuelve por IPC.
 
-El control Guardar aplica el alta o reemplazo de la cuenta indicada por la persona.
+Guardar una cuenta existente solicita revisión en SofLIA del reemplazo.
 La respuesta distingue `{ canceled: true }` de
 `{ canceled: false, credential }`; no hay token ni aprobación enviados desde
 el renderer. `credentials-fill` y `credentials-remove` reciben sólo `{ id }`;
@@ -740,9 +738,11 @@ frames ajenos y errores inesperados sin propagar causas con secretos o rutas.
 El diálogo no es autenticación del SO y no implementa Windows Hello.
 
 `credentials-autosave-set` recibe exclusivamente `{ enabled: boolean }` y devuelve
-`{ canceled, credentialAutosaveEnabled }`. Activar instala el observador y desactivar lo desmonta. Ambos cambios invalidan las sugerencias pendientes.
+`{ canceled, credentialAutosaveEnabled }`. Activar exige revisión en SofLIA;
+desactivar desmonta el observador y ambas acciones invalidan revisiones previas.
 La preferencia vive cifrada por perfil. La oferta posterior a submit viaja por
-un binding CDP privado en un mundo aislado propio con ID único. La sugerencia se muestra en la barra del navegador. `credentials-suggestion` recibe `(id, guardar)` para la sugerencia vigente y vuelve a comprobar contexto antes de guardar. Main valida
+un binding CDP privado en un mundo aislado propio con ID único; no existe un
+canal de oferta/aprobación en la allowlist ni en el catálogo runtime. Main valida
 marco principal, origen, pestaña visible, foco y control humano antes de preparar
 el candidato. No hay fallback al contexto JavaScript del sitio o del agente.
 
@@ -751,7 +751,8 @@ el candidato. No hay fallback al contexto JavaScript del sitio o del agente.
 Los cuatro canales `integrated-browser:sync-devices-get/register/revoke/cancel`
 exigen emisor y frame principal autenticados. `get`, `register` y `cancel` no
 aceptan argumentos; `revoke` admite exclusivamente `{ id: UUID }`. Main valida
-la pertenencia en el inventario autorizado antes de registrar o revocar desde los controles de sincronización.
+la pertenencia en el inventario autorizado y obtiene consentimiento nativo antes
+de registrar o revocar. La aprobación nunca se recibe por IPC.
 
 La respuesta `syncDevices` contiene capacidad, estado, mensaje controlado e IDs
 aleatorios con etiquetas/fechas; no incluye owner, session_id, tokens, rutas ni
@@ -761,7 +762,8 @@ con `profileRevision`, un contador no identificador del estado del navegador.
 No hay canales de lectura/escritura arbitraria de envelopes ni herramientas de
 agente para estas operaciones. `integrated-browser:sync-control` ofrece una unión
 cerrada de acciones para estado, categorías, ejecución/cancelación, pausa,
-resolución y recuperación. Exportar/importar clave usa un selector nativo, ni código, ni ruta, ni clave E2EE cruzan IPC. Los adaptadores y el
+resolución y recuperación. Exportar/importar clave usa selector y confirmación
+nativos; ni código, ni ruta, ni clave E2EE cruzan IPC. Los adaptadores y el
 controlador main aplican los datos; el renderer no decide rutas ni escribe stores.
 
 ### Bitácora y recuperación explícita
@@ -770,11 +772,12 @@ controlador main aplican los datos; el renderer no decide rutas ni escribe store
 `{ action: 'clear' }` o `{ action: 'retention', days }`. Offset entero 0–5000,
 retención 7/30/90 y sin campos adicionales. Devuelve `audit` paginado o
 `auditChange.cancelled`; no existe IPC para fabricar eventos. Borrado/retención
-exigen perfil, ventana y control vigentes. Sólo accede el frame principal autenticado.
+exigen HITL en main, TTL de cinco minutos, perfil/ventana/control vigentes y
+exclusión de diálogos concurrentes. Sólo el frame principal autenticado accede.
 
 `integrated-browser:bookmarks-recover` y `integrated-browser:credentials-recover`
 no aceptan rutas, contenido ni aprobaciones del renderer. Main valida el respaldo,
-prepara conteos y aplica la operación seleccionada. Bóveda y marcadores
+prepara conteos y solicita revisión en SofLIA de un solo uso. Bóveda y marcadores
 admiten ausencia/corrupción reconocida, no versiones futuras ni errores de permisos.
 La bóveda conserva los bytes dañados en copia protegida por el SO antes del
 reemplazo; su resultado sigue siendo sólo cancelación y conteo. Ambos invalidan
@@ -1152,7 +1155,8 @@ La actualización de tarea dispone ahora de wrapper, completando su ruta existen
 No se expone transporte genérico, tokens de sesión, URLs firmadas ni rutas de archivos.
 
 Aridad exacta, schemas cerrados, snapshot acotado y caller vigente antes/después
-de esperar. Las mutaciones manuales comprueban el destino y lo aplican desde el control seleccionado. Contexto perdido descarta datos, aborta red o retira
+de esperar. Todas las mutaciones piden HITL tras comprobar destino; la aprobación
+no se transfiere a otro IPC. Contexto perdido descarta datos, aborta red o retira
 espera y conserva incertidumbre si ya se invocó una escritura. El backend sigue
 autorizando roles/recursos. [Contrato y límites](project-hub-unified.md#autorización-ipc).
 
@@ -1176,7 +1180,9 @@ Los nueve canales de ajustes conservan argumentos y allowlist; los contratos
 compartidos son `src/shared/local-voice.ts` y `src/shared/orb.ts`, con preload y
 wrappers por capacidad. Main valida emisor/marco/documento/sesión y payload
 antes del efecto. `enabled` no concede micrófono; captura/restauración reutiliza
-consentimiento recordado por cuenta y configuración. Si falta, la restauración queda inactiva hasta que la persona inicie la captura desde su control. Python y Vosk pequeño se preparan sin captura. Las descargas opcionales comienzan desde sus botones. Detener revoca también consentimiento recordado.
+consentimiento explícito por cuenta/configuración y solicita revisión si falta.
+Python y Vosk pequeño se preparan automáticamente sin captura; instalaciones
+opcionales pasan revisión nativa. Detener revoca también consentimiento recordado.
 Dictado/Piper entregan al consumidor vigente y síntesis propaga cancelación.
 Roles, DTO, revocación y límites de recuperación:
 [autorización de voz local](../security/local-voice-authorization.md).
@@ -1193,7 +1199,7 @@ No hay canales nuevos. Persistencia, cuotas y consumidores protegidos en
 
 <!-- evidence: src/shared/project-management.ts -->
 
-La gestión de proyectos añade operaciones de dominio para tareas, comentarios, etiquetas, documentos, hitos y equipos. Reutilizan el registro con caller vigente y sesión capturada; las lecturas no amplían permisos ni exponen transporte genérico. Sus rutas y validaciones se definen en el contrato compartido y el servicio main.
+La gestión de proyectos añade operaciones de dominio para tareas, comentarios, etiquetas, documentos, hitos y equipos. Reutilizan el registro con caller vigente, revisión humana y sesión capturada; las lecturas no amplían permisos ni exponen transporte genérico. Sus rutas y validaciones se definen en el contrato compartido y el servicio main.
 
 
 ### Administración física de WhatsApp y Telegram
@@ -1203,8 +1209,9 @@ Hub. Las operaciones del dispositivo requieren sesión y organización vigentes
 y rol owner/admin. Iniciar WhatsApp abre el emparejamiento del proveedor.
 Guardar la personalización, reducir acceso y probar la conexión de Telegram
 son operaciones directas. Ajustes guarda los permisos de cada número juntos.
-«Guardar permisos» aplica las concesiones y revocaciones con la autoridad
-verificada en main. Las acciones manuales de transporte, conectividad y administración validan el rol y la sesión en main.
+Main solicita confirmación si se conceden permisos, cambia el número maestro,
+se amplía el alcance del canal, se desconecta un transporte, se cambian
+credenciales o se envía un mensaje. Tras la revisión vuelve a comprobar el rol.
 Las suscripciones de QR y estado sólo publican a ventanas autorizadas y vuelven
 a verificar el rol antes de cada envío. Los transportes e historiales siguen
 siendo físicos y compartidos: esta barrera no acredita propiedad ni aislamiento
@@ -1225,7 +1232,10 @@ canales de la app. Cada decisión sólo responde a la solicitud que la originó.
 Cerrar u ocultar la ventana, navegar, cancelar o dejar vencer el plazo descarta
 la decisión. El flujo que inició la operación vuelve a validar su contexto.
 
-El chat muestra las decisiones junto al compositor. Acceso completo evita las revisiones de herramientas compatibles mientras el permiso está vigente. Los controles manuales usan la acción del botón o del selector y validan el contexto. Ver [política de aprobación](../../openspec/changes/confirmar-solo-acciones-del-agente/specs/manual-and-agent-approval-policy/spec.md).
+El chat muestra las decisiones junto al compositor. Los avisos de miembros y
+el nombre de un proyecto nuevo se gestionan en sus propios formularios. Los
+selectores de archivos de la plataforma siguen disponibles.
+Ver [contrato de revisión](../../openspec/changes/eliminar-ventanas-nativas-de-autorizacion/specs/in-app-action-review/spec.md).
 
 
 ### Generación nativa de imágenes OpenAI

@@ -2,12 +2,13 @@ import { dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'el
 import { projectCreationInputs } from '../../src/shared/project-creation';
 import { PROJECT_UPLOAD_BUDGET_MS } from '../../src/shared/project-hub-files';
 import { projectHubSnapshot } from '../../src/shared/project-hub';
-import { trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { ProjectFileOperations } from './file-operations';
 import type { ProjectLocationFilesService } from './location-files';
 
 export function registerProjectLocationFileHandlers(service: () => ProjectLocationFilesService, windows: () => (BrowserWindow | null)[]) {
   const operations = new ProjectFileOperations();
+  const confirm = inAppConfirmation('Guardar archivos del proyecto');
   ipcMain.handle('project-hub:upload-location-files', async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     let caller: ReturnType<typeof trustedAppCaller> | undefined;
     let current: ReturnType<ProjectFileOperations['start']> = null;
@@ -19,10 +20,10 @@ export function registerProjectLocationFileHandlers(service: () => ProjectLocati
       if (!current) return { success: false, error: 'Ya hay una selección de archivos en curso.' };
       const signal = AbortSignal.any([caller.signal, current.signal, AbortSignal.timeout(PROJECT_UPLOAD_BUDGET_MS)]);
       const assert = () => { caller!.assert(); if (signal.aborted) throw new Error('La operación fue cancelada.'); };
-      const selected = await dialog.showOpenDialog(caller.parent, { title: 'Añadir archivos al proyecto', buttonLabel: 'Guardar archivos', properties: ['openFile', 'multiSelections'] });
+      const selected = await dialog.showOpenDialog(caller.parent, { title: 'Añadir archivos al proyecto', buttonLabel: 'Revisar archivos', properties: ['openFile', 'multiSelections'] });
       assert();
       if (selected.canceled) return { success: false, cancelled: true };
-      return await service().upload(input, selected.filePaths, { userId: caller.userId, signal, assertCurrent: assert }, async () => { assert(); return true; });
+      return await service().upload(input, selected.filePaths, { userId: caller.userId, signal, assertCurrent: assert }, (files, location) => confirm(caller!.parent!, `Destino: ${location.rootPath || `${location.cloud?.provider === 'google_drive' ? 'Google Drive' : 'OneDrive'} · ${location.cloud?.accountEmail} · ${location.cloud?.name}`}\n\n${files.map(file => `${file.name} (${file.size} bytes)`).join('\n')}\n\nSe guardarán en el destino elegido. No se subirán al almacenamiento de Soflia.`, assert, signal));
     } catch { return { success: false, cancelled: true, error: 'No se pudo completar la selección. Revisa el proyecto antes de repetir.', ...(current ? { recoveryRequired: true } : {}) }; }
     finally { current?.release(); caller?.dispose(); }
   });

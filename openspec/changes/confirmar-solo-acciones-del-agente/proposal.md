@@ -6,10 +6,11 @@ delegar acciones al agente con o sin revisión adicional.
 
 ## What Changes
 
-- Ejecutar directamente los controles manuales con sus validaciones y
-  selectores de destino. La etiqueta del control describe su efecto.
-- Reservar las confirmaciones automatizadas para acciones del agente que
-  requieren revisión y cuya sesión todavía usa «Aprobar por mí».
+- Ejecutar los controles manuales rutinarios con sus validaciones y selectores.
+  Cuando main revisa una operación de Project Hub, el formulario usa esa
+  revisión para recabar la decisión.
+- Aplicar el modo «Aprobar por mí» a las acciones locales delegables y conservar
+  la revisión propia de las operaciones sensibles de cada dominio.
 - Consultar Acceso completo desde main y conservar el aislamiento de origen,
   la revocación, los permisos de cada proveedor y las restricciones de herramientas.
 

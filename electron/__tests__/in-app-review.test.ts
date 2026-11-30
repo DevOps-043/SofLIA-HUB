@@ -1,7 +1,6 @@
 import { BrowserWindow, WebContentsView, dialog } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
 import { cancelInAppReview, presentReview } from '../ipc/review-surface';
-import { cancelComputerApproval } from '../computer-use/approval-view';
 
 const request = {
   title: 'Cambiar protección de documentos', message: 'Revisar el cambio',
@@ -61,22 +60,6 @@ describe('revisión aislada dentro de la ventana', () => {
     expect(parent.contentView.removeChildView).toHaveBeenCalledOnce();
     navigate(view(), actions(view()).links[0]);
     expect(await second).toBe(0);
-  });
-
-  it('retira sólo solicitudes del agente al cambiar el modo de permisos', async () => {
-    const { reviewInApp } = await vi.importActual<typeof import('../ipc/in-app-review')>('../ipc/in-app-review');
-    const { parent, view } = setup();
-    const agent = reviewInApp(parent, { ...request, agentAction: true });
-    await vi.waitFor(() => expect(parent.contentView.addChildView).toHaveBeenCalledOnce());
-    cancelComputerApproval(parent);
-    expect(await agent).toMatchObject({ response: 0 });
-
-    const selection = reviewInApp(parent, request);
-    await vi.waitFor(() => expect(parent.contentView.addChildView).toHaveBeenCalledTimes(2));
-    cancelComputerApproval(parent);
-    expect(parent.contentView.removeChildView).toHaveBeenCalledOnce();
-    navigate(view(), actions(view()).links[1]);
-    expect(await selection).toMatchObject({ response: 1 });
   });
 
   it.each(['ocultar', 'navegar', 'cancelar la operación'])('devuelve la alternativa segura al %s', async action => {

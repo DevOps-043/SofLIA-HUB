@@ -1,4 +1,3 @@
-import { captureAgentReview } from '../computer-use/agent-review';
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { gmailApplyOptionsSchema, gmailPlanIdSchema, gmailPreviewOptionsSchema } from '../../src/shared/gmail-organization';
@@ -21,7 +20,9 @@ export function registerGmailPlanHandlers(service: GmailService, windows: () => 
         caller.assert();
         if (!caller.parent || !caller.userId) throw new Error('context_invalid');
         const authorization: GmailPlanAuthorization = {
-          userId: caller.userId, ...await captureAgentReview({ ...caller, parent: caller.parent }, confirm)
+          userId: caller.userId, assertCurrent: caller.assert,
+          signal: caller.signal,
+          approve: (detail, assert) => confirm(caller.parent!, detail, assert, caller.signal),
         };
         const result = await operation(args, authorization, () => { invoked = true; });
         caller.assert(); return result;

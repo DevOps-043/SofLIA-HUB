@@ -5,7 +5,7 @@ const original = Object.getOwnPropertyDescriptor(window, 'remoteNode');
 afterEach(() => { if (original) Object.defineProperty(window, 'remoteNode', original); else Reflect.deleteProperty(window, 'remoteNode'); });
 const respond = (value: unknown) => {
   const takeScreenshot = vi.fn(async () => value);
-  Object.defineProperty(window, 'remoteNode', { configurable: true, writable: true, value: { manual: { takeScreenshot } } });
+  Object.defineProperty(window, 'remoteNode', { configurable: true, writable: true, value: { takeScreenshot } });
   return takeScreenshot;
 };
 describe('Contrato renderer de captura remota', () => {

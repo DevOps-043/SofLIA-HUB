@@ -1,4 +1,5 @@
 import { app, BrowserWindow, globalShortcut } from 'electron';
+import { reviewInApp } from '../ipc/in-app-review';
 import { extractProtocolArg, parseAppProtocolCommand, type AuthCallbackPayload, type MeetingTriggerPayload } from '../app-protocol';
 import type { IntegratedBrowserService } from '../integrated-browser';
 import type { UpdaterService } from '../updater-service';
@@ -37,7 +38,19 @@ export function registerAppLifecycle(input: { services: LifecycleServices; state
     },
     decide: async (failure: ShutdownFailure) => {
       console.warn(`[Cierre] Sesión no confirmada: ${failure === 'timeout' ? 'tiempo agotado' : 'fallo de guardado'}.`);
-      return 'cancel';
+      const options = {
+        type: 'warning' as const,
+        title: 'No se pudo guardar la sesión del navegador',
+        message: failure === 'timeout' ? 'El guardado está tardando más de lo esperado.' : 'No se pudo confirmar el último guardado.',
+        detail: 'Puedes reintentar o cancelar la salida. Si sales sin guardar, podrían perderse los últimos cambios de pestañas. Si existe un respaldo previo, se conservará.',
+        buttons: ['Reintentar', 'Cancelar salida', 'Salir sin guardar'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      };
+      const parent = state.win;
+      const { response } = await reviewInApp(parent, options);
+      return response === 0 ? 'retry' : response === 2 ? 'proceed' : 'cancel';
     },
   });
   services.updaterService.setInstallGuard((install) => shutdown.request('update', install), () => shutdown.cancel());
@@ -54,8 +67,14 @@ export function registerAppLifecycle(input: { services: LifecycleServices; state
       controls.createWindow(true);
     },
     decide: async (failure) => {
-      console.warn(`[Cierre] Limpieza del perfil pendiente: ${failure === 'timeout' ? 'tiempo agotado' : 'fallo de limpieza'}.`);
-      return 'cancel';
+      const { response } = await reviewInApp(state.win, {
+        type: 'warning', title: 'Limpieza del perfil temporal',
+        message: failure === 'timeout' ? 'La limpieza está tardando más de lo esperado.' : 'No se pudo completar la limpieza.',
+        detail: 'Puedes reintentar o volver a la aplicación. Si sales ahora, podrían quedar datos temporales en este equipo.',
+        buttons: ['Reintentar', 'Volver a la aplicación', 'Salir sin completar la limpieza'],
+        defaultId: 1, cancelId: 1, noLink: true,
+      });
+      return response === 0 ? 'retry' : response === 2 ? 'proceed' : 'cancel';
     },
   });
 

@@ -68,9 +68,9 @@ export function inAppConfirmation(title: string) {
     try {
       assert();
       const response = await Promise.race([
-        Promise.resolve().then(() => { assert(); return reviewInApp(parent, { type: 'warning', title, signal: dialogSignal, agentAction: true,
-          message: 'SofLIA solicita ejecutar esta acción.', detail,
-          buttons: ['Cancelar', 'Permitir'], defaultId: 0, cancelId: 0, noLink: true,
+        Promise.resolve().then(() => { assert(); return reviewInApp(parent, { type: 'warning', title, signal: dialogSignal,
+          message: 'Revisa el cambio antes de autorizarlo.', detail,
+          buttons: ['Cancelar', 'Confirmar'], defaultId: 0, cancelId: 0, noLink: true,
         }); }).finally(() => { pending = false; }),
         new Promise<never>((_resolve, reject) => { timer = setTimeout(() => { cancellation.abort(); reject(new Error('approval_expired')); }, IPC_APPROVAL_MS); }),
         aborted,

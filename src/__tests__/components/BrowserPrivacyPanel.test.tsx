@@ -24,6 +24,12 @@ describe('panel de privacidad del navegador', () => {
 
   const confirmar = () => fireEvent.click(screen.getByRole('button', { name: 'Borrar datos' }));
 
+  // Con el diálogo abierto hay dos botones homónimos; el del diálogo es el último.
+  const confirmarEnDialogo = () => {
+    const botones = screen.getAllByRole('button', { name: 'Borrar datos' });
+    fireEvent.click(botones[botones.length - 1]);
+  };
+
   it('propone las tres categorías básicas marcadas, como Chrome', () => {
     render(<BrowserPrivacyPanel />);
 
@@ -34,11 +40,12 @@ describe('panel de privacidad del navegador', () => {
     expect(screen.getByRole('checkbox', { name: /Permisos por sitio/ })).not.toBeChecked();
   });
 
-  it('borra desde el control de privacidad sin otro cuadro de confirmación', async () => {
+  it('exige confirmación antes de borrar nada', () => {
     render(<BrowserPrivacyPanel />);
     confirmar();
-    await waitFor(() => expect(clearBrowsingData).toHaveBeenCalledOnce());
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    expect(clearBrowsingData).not.toHaveBeenCalled();
+    expect(screen.getByText('Borrar datos de navegación')).toBeInTheDocument();
   });
 
   it('envía las categorías marcadas y el intervalo al confirmar', async () => {
@@ -47,6 +54,7 @@ describe('panel de privacidad del navegador', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Archivos en caché/ }));
     fireEvent.change(screen.getByLabelText('Intervalo de tiempo'), { target: { value: 'ultima-hora' } });
     confirmar();
+    confirmarEnDialogo();
 
     await waitFor(() => expect(clearBrowsingData).toHaveBeenCalledWith({
       categories: ['historial', 'cookies'],
@@ -100,6 +108,7 @@ describe('panel de privacidad del navegador', () => {
     render(<BrowserPrivacyPanel />);
 
     confirmar();
+    confirmarEnDialogo();
 
     await waitFor(() => expect(screen.getByText(/7 elementos/)).toBeInTheDocument());
     expect(screen.getByText(/borrado, sin acotar al intervalo/)).toBeInTheDocument();
@@ -120,6 +129,7 @@ describe('panel de privacidad del navegador', () => {
     render(<BrowserPrivacyPanel />);
 
     confirmar();
+    confirmarEnDialogo();
 
     await waitFor(() =>
       expect(screen.getByText(/no se pudo borrar \(la partición está ocupada\)/)).toBeInTheDocument());
@@ -132,6 +142,7 @@ describe('panel de privacidad del navegador', () => {
     render(<BrowserPrivacyPanel />);
 
     confirmar();
+    confirmarEnDialogo();
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('sender_denied'));
   });

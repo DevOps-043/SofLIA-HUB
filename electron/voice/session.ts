@@ -1,6 +1,6 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { getAuthState, onAuthStateChange } from '../main/auth-state';
-import { trustedAppCaller, trustedAppWindow } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller, trustedAppWindow } from '../ipc/caller-authorization';
 import type { PythonRuntimeService, VoicePassiveConfig } from '../python-runtime-service';
 import { captureSignature, parseVoiceConfig, publicVoiceConfig, publicVoiceStatus } from './contract';
 import { VoiceConsentStore } from './consent-store';
@@ -17,6 +17,7 @@ export class LocalVoiceSession {
   private grant: Grant | null = null;
   private probe: { epoch: number; device: unknown; signal: AbortSignal } | null = null;
   private pending: Pending | null = null;
+  private readonly confirm = inAppConfirmation('Autorizar voz local');
   private readonly unsubscribe: () => void;
   constructor(readonly runtime: PythonRuntimeService, private readonly getMain: () => BrowserWindow | null,
     private readonly getOrb: () => BrowserWindow | null, private readonly clearPendingWake: () => void = () => {},
@@ -84,21 +85,29 @@ export class LocalVoiceSession {
     finally { signal.removeEventListener('abort', cancel); }
     call.assert(); if (signal.aborted) throw new Error('approval_cancelled');
   }
-  async capture<T>(call: VoiceCall, mode: Mode, run: () => Promise<T>, config = this.runtime.getConfig(), device: unknown = config.micDevice ?? null, interactive = true): Promise<T> {
+  async capture<T>(call: VoiceCall, mode: Mode, run: () => Promise<T>, config = this.runtime.getConfig(), device: unknown = config.micDevice ?? null): Promise<T> {
     parseVoiceConfig(config);
     return this.control(call, async (pending, signal) => {
       await this.prepare(call, signal);
       call.assert(); if (signal.aborted) throw new Error('approval_cancelled');
       const remembered = mode !== 'probe' && this.consents.allows(call.userId!, captureSignature(config), mode);
-      const shouldRemember = mode !== 'probe' && !this.isApproved(mode, config) && !remembered;
-      if (!interactive && shouldRemember) throw new Error('voice_approval_required');
+      let confirmed = false;
+      if (mode === 'probe' || !this.isApproved(mode, config) && !remembered) {
+        const detail = `Usuario: ${call.userId}\nAlcance: ${mode === 'probe' ? 'Prueba de micrófono de 3 segundos' : mode === 'passive' ? 'Escucha de activación y dictado local' : 'Dictado local'}\n`
+          + `Micrófono: ${device == null ? 'Predeterminado del sistema' : JSON.stringify(device)}\nModelo: ${JSON.stringify(config.modelPath ?? 'Modelo local instalado')}\nPalabras: ${JSON.stringify(config.wakeWords)}\n`
+          + (mode === 'probe' ? 'Esta prueba no concede escucha permanente.'
+            : 'Recordaremos tu autorización para esta cuenta y configuración en este equipo. Puedes revocarla deteniendo la captura o desactivando la voz en Ajustes. Cerrar sesión detiene la captura.');
+        const parent = this.getMain();
+        if (!parent || !await this.confirm(parent, detail, call.assert, signal)) throw new Error('approval_cancelled');
+        confirmed = true;
+      }
       call.assert(); if (signal.aborted) throw new Error('approval_cancelled');
       if (mode === 'probe') this.probe = { epoch: this.epoch, device, signal };
       else if (!this.isApproved(mode, config)) this.grant = { epoch: this.epoch, mode, signature: captureSignature(config) };
       pending.invoked = true; call.effectStarted = true;
       try {
         const result = await run(); call.assert(); if (signal.aborted) throw new Error('approval_cancelled');
-        if (shouldRemember) {
+        if (confirmed && mode !== 'probe') {
           try { this.consents.remember(call.userId!, captureSignature(config), mode); }
           catch { console.warn('[VozLocal] No se pudo recordar el consentimiento; se mantiene sólo en esta sesión.'); }
         }
@@ -107,8 +116,9 @@ export class LocalVoiceSession {
       finally { if (mode === 'probe') this.probe = null; }
     });
   }
-  async install<T>(call: VoiceCall, run: () => Promise<T>): Promise<T> {
+  async install<T>(call: VoiceCall, description: string, run: () => Promise<T>): Promise<T> {
     return this.control(call, async (pending, signal) => {
+      if (!await this.confirm(call.parent!, `Usuario: ${call.userId}\n${description}\nSe descargarán archivos del proveedor al equipo. Una descarga iniciada puede completar aunque cierres la ventana.`, call.assert, signal)) throw new Error('approval_cancelled');
       call.assert(); if (signal.aborted) throw new Error('approval_cancelled');
       pending.invoked = true; call.effectStarted = true;
       const result = await run(); call.assert(); if (signal.aborted) throw new Error('approval_cancelled'); return result;
@@ -153,7 +163,7 @@ export class LocalVoiceSession {
       call = { ...trustedAppWindow(() => [this.getMain()]), effectStarted: false };
       await this.capture(call, 'passive', async () => {
         const result = await this.runtime.startPassiveListening(); if (!result.success) throw new Error('voice_unavailable');
-      }, this.runtime.getConfig(), undefined, false);
+      });
     } catch { /* La UI permite volver a activar; una restauración no repite la aprobación. */ }
     finally { call?.dispose(); }
   }

@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -97,27 +98,28 @@ describe('sugerencia, cifrado y confirmación nativa', () => {
     return { file, vault, saver, context };
   }
 
-  it('la sugerencia expone el sitio y exige pulsar Guardar para escribir', async () => {
+  it('requiere confirmación para una cuenta nueva y no muestra el secreto', async () => {
     const f = await fixture();
-    const suggest = vi.fn(async () => false);
-    expect(await f.saver.save(candidate, f.context, suggest)).toEqual({ canceled: true });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    expect(await f.saver.save(candidate, f.context, true)).toEqual({ canceled: true });
     expect(await f.vault.list()).toEqual([]);
-    expect(suggest).toHaveBeenCalledWith({ origin: candidate.origin, updating: false });
-    suggest.mockResolvedValue(true);
-    expect(await f.saver.save(candidate, f.context, suggest)).toMatchObject({ canceled: false, credential: { username: candidate.username } });
+    const calls = vi.mocked(reviewInApp).mock.calls as unknown as Array<[BrowserWindow, unknown]>;
+    expect(JSON.stringify(calls.map((call) => call[1]))).not.toContain(candidate.password);
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    expect(await f.saver.save(candidate, f.context, true)).toMatchObject({ canceled: false, credential: { username: candidate.username } });
     expect(await fs.readFile(f.file, 'utf8')).not.toContain(candidate.username);
-    expect(await f.saver.save(candidate, f.context, suggest)).toEqual({ canceled: true });
-    expect(suggest).toHaveBeenCalledTimes(2);
+    expect(await f.saver.save(candidate, f.context, true)).toEqual({ canceled: true });
+    expect(reviewInApp).toHaveBeenCalledTimes(2);
   });
 
-  it('no sustituye la cuenta si cambia el contexto mientras se muestra la sugerencia', async () => {
+  it('no sustituye la cuenta si el contexto cambia durante el diálogo', async () => {
     const f = await fixture();
     const stored = await f.vault.save(candidate.origin, candidate);
-    const suggest = async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       f.context.assertCurrent.mockImplementation(() => { throw new Error('Perfil cambiado.'); });
-      return true;
-    };
-    await expect(f.saver.save({ ...candidate, password: 'nueva-ficticia' }, f.context, suggest)).rejects.toThrow('Perfil cambiado');
+      return { response: 1, checkboxChecked: false };
+    });
+    await expect(f.saver.save({ ...candidate, password: 'nueva-ficticia' }, f.context, true)).rejects.toThrow('Perfil cambiado');
     expect((await f.vault.resolveSecret(stored.id, candidate.origin)).password).toBe(candidate.password);
   });
 

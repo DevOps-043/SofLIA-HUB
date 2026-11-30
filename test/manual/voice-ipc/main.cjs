@@ -14,10 +14,13 @@ app.whenReady().then(async () => {
   const { setAuthState } = require('./electron/main/auth-state');
   const { registerVoicePassiveHandlers } = require('./electron/voice-passive-handlers');
   const { registerOrbIpcHandlers } = require('./electron/orb-ipc-handlers');
-  const checks = []; let captures = 0, installs = 0, permission;
+  const checks = []; let accept = false, captures = 0, installs = 0, permission;
   const config = { enabled: false, wakeWords: ['soflia'], micDevice: null, ttsVoice: 'Aoede', ttsSpeed: 1 };
   let listening = false, sequence = 0;
-  reviewApi.reviewInApp = async () => { throw new Error('Voz debe operar desde sus controles.'); };
+  reviewApi.reviewInApp = async (_parent, options) => {
+    assert.equal(options.defaultId, 0); assert.equal(options.cancelId, 0);
+    return { response: accept ? 1 : 0, checkboxChecked: false };
+  };
   const runtime = Object.assign(new EventEmitter(), {
     prepareVoice: async () => {},
     configureCaptureAuthorization: fn => { permission = fn; },
@@ -50,7 +53,9 @@ app.whenReady().then(async () => {
   assert.equal((await invoke(other, 'window.voicePassive.start()')).success, false); checks.push('ventana-ajena-denegada');
   assert.equal((await invoke(window, 'window.voicePassive.setConfig({approved:true})')).success, false); checks.push('payload-ajeno-denegado');
   assert.equal((await invoke(window, 'window.voicePassive.installModel("invalido")')).success, false); assert.equal(installs, 0);
-  assert.equal((await invoke(window, 'window.voicePassive.start()')).success, true); assert.equal(captures, 1); checks.push('captura-manual-directa');
+  assert.equal((await invoke(window, 'window.voicePassive.start()')).success, false); assert.equal(captures, 0); checks.push('cancelacion-sin-captura');
+  accept = true;
+  assert.equal((await invoke(window, 'window.voicePassive.start()')).success, true); assert.equal(captures, 1); checks.push('aprobacion-simulada');
   assert.equal((await invoke(window, 'window.voicePassive.listTtsVoices()')).success, true);
   assert.equal((await invoke(window, 'window.voicePassive.listMicDevices()')).success, true);
   assert.equal((await invoke(window, 'window.voicePassive.installModel("small")')).success, true);
@@ -77,11 +82,11 @@ app.whenReady().then(async () => {
   assert.equal(voice.isApproved(), false); assert.throws(() => permission('start_wake', {})); checks.push('cambio-aba-revoca');
   let release, entered;
   await invoke(window, 'window.voicePassive.stop()');
-  const preparing = new Promise(resolve => { entered = resolve; });
-  runtime.prepareVoice = async () => { entered(); return new Promise(resolve => { release = resolve; }); };
-  const before = captures; const pending = invoke(window, 'window.voicePassive.start()'); await preparing;
-  setAuthState({ authenticated: true, userId: 'otra-cuenta' }); release();
-  assert.equal((await pending).success, false); assert.equal(captures, before); checks.push('captura-tardia-denegada');
+  const approval = new Promise(resolve => { entered = resolve; });
+  reviewApi.reviewInApp = async () => { entered(); return new Promise(resolve => { release = resolve; }); };
+  const before = captures; const pending = invoke(window, 'window.voicePassive.start()'); await approval;
+  setAuthState({ authenticated: true, userId: 'otra-cuenta' }); release({ response: 1, checkboxChecked: false });
+  assert.equal((await pending).success, false); assert.equal(captures, before); checks.push('aprobacion-tardia-denegada');
   assert.ok(!Object.keys(require.cache).some(file => /(?:sofia-session|dotenv|python-runtime-service)/i.test(file)));
   voice.dispose();
   fs.writeFileSync(path.join(__dirname, 'report.json'), JSON.stringify({ status: 'passed', electron: process.versions.electron, checks,

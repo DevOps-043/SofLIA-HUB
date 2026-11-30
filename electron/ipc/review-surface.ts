@@ -3,7 +3,6 @@ import { WebContentsView, type BrowserWindow } from 'electron';
 import { reviewDocument } from './review-document';
 
 export const IPC_APPROVAL_MS = 120_000;
-export const agentReviewOwner = Symbol('revisión de acción del agente');
 
 export interface ReviewContent {
   title?: string;
