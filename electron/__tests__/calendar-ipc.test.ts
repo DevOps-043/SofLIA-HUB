@@ -1,8 +1,9 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { EventEmitter } from 'node:events';
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
 import { CalendarService } from '../calendar-service';
 import { registerCalendarHandlers } from '../calendar-handlers';
 import { getAuthState, resetAuthStateForTests, setAuthState } from '../main/auth-state';
@@ -33,7 +34,7 @@ beforeEach(() => {
   vi.spyOn(service, 'updateEvent').mockResolvedValue({ success: true });
   vi.spyOn(service, 'connectGoogle').mockResolvedValue({ success: true, email: 'cuenta@example.test' });
   vi.spyOn(service, 'getCurrentEvents').mockResolvedValue([{ id: 'evento', title: 'Lectura', start: new Date(input().start), end: new Date(input().end), isAllDay: false, source: 'google' }]);
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerCalendarHandlers(service, () => win, () => orb);
 });
 afterEach(() => { service.dispose(); vi.restoreAllMocks(); vi.useRealTimers(); resetAuthStateForTests(); });
@@ -42,7 +43,7 @@ describe('Frontera IPC del calendario', () => {
   it('rechaza una conexión cuyo dueño no coincide con el actor', async () => {
     service.connections.get('google')!.userId = 'otro-usuario';
     expect(await invoke('calendar:create-event', input())).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(service.createEvent).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.createEvent).not.toHaveBeenCalled();
   });
   it('entrega fechas ISO y conexiones sin credenciales', async () => {
     const result = await invoke('calendar:get-events');
@@ -58,35 +59,35 @@ describe('Frontera IPC del calendario', () => {
     if (mode === 'subframe') event = { ...event, senderFrame: {} } as IpcMainInvokeEvent;
     if (mode === 'ventana') win = { ...win, isDestroyed: () => true } as unknown as BrowserWindow;
     expect(await invoke('calendar:create-event', input())).toMatchObject({ success: false });
-    expect(service.createEvent).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(service.createEvent).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('autoriza el marco principal de la orbe registrada', async () => {
     event = { sender: orb.webContents, senderFrame: orb.webContents.mainFrame } as IpcMainInvokeEvent;
     expect(await invoke('calendar:create-event', input())).toMatchObject({ success: true });
-    expect(dialog.showMessageBox).toHaveBeenCalledWith(orb, expect.anything());
+    expect(reviewInApp).toHaveBeenCalledWith(orb, expect.anything());
   });
   it.each([
     { ...input(), title: '' }, { ...input(), start: 'no-fecha' }, { ...input(), end: input().start },
     { ...input(), extra: true }, { ...input(), title: 'x'.repeat(501) }, { ...input(), start: '2026-10-22' },
   ])('rechaza entradas inválidas antes de mostrar confirmación', async value => {
     expect(await invoke('calendar:create-event', value)).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(service.createEvent).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.createEvent).not.toHaveBeenCalled();
   });
   it('confirma datos exactos y convierte fechas al contrato del servicio', async () => {
     expect(await invoke('calendar:create-event', input())).toEqual({ success: true, eventId: 'nuevo' });
     expect(service.createEvent).toHaveBeenCalledWith({ ...input(), start: new Date(input().start), end: new Date(input().end) }, expect.any(Function));
-    const options = (vi.mocked(dialog.showMessageBox).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][])[0][1];
+    const options = (vi.mocked(reviewInApp).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][])[0][1];
     expect(options).toMatchObject({ defaultId: 0, cancelId: 0 });
     expect(options.detail).toContain('cuenta@example.test'); expect(options.detail).toContain('Revisión');
     expect(options.detail).not.toContain('token-privado');
   });
   it('cancelar no produce efectos', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     expect(await invoke('calendar:delete-event', 'evento')).toMatchObject({ success: false, cancelled: true });
     expect(service.deleteEvent).not.toHaveBeenCalled();
   });
   it.each(['sesion', 'reautenticacion', 'navegacion', 'conexion', 'ventana', 'marco'])('invalida aceptación tras cambio de contexto: %s', async mode => {
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       if (mode === 'sesion' || mode === 'reautenticacion') { setAuthState({ authenticated: false, userId: null }); if (mode === 'reautenticacion') setAuthState({ authenticated: true, userId: 'usuario' }); }
       if (mode === 'navegacion') sender.emit('did-start-navigation', {}, 'file:///otra', false, true);
       if (mode === 'conexion') service.connections.delete('google');
@@ -100,7 +101,7 @@ describe('Frontera IPC del calendario', () => {
   });
   it('no ejecuta aceptación vencida ni permite otro diálogo mientras el nativo siga abierto', async () => {
     vi.useFakeTimers(); let finish!: (value: { response: number; checkboxChecked: boolean }) => void;
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const pending = invoke('calendar:delete-event', 'evento'); await Promise.resolve(); await Promise.resolve();
     expect(await invoke('calendar:delete-event', 'otro')).toMatchObject({ success: false });
     await vi.advanceTimersByTimeAsync(CALENDAR_APPROVAL_MS);
@@ -133,7 +134,7 @@ describe('Frontera IPC del calendario', () => {
     expect(await invoke('calendar:get-events', 'extra')).toMatchObject({ success: false });
     expect(await invoke('calendar:update-event', 'evento', { start: input().start })).toMatchObject({ success: false });
     expect(await invoke('calendar:delete-event', '', 'primary')).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
     expect(getAuthState().authenticated).toBe(true);
   });
 });

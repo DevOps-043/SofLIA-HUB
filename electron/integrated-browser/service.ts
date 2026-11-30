@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import type { VisualGuidancePort } from '../orb-guidance/service';
 import type { GuidanceTarget } from '../../src/shared/orb-guidance';
@@ -293,7 +294,7 @@ export class IntegratedBrowserService extends EventEmitter {
           ...bookmarks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 200).map(entry => ({ ...entry, source: 'bookmark' as const }))];
       },
       confirm: async action => {
-        const result = await dialog.showMessageBox(this.requireParentWindow(), {
+        const result = await reviewInApp(this.requireParentWindow(), {
           type: 'warning', title: 'Memoria semántica del navegador',
           message: action === 'enable' ? '¿Permitir búsquedas semánticas con Google Gemini?' : '¿Desactivar y borrar el índice semántico local?',
           detail: action === 'enable'
@@ -323,7 +324,7 @@ export class IntegratedBrowserService extends EventEmitter {
       if (this.shortcutReviewPending) throw new Error('Ya hay una eliminación de atajo pendiente.');
       this.shortcutReviewPending = true;
       try {
-        const result = await dialog.showMessageBox(this.requireParentWindow(), {
+        const result = await reviewInApp(this.requireParentWindow(), {
           type: 'warning', title: 'Eliminar atajo', message: '¿Eliminar este atajo del perfil?',
           detail: 'También elimina todas las copias locales de recuperación de atajos de este perfil. No elimina conversaciones ni datos de las páginas. La eliminación local no garantiza borrado forense.',
           buttons: ['Cancelar', 'Eliminar'], defaultId: 0, cancelId: 0, noLink: true,
@@ -374,7 +375,7 @@ export class IntegratedBrowserService extends EventEmitter {
     const guard = () => { profile(); if (this.agentControlling || control !== this.agentControlRevision || Date.now() >= expires) throw new BrowserAuditError('Toma el control y revisa la bitácora de nuevo.'); };
     guard(); this.auditReviewPending = true;
     try {
-      const result = await dialog.showMessageBox(this.requireParentWindow(), {
+      const result = await reviewInApp(this.requireParentWindow(), {
         type: 'warning', title: 'Bitácora del agente', message: action === 'clear' ? '¿Borrar la bitácora de este perfil?' : `¿Conservar la bitácora durante ${days} días?`,
         detail: 'Se eliminará evidencia local y se retirarán sus copias de recuperación anteriores. Esto no deshace las acciones del agente ni elimina datos de los sitios.',
         buttons: ['Cancelar', 'Confirmar'], defaultId: 0, cancelId: 0, noLink: true,
@@ -861,7 +862,7 @@ export class IntegratedBrowserService extends EventEmitter {
     this.profileSelectionPending = true;
     const expiresAt = Date.now() + 5 * 60_000;
     try {
-      const confirmation = await dialog.showMessageBox(this.requireParentWindow(), {
+      const confirmation = await reviewInApp(this.requireParentWindow(), {
         type: 'warning', title: 'Cambiar perfil de navegación',
         message: 'Se cerrarán las pestañas del perfil actual.',
         detail: this.profileKind === 'authenticated'
@@ -1302,7 +1303,7 @@ export class IntegratedBrowserService extends EventEmitter {
         : input.store === 'shortcuts' ? this.shortcutStore : input.store === 'semantic' ? this.semanticMemory
         : input.store === 'history' ? this.historyStore : input.store === 'audit' ? this.auditStore : this.agentPolicyStore;
       const review = await store.prepareRecovery(guard); guard();
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'warning', title: 'Recuperación de ajustes del navegador',
         message: input.store === 'semantic' ? '¿Recuperar el almacén de memoria semántica vacío y desactivado?' : `¿Recuperar ${review.count} ${['shortcuts', 'history', 'audit'].includes(input.store) ? 'entradas' : 'sitios'} de ${POLICY_RECOVERY_LABELS[input.store]}?`,
         detail: input.store === 'history' || input.store === 'audit'
@@ -1337,7 +1338,7 @@ export class IntegratedBrowserService extends EventEmitter {
     this.bookmarkRecoveryPending = true;
     try {
       const prepared = await this.bookmarkStore.prepareRecovery(); guard();
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'warning', title: 'Recuperar marcadores', message: `¿Restaurar ${prepared.count} marcadores del respaldo local?`,
         detail: 'El archivo principal falta o está dañado. El respaldo puede no incluir tus últimos cambios. Se conservarán el respaldo y una copia del principal dañado, si existe. No se recuperan contraseñas ni historial.',
         buttons: ['Cancelar', 'Restaurar respaldo'], defaultId: 0, cancelId: 0, noLink: true,
@@ -2789,7 +2790,7 @@ export class IntegratedBrowserService extends EventEmitter {
       await this.syncCredentialObservers();
       context.assertCurrent();
       if (enabled) {
-        const result = await dialog.showMessageBox(context.parent, {
+        const result = await reviewInApp(context.parent, {
           type: 'question', title: 'Activar sugerencias de guardado',
           message: '¿Sugerir guardar las cuentas que envíes desde formularios?',
           detail: 'Se leerán usuario y contraseña sólo al enviar un formulario compatible. Cada guardado requiere tu confirmación. No se envían al agente ni se sincronizan.',
@@ -2915,7 +2916,7 @@ export class IntegratedBrowserService extends EventEmitter {
     this.credentialRecoveryPending = true;
     try {
       const prepared = await this.credentialVault.prepareRecovery(); assertCurrent();
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'warning', title: 'Restaurar bóveda desde respaldo', message: `¿Recuperar ${prepared.count} credenciales del respaldo local cifrado?`,
         detail: 'Sólo se recupera si el principal falta o está dañado; una bóveda válida o de versión futura no se reemplaza. El respaldo puede contener contraseñas anteriores; verifica cada cuenta. Se conservarán el respaldo y una copia cifrada del principal dañado. El guardado sugerido quedará desactivado. No se mostrarán ni enviarán contraseñas.',
         buttons: ['Cancelar', 'Restaurar bóveda'], defaultId: 0, cancelId: 0, noLink: true,
@@ -3970,7 +3971,7 @@ export class IntegratedBrowserService extends EventEmitter {
           'rollback-state': 'Se restaurarán exactamente los tres archivos locales anteriores a una recuperación incompleta: configuración, checkpoints y conflictos. El daño original puede seguir presente. Se conserva un archivo cifrado de la operación y no se contacta al servidor ni se modifican claves o dispositivos. No deshace cambios remotos.',
           resolve: 'La elección puede sustituir datos locales o remotos de la categoría indicada. Se comprobará que las versiones revisadas no cambiaron. Guarda tu trabajo antes de continuar.',
         };
-        const result = await this.withSyncDialog(() => dialog.showMessageBox(parent, { type: 'warning', title: 'Sincronización del navegador', message: '¿Confirmas esta operación?',
+        const result = await this.withSyncDialog(() => reviewInApp(parent, { type: 'warning', title: 'Sincronización del navegador', message: '¿Confirmas esta operación?',
           detail: `${descriptions[action]}${detail ? `\n\n${detail}` : ''}`, buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0, noLink: true }));
         context.guard(); return result.response === 1;
       },
@@ -4046,7 +4047,7 @@ export class IntegratedBrowserService extends EventEmitter {
       profileRoot: browserProfileRoot(this.scopeId), guard,
       confirm: async (action, label) => {
         guard();
-        const result = await this.withSyncDialog(() => dialog.showMessageBox(parent, {
+        const result = await this.withSyncDialog(() => reviewInApp(parent, {
           type: 'warning', title: action === 'register' ? 'Registrar dispositivo' : 'Revocar dispositivo',
           message: action === 'register' ? '¿Registrar este dispositivo en tu cuenta Lia?' : `¿Revocar ${label}?`,
           detail: action === 'register' ? 'Se enviará un identificador aleatorio, sin nombre del equipo, MAC ni contenido navegado. Esto todavía no activa la sincronización de marcadores o pestañas.'

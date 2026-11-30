@@ -1,7 +1,7 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import type { z } from 'zod';
 import { remoteNodeService } from './remote-node-service';
-import { nativeConfirmation, trustedAppCaller } from './ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from './ipc/caller-authorization';
 import { remoteNodeBaseUrl, remoteNodeInputs, remoteNodeSnapshot } from '../src/shared/remote-node-input';
 import type { RemoteNodeOperationContext } from './remote-node/operation-context';
 import { sanitizeNodeId } from './remote-node/state-utils';
@@ -15,7 +15,7 @@ type Review = { context: RemoteNodeOperationContext; target(nodeId: string): Pro
 function rejectHost(message: string): never { throw new Error(message); }
 export function registerRemoteNodeHandlers(getMainWindow: () => BrowserWindow | null, getOrbWindow: () => BrowserWindow | null = () => null): void {
   const windows = () => [getMainWindow(), getOrbWindow()];
-  const confirm = nativeConfirmation('Autorizar operación de nodo remoto');
+  const confirm = inAppConfirmation('Autorizar operación de nodo remoto');
   const handle = <A extends unknown[]>(
     name: keyof typeof remoteNodeInputs, schema: z.ZodType<A>,
     operation: (context: RemoteNodeOperationContext, ...args: A) => Promise<unknown>,

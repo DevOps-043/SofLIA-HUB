@@ -1,5 +1,6 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { CommunicationHubService } from '../communication-hub/service';
 import { registerCommunicationHubHandlers } from '../communication-hub-handlers';
 import { buildDefaultCommunicationHubState } from '../communication-hub/state';
@@ -33,7 +34,7 @@ beforeEach(() => {
   state = buildDefaultCommunicationHubState(); mocks.load.mockReturnValue(state);
   mocks.user.mockResolvedValue({ data: { id: 'usuario' }, error: null }); mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'owner', status: 'active' }], error: null });
   service = new CommunicationHubService({ waService: { getStatus: () => ({ connected: true, masterNumber: 'secreto-ajeno' }), getConversationHistory: history, sendText: send, connect, disconnect: async () => {}, saveApiKey: async () => {} }, telegramService: { getStatus: async () => ({ success: true, configured: true, recent_chats: ['privado'] }), sendMessage: tgSend, updateConfig: tgConfig } }); service.init(); mocks.save.mockClear();
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false }); registerCommunicationHubHandlers(service, () => [hub.window]);
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false }); registerCommunicationHubHandlers(service, () => [hub.window]);
 });
 describe('Diez contratos con servicio real y puertos ficticios', () => {
   it('las cuatro capas preservan los diez nombres y el wrapper real', async () => {
@@ -60,7 +61,7 @@ describe('Diez contratos con servicio real y puertos ficticios', () => {
     if (mode === 'sin-membresia') mocks.memberships.mockReturnValue({ data: [], error: null });
     if (mode === 'otra-organizacion') mocks.memberships.mockReturnValue({ data: [{ organization_id: 'ajena', role: 'owner', status: 'active' }], error: null });
     if (mode === 'rol-invalido') mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'desconocido', status: 'active' }], error: null });
-    expect(await call('send-message', message)).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(await call('send-message', message)).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('perfil rechazado no publica error privado', async () => { mocks.user.mockRejectedValue(new Error('clave-ficticia-no-publicar')); expect(JSON.stringify(await call('get-capabilities', actor))).not.toContain('clave-ficticia'); });
   it.each(['sesion', 'organizacion', 'navegacion'])('revoca entre usuario SOFIA y membresías: %s', async mode => {
@@ -71,20 +72,20 @@ describe('Diez contratos con servicio real y puertos ficticios', () => {
     finish({ data: { id: 'usuario' }, error: null }); expect(await pending).toMatchObject({ success: false }); expect(mocks.memberships).not.toHaveBeenCalled(); expect(send).not.toHaveBeenCalled();
   });
   it('aprobación revisa copia del mensaje y no ejecuta antes de confirmar', async () => {
-    let finish!: (v: { response: number; checkboxChecked: boolean }) => void; vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    const input = { ...message }; const pending = call('send-message', input); await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalled()); input.text = 'modificado'; expect(send).not.toHaveBeenCalled(); finish({ response: 1, checkboxChecked: false }); expect(await pending).toMatchObject({ success: true }); expect(send).toHaveBeenCalledWith('5215555555555@s.whatsapp.net', 'Mensaje ficticio');
+    let finish!: (v: { response: number; checkboxChecked: boolean }) => void; vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const input = { ...message }; const pending = call('send-message', input); await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalled()); input.text = 'modificado'; expect(send).not.toHaveBeenCalled(); finish({ response: 1, checkboxChecked: false }); expect(await pending).toMatchObject({ success: true }); expect(send).toHaveBeenCalledWith('5215555555555@s.whatsapp.net', 'Mensaje ficticio');
   });
-  it('cancelar aprobación no envía ni programa', async () => { vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false }); expect(await call('send-message', message)).toMatchObject({ success: false }); expect(await call('schedule-message', { ...message, scheduledAt: '2099-01-01T00:00:00Z' })).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(state.scheduledMessages).toEqual([]); });
+  it('cancelar aprobación no envía ni programa', async () => { vi.mocked(reviewInApp).mockResolvedValue({ response: 0, checkboxChecked: false }); expect(await call('send-message', message)).toMatchObject({ success: false }); expect(await call('schedule-message', { ...message, scheduledAt: '2099-01-01T00:00:00Z' })).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(state.scheduledMessages).toEqual([]); });
   it('aprobación tardía tras cambiar organización no envía', async () => {
-    let finish!: (v: { response: number; checkboxChecked: boolean }) => void; vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); const pending = call('send-message', message); await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalled()); setOrganizationContext('usuario', 'otra'); finish({ response: 1, checkboxChecked: false }); expect(await pending).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled();
+    let finish!: (v: { response: number; checkboxChecked: boolean }) => void; vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })); const pending = call('send-message', message); await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalled()); setOrganizationContext('usuario', 'otra'); finish({ response: 1, checkboxChecked: false }); expect(await pending).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled();
   });
   it('revalida rol SOFIA después de aprobar y antes de escribir política', async () => {
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => { mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null }); return { response: 1, checkboxChecked: false }; });
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => { mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null }); return { response: 1, checkboxChecked: false }; });
     expect(await call('update-policy', actor, { campaigns: { dailyLimit: 40 } })).toMatchObject({ success: false }); expect(state.policies.org).toBeUndefined();
   });
-  it('member no cambia política o conexión de organización', async () => { mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null }); expect(await call('update-policy', actor, { campaigns: { dailyLimit: 40 } })).toMatchObject({ success: false }); expect(await call('update-org-connection', actor, { provider: 'whatsapp', action: 'connect' })).toMatchObject({ success: false }); expect(connect).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled(); });
+  it('member no cambia política o conexión de organización', async () => { mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null }); expect(await call('update-policy', actor, { campaigns: { dailyLimit: 40 } })).toMatchObject({ success: false }); expect(await call('update-org-connection', actor, { provider: 'whatsapp', action: 'connect' })).toMatchObject({ success: false }); expect(connect).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled(); });
   it('estado operativo no devuelve chats o números globales', async () => { const result = await call('get-personal-status', actor); expect(result).toMatchObject({ whatsapp: { connected: true }, telegram: { configured: true } }); expect(JSON.stringify(result)).not.toMatch(/secreto-ajeno|recent_chats|privado/); });
-  it('no vincula un chat que pertenece a otro usuario', async () => { state.telegramIdentities['12345'] = { chatId: '12345', userId: 'otro', organizationId: 'org', createdAt: '' }; expect(await call('update-personal-preferences', actor, { telegramChatId: '12345' })).toMatchObject({ success: false }); expect(state.telegramIdentities['12345'].userId).toBe('otro'); expect(dialog.showMessageBox).not.toHaveBeenCalled(); });
+  it('no vincula un chat que pertenece a otro usuario', async () => { state.telegramIdentities['12345'] = { chatId: '12345', userId: 'otro', organizationId: 'org', createdAt: '' }; expect(await call('update-personal-preferences', actor, { telegramChatId: '12345' })).toMatchObject({ success: false }); expect(state.telegramIdentities['12345'].userId).toBe('otro'); expect(reviewInApp).not.toHaveBeenCalled(); });
   it('filtra identidades e historial por organización y propietario personal', async () => {
     for (const [id, userId, organizationId] of [['propio', 'usuario', 'org'], ['ajeno-org', 'otro', 'org'], ['otra-org', 'usuario', 'otra']]) {
       state.telegramIdentities[id] = { chatId: id, userId, organizationId, createdAt: '' };
@@ -106,23 +107,23 @@ describe('Diez contratos con servicio real y puertos ficticios', () => {
     mocks.user.mockResolvedValue({ data: { id: 'usuario' }, error: null }); expect(await call('get-capabilities', actor)).toMatchObject({ success: true });
   });
   it('una confirmación pendiente no abre otro diálogo', async () => {
-    let finish!: (v: { response: number; checkboxChecked: boolean }) => void; vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    const pending = call('send-message', message); await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalled()); expect(await call('send-message', message)).toMatchObject({ success: false }); expect(dialog.showMessageBox).toHaveBeenCalledOnce(); finish({ response: 0, checkboxChecked: false }); await pending; expect(send).not.toHaveBeenCalled();
+    let finish!: (v: { response: number; checkboxChecked: boolean }) => void; vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const pending = call('send-message', message); await vi.waitFor(() => expect(reviewInApp).toHaveBeenCalled()); expect(await call('send-message', message)).toMatchObject({ success: false }); expect(reviewInApp).toHaveBeenCalledOnce(); finish({ response: 0, checkboxChecked: false }); await pending; expect(send).not.toHaveBeenCalled();
   });
   it('no devuelve respuesta tardía de transporte después de logout', async () => {
     let finish!: () => void; send.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(undefined); })); const pending = call('send-message', message); await vi.waitFor(() => expect(send).toHaveBeenCalled()); setAuthState({ authenticated: false, userId: null }); finish(); expect(await pending).toMatchObject({ success: false });
   });
   it('un miembro no usa scope personal para enviar o programar a grupos', async () => {
     mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null }); const group = { ...message, scope: 'personal', recipient: '5215555555555@g.us' };
-    expect(await call('send-message', group)).toMatchObject({ success: false }); expect(await call('schedule-message', { ...group, scheduledAt: '2099-01-01T00:00:00Z' })).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(await call('send-message', group)).toMatchObject({ success: false }); expect(await call('schedule-message', { ...group, scheduledAt: '2099-01-01T00:00:00Z' })).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('arrays con apariencia de enums no eluden capacidades de grupos', async () => {
     mocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'member', status: 'active' }], error: null });
-    expect(await call('send-message', { ...message, provider: ['whatsapp'], scope: ['organization'], recipient: '5215555555555@g.us' })).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(await call('send-message', { ...message, provider: ['whatsapp'], scope: ['organization'], recipient: '5215555555555@g.us' })).toMatchObject({ success: false }); expect(send).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('la confirmación de conexión oculta la clave', async () => {
     expect(await call('update-org-connection', actor, { provider: 'telegram', updates: { bot_token: 'clave-ficticia-no-publicar' } })).toMatchObject({ success: true });
-    expect(JSON.stringify(vi.mocked(dialog.showMessageBox).mock.calls)).not.toContain('clave-ficticia-no-publicar'); expect(tgConfig).toHaveBeenCalledWith({ bot_token: 'clave-ficticia-no-publicar' });
+    expect(JSON.stringify(vi.mocked(reviewInApp).mock.calls)).not.toContain('clave-ficticia-no-publicar'); expect(tgConfig).toHaveBeenCalledWith({ bot_token: 'clave-ficticia-no-publicar' });
   });
   it('rechaza aridad/campos y solicitudes excesivas antes de consultar SOFIA', async () => {
     expect(await call('get-capabilities', actor, 'extra')).toMatchObject({ success: false });

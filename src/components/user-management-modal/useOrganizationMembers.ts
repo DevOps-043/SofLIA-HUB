@@ -52,23 +52,26 @@ export function useOrganizationMembers(isOpen: boolean, organization: SofiaOrgan
   };
 
   const handleRoleChange = async (membershipId: string, newRole: OrganizationRole) => {
+    if (!isAdmin) return;
+    setError(null);
     try {
       await orgService.updateMemberRole(membershipId, newRole);
       setMembers(prev => prev.map(member => member.id === membershipId ? { ...member, role: newRole } : member));
     } catch {
-      alert('Error al actualizar rol');
+      setError('No se pudo actualizar el rol.');
     }
   };
 
   const handleStatusChange = async (membershipId: string, newStatus: MemberStatus) => {
-    if (!isAdmin || (newStatus === 'removed' && !confirm('Eliminar miembro permanentemente?'))) return;
+    if (!isAdmin) return;
+    setError(null);
     try {
       await orgService.updateMemberStatus(membershipId, newStatus);
       setMembers(prev => newStatus === 'removed'
         ? prev.filter(member => member.id !== membershipId)
         : prev.map(member => member.id === membershipId ? { ...member, status: newStatus } : member));
     } catch {
-      alert('Error al actualizar estado');
+      setError('No se pudo actualizar el acceso del miembro.');
     }
   };
 

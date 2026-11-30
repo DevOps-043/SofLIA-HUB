@@ -1,4 +1,5 @@
-import { dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { reviewInApp } from './ipc/in-app-review';
+import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { executeBrowserVoiceCommand, type IntegratedBrowserService } from './integrated-browser/voice';
 import { onAuthStateChange } from './main/auth-state';
 import { synthesizeOrbSpeech } from './orb-tts';
@@ -69,7 +70,7 @@ export function registerOrbIpcHandlers(options: OrbIpcOptions): void {
     return executeBrowserVoiceCommand(options.integratedBrowser, input, async () => {
       browserVoicePending = true;
       try {
-        const result = await dialog.showMessageBox(parent!, { type: 'question', title: 'Reanudar tarea del navegador',
+        const result = await reviewInApp(parent!, { type: 'question', title: 'Reanudar tarea del navegador',
           message: '¿Permitir que SofLIA vuelva a controlar la pestaña?', detail: 'La orden provino de Orbe. Revisa el navegador antes de continuar.',
           buttons: ['Cancelar', 'Reanudar'], defaultId: 0, cancelId: 0, signal: call.signal });
         return result.response === 1;

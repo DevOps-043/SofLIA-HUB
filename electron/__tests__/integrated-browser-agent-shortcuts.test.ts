@@ -1,9 +1,10 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, dialog, safeStorage } from 'electron';
+import { BrowserWindow, safeStorage } from 'electron';
 import { BrowserAgentShortcutStore } from '../integrated-browser/agent-shortcut-store';
 import { IntegratedBrowserService } from '../integrated-browser/service';
 import { browserScopeIdFor, setBrowserScopeId, resetBrowserScopeForTests } from '../integrated-browser/profile-scope';
@@ -85,7 +86,7 @@ describe('Atajos cifrados y gobernados', () => {
     vi.stubEnv('BROWSER_AGENT_GOVERNANCE_ENABLED', 'true'); setBrowserScopeId(browserScopeIdFor('cuenta-ficticia'));
     const browser = new IntegratedBrowserService(); browser.attachWindow(new BrowserWindow());
     const run = vi.spyOn(BrowserAgentShortcutStore.prototype, 'run').mockResolvedValue({ revision: 2, entries: [] });
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       expect(run).not.toHaveBeenCalled();
       if (mode === 'cambiar') setBrowserScopeId(browserScopeIdFor('otra-cuenta'));
       if (mode === 'expirar') vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 300_001);

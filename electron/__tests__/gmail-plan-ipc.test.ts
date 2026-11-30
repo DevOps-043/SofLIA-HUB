@@ -1,10 +1,11 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { app, ipcMain, dialog, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
 import { setAuthState, resetAuthStateForTests } from '../main/auth-state';
 import { registerGmailHandlers } from '../gmail-handlers';
 import { IPC_APPROVAL_MS } from '../ipc/caller-authorization';
@@ -27,7 +28,7 @@ beforeEach(async () => {
   sender = Object.assign(new EventEmitter(), { isDestroyed: () => false, mainFrame: { url: pathToFileURL(path.join(app.getAppPath(), 'dist', 'index.html')).href } });
   window = { webContents: sender, isDestroyed: () => false } as unknown as BrowserWindow;
   event = { sender, senderFrame: sender.mainFrame } as unknown as IpcMainInvokeEvent;
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerGmailHandlers(fx.service, () => window);
 });
 afterEach(async () => { vi.restoreAllMocks(); vi.useRealTimers(); resetAuthStateForTests(); await fs.rm(root, { recursive: true, force: true }); });
@@ -36,7 +37,7 @@ describe('Tres canales de planes Gmail', () => {
   it.each(['gmail:preview-organization', 'gmail:apply-organization-plan', 'gmail:undo-organization-plan'])('rechaza un frame ajeno antes del cliente: %s', async channel => {
     event = { ...event, senderFrame: {} } as IpcMainInvokeEvent;
     expect(await invoke(channel, value.id)).toMatchObject({ success: false });
-    expect(fx.acquire).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(fx.acquire).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
     expect(sender.listenerCount('destroyed')).toBe(0);
   });
   it.each(['sesión', 'origen', 'ventana', 'dueño'])('rechaza contexto %s ajeno', async mode => {
@@ -45,7 +46,7 @@ describe('Tres canales de planes Gmail', () => {
     if (mode === 'ventana') window = { ...window, isDestroyed: () => true } as unknown as BrowserWindow;
     if (mode === 'dueño') fx.calendar.connections.get('google')!.userId = 'otro';
     expect(await invoke('gmail:apply-organization-plan', value.id)).toMatchObject({ success: false });
-    expect(fx.acquire).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(fx.acquire).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it.each([
     { channel: 'gmail:preview-organization', args: [{ maxMessages: 1001 }] },
@@ -57,12 +58,12 @@ describe('Tres canales de planes Gmail', () => {
   ])('rechaza argumentos sin declararlos inciertos: %#', async ({ channel, args }) => {
     const response = await invoke(channel, ...args);
     expect(response).toMatchObject({ success: false }); expect(response).not.toHaveProperty('uncertain');
-    expect(fx.acquire).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(fx.acquire).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('confirma cuenta y plan exactos antes de aplicar o revertir', async () => {
     expect(await invoke('gmail:apply-organization-plan', value.id, { removeFromInbox: true })).toMatchObject({ success: true, messagesLabeled: 2 });
     expect(await invoke('gmail:undo-organization-plan', value.id)).toMatchObject({ success: true, messagesRestored: 2 });
-    const calls = vi.mocked(dialog.showMessageBox).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][];
+    const calls = vi.mocked(reviewInApp).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][];
     expect(calls).toHaveLength(2); expect(calls[0][0]).toBe(window);
     expect(calls[0][1]).toMatchObject({ defaultId: 0, cancelId: 0 });
     expect(calls[0][1].detail).toContain(owner.email); expect(calls[0][1].detail).toContain(value.id);
@@ -71,15 +72,15 @@ describe('Tres canales de planes Gmail', () => {
   });
   it('preview no muta Gmail ni requiere confirmación destructiva', async () => {
     expect(await invoke('gmail:preview-organization', { minGroupSize: 1 })).toMatchObject({ success: true, scannedMessages: 2 });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(fx.batchModify).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(fx.batchModify).not.toHaveBeenCalled();
   });
   it('cancelar aplicar conserva el preview sin efectos', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     expect(await invoke('gmail:apply-organization-plan', value.id)).toMatchObject({ success: false, cancelled: true });
     expect(fx.batchModify).not.toHaveBeenCalled(); expect(fx.createLabel).not.toHaveBeenCalled();
   });
   it.each(['A/B/A', 'navegación', 'conexión'])('invalida la aceptación tras %s', async mode => {
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       if (mode === 'A/B/A') { setAuthState({ authenticated: false, userId: null }); setAuthState({ authenticated: true, userId: owner.userId }); }
       if (mode === 'navegación') sender.emit('did-start-navigation', {}, sender.mainFrame.url, false, true);
       if (mode === 'conexión') fx.calendar.contextRevision++;
@@ -92,7 +93,7 @@ describe('Tres canales de planes Gmail', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     let answer!: (value: { response: number; checkboxChecked: boolean }) => void;
     let shown!: () => void; const ready = new Promise<void>(resolve => { shown = resolve; });
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => { shown(); return new Promise(resolve => { answer = resolve; }); });
+    vi.mocked(reviewInApp).mockImplementationOnce(() => { shown(); return new Promise(resolve => { answer = resolve; }); });
     const pending = invoke('gmail:apply-organization-plan', value.id); await ready;
     await vi.advanceTimersByTimeAsync(IPC_APPROVAL_MS);
     expect(await pending).toMatchObject({ success: false });
@@ -115,7 +116,7 @@ describe('Tres canales de planes Gmail', () => {
   it('navegar aborta el diálogo pendiente y no espera una respuesta tardía para detener el plan', async () => {
     let shown!: () => void, answer!: (value: { response: number; checkboxChecked: boolean }) => void;
     const ready = new Promise<void>(resolve => { shown = resolve; }); let signal: AbortSignal | undefined;
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce((...args: unknown[]) => {
+    vi.mocked(reviewInApp).mockImplementationOnce((...args: unknown[]) => {
       signal = (args[1] as MessageBoxOptions).signal;
       shown(); return new Promise(resolve => { answer = resolve; });
     });

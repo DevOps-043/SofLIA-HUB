@@ -39,6 +39,7 @@ void app.whenReady().then(async () => {
     (report.keyTrace ??= []).push({ keyCode,modifiers,before,after:await evaluate('({ tag:document.activeElement.tagName,text:document.activeElement.textContent.trim().slice(0,80) })') });
   };
   const active = () => evaluate('document.activeElement.textContent.trim()');
+  const focusCancel = () => evaluate(`[...document.querySelectorAll('section button')].find(button => button.textContent.trim() === 'Cancelar').focus()`);
   const open = async (long = false, always = true, toolName = 'execute_command') => {
     await evaluate(`document.getElementById('open').focus(); window.confirmationSmoke.open(${long}, ${always}, '${toolName}')`); await settle();
   };
@@ -54,63 +55,60 @@ void app.whenReady().then(async () => {
   contents.debugger.attach('1.3'); await contents.debugger.sendCommand('Accessibility.enable');
   await contents.debugger.sendCommand('DOM.enable'); await contents.debugger.sendCommand('CSS.enable');
   await contents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true }); report.focusEmulated = true;
-  await evaluate(`window.confirmationCloseTrace = []; const nativeClose = HTMLDialogElement.prototype.close;
-    HTMLDialogElement.prototype.close = function(...args) { window.confirmationCloseTrace.push({ connected:this.isConnected, before:document.activeElement.id }); return nativeClose.apply(this,args); }; true;`);
-  await open(); report.initialFocus = await active(); assert.equal(report.initialFocus, 'Cancelar');
-  await evaluate("document.getElementById('background').focus()"); assert.equal(await active(), 'Cancelar');
+  await open(); report.initialFocus = await active(); assert.match(report.initialFocus, /^(Cancelar|SofLIA quiere)/);
+  await evaluate("document.getElementById('background').focus()"); assert.equal(await active(), 'Acción de fondo');
   const tree = await contents.debugger.sendCommand('Accessibility.getFullAXTree');
-  assert.ok(tree.nodes.some(node => !node.ignored && node.role?.value === 'dialog' && /SofLIA quiere/.test(node.name?.value ?? '')
-    && node.properties?.some(property => property.name === 'modal' && property.value.value === true)));
-  assert.equal(tree.nodes.some(node => !node.ignored && node.role?.value === 'button' && node.name?.value === 'Acción de fondo'), false);
-  check('modalidad nativa: Cancelar recibe foco y el fondo queda fuera de foco y árbol AX operativo');
+  assert.ok(tree.nodes.some(node => !node.ignored && node.role?.value === 'region' && /SofLIA quiere/.test(node.name?.value ?? '')));
+  assert.ok(tree.nodes.some(node => !node.ignored && node.role?.value === 'button' && node.name?.value === 'Acción de fondo'));
+  check('la revisión recibe foco y el fondo conserva acceso por teclado y árbol AX');
+  await focusCancel();
   await press('Tab'); assert.equal(await active(), 'Siempre permitir');
   await press('Tab'); assert.equal(await active(), 'Ejecutar');
-  await press('Tab'); assert.equal(await active(), 'Cancelar');
-  await press('Tab', ['shift']); assert.equal(await active(), 'Ejecutar');
-  assert.equal(await evaluate("document.getElementById('shortcuts').textContent"), '0');
-  check('Tab y Shift+Tab recorren acciones del modal sin shortcuts por burbujeo');
-  await evaluate('window.confirmationSmoke.replace()'); await settle(); assert.equal(await active(), 'Cancelar');
+  await press('Tab', ['shift']); assert.equal(await active(), 'Siempre permitir');
+  check('Tab y Shift+Tab permiten recorrer las acciones de la revisión');
+  await evaluate('window.confirmationSmoke.replace()'); await settle(); assert.match(await active(), /^(Cancelar|SofLIA quiere)/);
   check('otra solicitud con texto idéntico renueva foco seguro');
   await press('Escape'); assert.equal(await decide(), 'cancelar');
-  report.restoration = await evaluate('({ active:document.activeElement.id, trace:window.confirmationCloseTrace })');
-  assert.equal(await evaluate("document.activeElement.id"), 'open'); assert.equal(await evaluate('Boolean(document.querySelector("dialog[open]"))'), false);
+  report.restoration = await evaluate('document.activeElement.id');
+  assert.equal(await evaluate("document.activeElement.id"), 'open'); assert.equal(await evaluate('Boolean(document.querySelector("section[aria-labelledby]"))'), false);
   check('Escape cancela sin aprobar y devuelve foco al invocador');
 
   report.decisionTrace = [];
   for (const key of ['Enter', 'Space']) for (const [index, decision] of [[0, 'cancelar'], [1, 'siempre'], [2, 'confirmar']]) {
-    await open(); for (let step = 0; step < index; step++) await press('Tab');
+    await open(); await focusCancel(); for (let step = 0; step < index; step++) await press('Tab');
     const before = await decide(), focused = await active(); await press(key);
-    const after = await decide(), opened = await evaluate('Boolean(document.querySelector("dialog[open]"))');
+    const after = await decide(), opened = await evaluate('Boolean(document.querySelector("section[aria-labelledby]"))');
     report.decisionTrace.push({ key, decision, focused, before, after, opened });
     assert.equal(after, before + ',' + decision); assert.equal(await evaluate("document.getElementById('submitted').textContent"), '0');
     assert.equal(opened, false);
   }
   check('las tres decisiones explícitas mantienen su resultado sin enviar formulario exterior');
-  await open(false, false); await press('Tab'); assert.equal(await active(), 'Ejecutar');
-  assert.equal(await evaluate('Array.from(document.querySelectorAll("dialog button")).some(button => button.textContent === "Siempre permitir")'), false);
+  await open(false, false); await focusCancel(); await press('Tab'); assert.equal(await active(), 'Ejecutar');
+  assert.equal(await evaluate('Array.from(document.querySelectorAll("section button")).some(button => button.textContent === "Siempre permitir")'), false);
   await evaluate('window.confirmationSmoke.close()'); await settle(); assert.equal(await evaluate('document.activeElement.id'), 'open');
   check('sin permiso permanente sólo se ofrecen Cancelar y Ejecutar; cierre controlado restaura foco');
 
   await open(); const beforeDrag = await decide();
-  const point = await evaluate('(() => { const r = document.querySelector("dialog h3").getBoundingClientRect(); return { x:r.x+r.width/2,y:r.y+r.height/2 }; })()');
+  const point = await evaluate('(() => { const r = document.querySelector("section h3").getBoundingClientRect(); return { x:r.x+r.width/2,y:r.y+r.height/2 }; })()');
   await mouse('mouseDown', point.x, point.y); await mouse('mouseMove', 5, 5); await mouse('mouseUp', 5, 5);
-  assert.equal(await decide(), beforeDrag); assert.equal(await evaluate('Boolean(document.querySelector("dialog[open]"))'), true);
+  assert.equal(await decide(), beforeDrag); assert.equal(await evaluate('Boolean(document.querySelector("section[aria-labelledby]"))'), true);
   await mouse('mouseDown', 5, 5); await mouse('mouseUp', 5, 5);
-  assert.ok((await decide()).endsWith('cancelar')); assert.equal(await evaluate('Boolean(document.querySelector("dialog[open]"))'), false);
-  check('arrastrar desde contenido no decide; clic real en fondo sólo cancela');
+  assert.equal(await decide(), beforeDrag); assert.equal(await evaluate('Boolean(document.querySelector("section[aria-labelledby]"))'), true);
+  await open();
+  check('arrastrar desde contenido y hacer clic en el fondo conservan la solicitud');
 
   await open(); const beforeReplacement = await decide();
-  const confirmPoint = await evaluate('(() => { const buttons = document.querySelectorAll("dialog button"); const r = buttons[buttons.length-1].getBoundingClientRect(); return { x:r.x+r.width/2,y:r.y+r.height/2 }; })()');
+  const confirmPoint = await evaluate('(() => { const buttons = document.querySelectorAll("section button"); const r = buttons[buttons.length-1].getBoundingClientRect(); return { x:r.x+r.width/2,y:r.y+r.height/2 }; })()');
   await mouse('mouseDown', confirmPoint.x, confirmPoint.y);
   await evaluate('window.confirmationSmoke.replace()'); await settle();
   await mouse('mouseUp', confirmPoint.x, confirmPoint.y);
-  report.replacementGesture = { before:beforeReplacement, after:await decide(), opened:await evaluate('Boolean(document.querySelector("dialog[open]"))') };
+  report.replacementGesture = { before:beforeReplacement, after:await decide(), opened:await evaluate('Boolean(document.querySelector("section[aria-labelledby]"))') };
   assert.equal(report.replacementGesture.after, beforeReplacement); assert.equal(report.replacementGesture.opened, true);
-  await press('Tab'); await press('Tab'); assert.equal(await active(), 'Ejecutar');
+  await focusCancel(); await press('Tab'); await press('Tab'); assert.equal(await active(), 'Ejecutar');
   contents.sendInputEvent({ type: 'keyDown', keyCode: 'Space' }); contents.sendInputEvent({ type: 'char', keyCode: 'Space' }); await settle();
   await evaluate('window.confirmationSmoke.replace()'); await settle();
   contents.sendInputEvent({ type: 'keyUp', keyCode: 'Space' }); await settle();
-  report.replacementKeyboard = { before:beforeReplacement, after:await decide(), opened:await evaluate('Boolean(document.querySelector("dialog[open]"))') };
+  report.replacementKeyboard = { before:beforeReplacement, after:await decide(), opened:await evaluate('Boolean(document.querySelector("section[aria-labelledby]"))') };
   assert.equal(report.replacementKeyboard.after, beforeReplacement); assert.equal(report.replacementKeyboard.opened, true);
   await press('Escape');
   check('un gesto de aprobación de ratón o Space iniciado antes de reemplazar la solicitud no decide la nueva');
@@ -122,12 +120,12 @@ void app.whenReady().then(async () => {
     await evaluate(`document.documentElement.classList.toggle('dark', ${theme === 'dark'})`); await open(false, false, toolName);
     await mouse('mouseMove', 1, 1);
     const documentNode = await contents.debugger.sendCommand('DOM.getDocument');
-    const buttonNode = await contents.debugger.sendCommand('DOM.querySelector', { nodeId:documentNode.root.nodeId, selector:'dialog[open] button:last-of-type' });
+    const buttonNode = await contents.debugger.sendCommand('DOM.querySelector', { nodeId:documentNode.root.nodeId, selector:'section[aria-labelledby] button:last-of-type' });
     assert.ok(buttonNode.nodeId > 0);
     for (const state of ['default', 'hover']) {
       await contents.debugger.sendCommand('CSS.forcePseudoState', { nodeId:buttonNode.nodeId, forcedPseudoClasses:state === 'hover' ? ['hover'] : [] });
       const colors = await evaluate(`(() => {
-        const buttons = document.querySelectorAll('dialog button'), style = getComputedStyle(buttons[buttons.length-1]);
+        const buttons = document.querySelectorAll('section button'), style = getComputedStyle(buttons[buttons.length-1]);
         const canvas = document.createElement('canvas'); canvas.width=canvas.height=1; const ctx=canvas.getContext('2d');
         const rgba = color => { ctx.clearRect(0,0,1,1); ctx.fillStyle=color; ctx.fillRect(0,0,1,1); return Array.from(ctx.getImageData(0,0,1,1).data); };
         return { foreground:rgba(style.color), background:rgba(style.backgroundColor) };
@@ -150,14 +148,14 @@ void app.whenReady().then(async () => {
     await evaluate(`document.documentElement.classList.toggle('dark', ${theme === 'dark'})`); await open(true);
     assert.equal(await evaluate('document.activeElement.tagName'), 'H3');
     const layout = await evaluate(`(() => {
-      const card = document.querySelector('dialog h3').closest('div.relative'), r = card.getBoundingClientRect();
+      const card = document.querySelector('section h3').closest('section'), r = card.getBoundingClientRect();
       return { top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:innerWidth,height:innerHeight,scrollTop:card.scrollTop,
-        animation:getComputedStyle(card).animationName, transition:getComputedStyle(document.querySelector('dialog button')).transitionProperty };
+        animation:getComputedStyle(card).animationName, transition:getComputedStyle(document.querySelector('section button')).transitionProperty };
     })()`);
     assert.ok(layout.top >= 0 && layout.bottom <= layout.height && layout.left >= 0 && layout.right <= layout.width, JSON.stringify(layout));
     assert.equal(layout.scrollTop, 0); assert.equal(layout.animation, 'none'); assert.equal(layout.transition, 'none');
     await press('Tab'); assert.equal(await active(), 'Cancelar');
-    const visible = await evaluate(`(() => { const b=document.activeElement.getBoundingClientRect(); const card=document.querySelector('dialog h3').closest('div.relative'); const r=card.getBoundingClientRect(); return { visible:b.top>=r.top && b.bottom<=r.bottom, scroll:card.scrollTop }; })()`);
+    const visible = await evaluate(`(() => { const b=document.activeElement.getBoundingClientRect(); const card=document.querySelector('section h3').closest('section'); const r=card.getBoundingClientRect(); return { visible:b.top>=r.top && b.bottom<=r.bottom, scroll:card.scrollTop }; })()`);
     assert.ok(visible.visible && visible.scroll > 0); report.layouts.push({ theme, factor: contents.getZoomFactor(), ...layout, action: visible });
     await press('Escape');
   }

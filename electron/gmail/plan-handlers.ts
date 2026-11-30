@@ -1,12 +1,12 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { gmailApplyOptionsSchema, gmailPlanIdSchema, gmailPreviewOptionsSchema } from '../../src/shared/gmail-organization';
 import { GMAIL_PLAN_FAILURE } from './plan-context';
 import type { GmailService } from './service';
 import type { GmailPlanAuthorization } from './plan-context';
 
 export function registerGmailPlanHandlers(service: GmailService, windows: () => (BrowserWindow | null)[]): void {
-  const confirm = nativeConfirmation('Confirmar organización de Gmail');
+  const confirm = inAppConfirmation('Confirmar organización de Gmail');
   type Channel = 'gmail:preview-organization' | 'gmail:apply-organization-plan' | 'gmail:undo-organization-plan';
   const failure = (channel: Channel) => channel === 'gmail:preview-organization' ? { success: false, error: GMAIL_PLAN_FAILURE }
     : channel === 'gmail:apply-organization-plan'

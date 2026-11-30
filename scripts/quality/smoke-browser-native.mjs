@@ -98,7 +98,7 @@ try {
     'integrated-browser/agent-world', 'integrated-browser/cdp-dom-snapshot',
     'integrated-browser/bookmark-store', 'integrated-browser/diagnostic-report',
     'integrated-browser/page-tools', 'integrated-browser/download-manager', 'main/shutdown-guard',
-    'main/app-lifecycle', 'app-protocol',
+    'main/app-lifecycle', 'app-protocol', 'ipc/in-app-review', 'ipc/review-surface', 'ipc/review-document',
     'integrated-browser/credential-vault', 'integrated-browser/credential-vault-format',
     'integrated-browser/credential-errors',
     'integrated-browser/agent-audit-store', 'integrated-browser/sqlite-schema',

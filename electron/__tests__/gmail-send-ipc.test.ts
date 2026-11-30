@@ -1,8 +1,9 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
 import { GmailService } from '../gmail/service';
 import type { CalendarService } from '../calendar-service';
 import type { GmailClient } from '../gmail/types';
@@ -32,7 +33,7 @@ beforeEach(() => {
   send = vi.fn(async () => ({ data: { id: 'mensaje-1' } }));
   const service = new GmailService(calendar);
   vi.spyOn(service, 'getClient').mockResolvedValue({ client: { users: { messages: { send } } } as unknown as GmailClient });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerGmailHandlers(service, () => win, () => orb);
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); resetAuthStateForTests(); });
@@ -51,7 +52,7 @@ describe('Autorización del envío Gmail por IPC', () => {
   });
   it('confirma el contenido y la cuenta exactos y libera listeners', async () => {
     expect(await invoke(input())).toEqual({ success: true, messageId: 'mensaje-1' });
-    const call = (vi.mocked(dialog.showMessageBox).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][])[0];
+    const call = (vi.mocked(reviewInApp).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][])[0];
     expect(call[0]).toBe(win);
     expect(call[1]).toMatchObject({ defaultId: 0, cancelId: 0, title: 'Confirmar envío de correo' });
     expect(JSON.stringify(call[1])).toContain('cuenta@example.test');
@@ -68,29 +69,29 @@ describe('Autorización del envío Gmail por IPC', () => {
     if (mode === 'ventana') win = { ...win, isDestroyed: () => true } as unknown as BrowserWindow;
     if (mode === 'dueño') calendar.connections.get('google')!.userId = 'otro';
     expect(await invoke(input())).toMatchObject({ success: false });
-    expect(send).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
     expect(sender.listenerCount('destroyed')).toBe(0);
   });
 
   it('permite el marco principal de la orbe registrada', async () => {
     event = { sender: orb.webContents, senderFrame: orb.webContents.mainFrame } as IpcMainInvokeEvent;
     expect(await invoke(input())).toMatchObject({ success: true });
-    expect(vi.mocked(dialog.showMessageBox).mock.calls[0][0]).toBe(orb);
+    expect(vi.mocked(reviewInApp).mock.calls[0][0]).toBe(orb);
   });
 
   it.each([{ args: [] }, { args: [input(), 'extra'] }, { args: [{ ...input(), extra: true }] }])('rechaza cantidad o schema de argumentos: %#', async ({ args }) => {
     expect(await invoke(...args)).toMatchObject({ success: false });
-    expect(send).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
 
   it('cancelar el diálogo conserva el correo sin enviar', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     expect(await invoke(input())).toMatchObject({ success: false, cancelled: true });
     expect(send).not.toHaveBeenCalled();
   });
 
   it.each(['logout', 'A/B/A', 'navegación', 'conexión', 'marco'])('invalida la aprobación tras %s', async mode => {
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       if (mode === 'logout' || mode === 'A/B/A') {
         setAuthState({ authenticated: false, userId: null });
         if (mode === 'A/B/A') setAuthState({ authenticated: true, userId: 'usuario' });
@@ -109,13 +110,13 @@ describe('Autorización del envío Gmail por IPC', () => {
     let answer!: (response: { response: number; checkboxChecked: boolean }) => void;
     let entered!: () => void;
     const shown = new Promise<void>(resolve => { entered = resolve; });
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => { entered(); return new Promise(resolve => { answer = resolve; }); });
+    vi.mocked(reviewInApp).mockImplementationOnce(() => { entered(); return new Promise(resolve => { answer = resolve; }); });
     const pending = invoke(input());
     await shown;
     await vi.advanceTimersByTimeAsync(IPC_APPROVAL_MS);
     expect(await pending).toMatchObject({ success: false });
     expect(await invoke(input())).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce();
+    expect(reviewInApp).toHaveBeenCalledOnce();
     answer({ response: 1, checkboxChecked: false });
     await Promise.resolve(); await Promise.resolve();
     expect(send).not.toHaveBeenCalled();

@@ -73,7 +73,7 @@ extra, entradas fuera de cuota, getters y destinos HTTP(S) con credenciales,
 query o fragmento. Renderer proyecta y valida los mismos campos antes del puente.
 
 Configurar host, registrar/eliminar nodos, abrir aplicaciones, ejecutar comandos
-o tareas, terminar procesos y capturar pantalla piden confirmación nativa con
+o tareas, terminar procesos y capturar pantalla piden revisión en SofLIA con
 cancelar predeterminado. Se revisan operación, destino y argumentos sin mostrar
 el token de emparejamiento. Una revisión interna de configuración impide
 reutilizar autorización tras cambiar host, registro, destino o token. Cambios
@@ -122,7 +122,7 @@ errores seguros y alcance de verificación en el contrato canónico enlazado.
 El calendario conserva sus canales y argumentos posicionales. El contrato
 compartido está en [calendar.ts](../../src/shared/calendar.ts); main valida
 schemas cerrados y exige sesión y marco principal de Hub u Orbe registrados.
-Crear/actualizar/eliminar pide confirmación nativa con cancelar por defecto;
+Crear/actualizar/eliminar pide revisión en SofLIA con cancelar por defecto;
 el contexto se revalida antes de la petición del proveedor, después de esperas.
 Logout/login, navegación, cambio de ventana/marco o conexión invalidan la
 aprobación. Sólo hay un diálogo activo y vence a los 120 segundos; si el diálogo
@@ -165,7 +165,7 @@ El handler verifica sesión, ventana Hub/Orbe registrada, marco principal y docu
 propio mediante la [guarda IPC común](../../electron/ipc/caller-authorization.ts),
 también utilizada por calendario. El servicio fija propietario, revisión y conexión
 Google antes de esperar. El usuario confirma cuenta, destinatarios, asunto, cuerpo
-y rutas canónicas/tamaños de los adjuntos en un diálogo nativo; cancelar es la
+y rutas canónicas/tamaños de los adjuntos en la revisión de SofLIA; cancelar es la
 opción predeterminada y la aprobación vence a los 120 segundos.
 
 La [preparación](../../electron/gmail/attachments.ts) sólo acepta archivos regulares
@@ -199,7 +199,7 @@ directas del buzón tienen sus propios controles descritos a continuación.
 wrapper tipado. Admiten únicamente el frame principal autenticado del Hub/Orbe.
 Opciones cerradas e ID UUID se validan en main; el servicio captura usuario,
 revisión y conexión Google y conserva un cliente durante toda la operación.
-Aplicar/revertir exige confirmación nativa con cuenta, plan y alcance. Navegar,
+Aplicar/revertir exige revisión en SofLIA con cuenta, plan y alcance. Navegar,
 cerrar o cambiar sesión cancela la confirmación y propaga una señal al SDK.
 
 La vista previa guarda sólo grupos, etiquetas e IDs necesarios para revertir;
@@ -228,7 +228,7 @@ CAS remoto: persiste una ventana de carrera con cambios externos. Consultar
 Las nueve rutas restantes del registro Gmail validan caller, documento y entrada:
 get-messages/get-message/get-labels son lecturas; modify-labels/trash/create-label/
 delete-label/batch-modify-by-label/empty-and-delete-all-labels son mutaciones.
-Antes de producir efectos, las seis mutaciones exigen confirmación nativa de
+Antes de producir efectos, las seis mutaciones exigen revisión en SofLIA de
 cuenta y alcance. Crear una etiqueta que ya existe devuelve su referencia sin
 mutar ni pedir aprobación nueva. Sus opciones
 y resultados se comparten entre servicio, preload y wrapper; no hay canales
@@ -323,7 +323,7 @@ Tres operaciones cerradas añadidas:
 
 - `orb:browser-command`: una acción literal para cambiar pestaña o supervisar
   tarea. Exige la Orbe actual autenticada, visible y su marco principal;
-  reanudar requiere confirmación nativa y recibo de tarea previo al diálogo.
+  reanudar requiere revisión en SofLIA y recibo de tarea previo a la revisión.
   No devuelve URL, títulos ni DOM y no crea otro agente.
 - `integrated-browser:semantic-memory`: status/enable/disable/rebuild/search/
   cancel y recibo de perfil. Main confirma opt-in/borrado, no acepta vectores,
@@ -460,7 +460,7 @@ de arrastre de la ventana— y el reordenamiento se calcula fuera del updater.
 `integrated-browser:policy-recover` recibe sólo `store` (permissions/privacy/agent/shortcuts/semantic/history/audit)
 y `profileRevision` entero no negativo. Handler y servicio verifican emisor,
 marco principal, titular autenticado, perfil, ventana y control humano, también
-tras esperas. Main prepara una recuperación restrictiva con confirmación nativa,
+tras esperas. Main prepara una recuperación restrictiva con revisión en SofLIA,
 cancelar por omisión y revisión de cinco minutos. Devuelve sólo éxito/cancelación,
 conteo restaurado o error saneado. No admite paths, claves, sync, otro perfil ni
 un canal de commit separado; no es herramienta del agente runtime.
@@ -469,7 +469,7 @@ Contrato: `src/shared/browser-policy-recovery.ts`.
 `shortcuts` exige además gobierno del agente permitido y devuelve conteo de
 instrucciones, nunca las ejecuta. `integrated-browser:sync-control` añade
 `{ action: 'recover-settings' }` sin argumentos extra, aprobación ni paths.
-Usa la misma exclusión/cancelación del controlador y una confirmación nativa;
+Usa la misma exclusión/cancelación del controlador y una revisión en SofLIA;
 el resultado queda sin categorías activas. Los literales de acción/elección
 deben ser strings, no arrays que se conviertan implícitamente a strings.
 No añade canales ni primitivas accesibles al runtime.
@@ -729,7 +729,7 @@ devuelve metadata, `credentialAutosaveEnabled` y `credentialOrigin`, obtenido de
 IDs ajenos o eliminados y cambios de contexto durante la revisión. El secreto
 introducido manualmente sólo viaja hacia main; nunca se devuelve por IPC.
 
-Guardar una cuenta existente solicita confirmación nativa del reemplazo.
+Guardar una cuenta existente solicita revisión en SofLIA del reemplazo.
 La respuesta distingue `{ canceled: true }` de
 `{ canceled: false, credential }`; no hay token ni aprobación enviados desde
 el renderer. `credentials-fill` y `credentials-remove` reciben sólo `{ id }`;
@@ -738,7 +738,7 @@ frames ajenos y errores inesperados sin propagar causas con secretos o rutas.
 El diálogo no es autenticación del SO y no implementa Windows Hello.
 
 `credentials-autosave-set` recibe exclusivamente `{ enabled: boolean }` y devuelve
-`{ canceled, credentialAutosaveEnabled }`. Activar exige confirmación nativa;
+`{ canceled, credentialAutosaveEnabled }`. Activar exige revisión en SofLIA;
 desactivar desmonta el observador y ambas acciones invalidan revisiones previas.
 La preferencia vive cifrada por perfil. La oferta posterior a submit viaja por
 un binding CDP privado en un mundo aislado propio con ID único; no existe un
@@ -777,7 +777,7 @@ exclusión de diálogos concurrentes. Sólo el frame principal autenticado acced
 
 `integrated-browser:bookmarks-recover` y `integrated-browser:credentials-recover`
 no aceptan rutas, contenido ni aprobaciones del renderer. Main valida el respaldo,
-prepara conteos y solicita confirmación nativa de un solo uso. Bóveda y marcadores
+prepara conteos y solicita revisión en SofLIA de un solo uso. Bóveda y marcadores
 admiten ausencia/corrupción reconocida, no versiones futuras ni errores de permisos.
 La bóveda conserva los bytes dañados en copia protegida por el SO antes del
 reemplazo; su resultado sigue siendo sólo cancelación y conteo. Ambos invalidan
@@ -1146,7 +1146,7 @@ dominio y cuatro operaciones para subir/guardar copia y cancelarlas. Subir/cance
 create-upload-intent/complete-upload en la allowlist; el protocolo v1 sigue en main.
 Guardar copia/cancelar sustituyen get-download; no se entrega URL firmada al
 renderer. Selección de destino y publicación exclusiva son responsabilidad main.
-`electron/project-hub-handlers.ts` usa caller común cerrado y confirmación nativa;
+`electron/project-hub-handlers.ts` usa caller común cerrado y revisión en SofLIA;
 `electron/project-hub/` conserva custodia y autorización interna hasta HTTP.
 Allowlist del grupo 5, `electron/preload/project-hub-api.ts` y el wrapper
 `src/services/project-hub-api.ts` comparten tipos de `src/shared/project-hub.ts`
@@ -1206,12 +1206,36 @@ La gestión de proyectos añade operaciones de dominio para tareas, comentarios,
 
 Los handlers heredados comparten el control de concurrencia y autorización del
 Hub. Las operaciones del dispositivo requieren sesión y organización vigentes
-y rol owner/admin; las mutaciones requieren confirmación nativa y revalidación.
+y rol owner/admin. Iniciar WhatsApp abre el emparejamiento del proveedor.
+Guardar la personalización, reducir acceso y probar la conexión de Telegram
+son operaciones directas. Ajustes guarda los permisos de cada número juntos.
+Main solicita confirmación si se conceden permisos, cambia el número maestro,
+se amplía el alcance del canal, se desconecta un transporte, se cambian
+credenciales o se envía un mensaje. Tras la revisión vuelve a comprobar el rol.
 Las suscripciones de QR y estado sólo publican a ventanas autorizadas y vuelven
 a verificar el rol antes de cada envío. Los transportes e historiales siguen
 siendo físicos y compartidos: esta barrera no acredita propiedad ni aislamiento
 por organización. El detalle y las verificaciones pendientes están en
-[el cambio activo](../../openspec/changes/secure-legacy-communication-ipc/design.md).
+[autoridad del dispositivo](../../openspec/changes/secure-legacy-communication-ipc/design.md) y
+[revisión proporcional](../../openspec/changes/reducir-confirmaciones-rutinarias/design.md).
+
+El editor de skills personales guarda el texto al pulsar «Crear skill».
+El editor de skills pasivas registra la regla al pulsar su botón de creación.
+Las herramientas y procedimientos que se ejecutan desde una skill se rigen
+por las políticas del agente y del canal.
+
+### Revisión de acciones dentro de SofLIA
+
+La revisión se presenta en la parte inferior de la ventana activa. Main
+controla una vista aislada por ventana, sin scripts, preload ni acceso a los
+canales de la app. Cada decisión sólo responde a la solicitud que la originó.
+Cerrar u ocultar la ventana, navegar, cancelar o dejar vencer el plazo descarta
+la decisión. El flujo que inició la operación vuelve a validar su contexto.
+
+El chat muestra las decisiones junto al compositor. Los avisos de miembros y
+el nombre de un proyecto nuevo se gestionan en sus propios formularios. Los
+selectores de archivos de la plataforma siguen disponibles.
+Ver [contrato de revisión](../../openspec/changes/eliminar-ventanas-nativas-de-autorizacion/specs/in-app-action-review/spec.md).
 
 
 ### Generación nativa de imágenes OpenAI

@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,16 +29,16 @@ async function fixture(source = [
   const context = { scopeId: 'a', generation: 1, changing: false, parent: new BrowserWindow() as BrowserWindow | null };
   const importer = new BrowserHistoryImporter(store, () => context);
   vi.mocked(dialog.showOpenDialog).mockResolvedValue({ canceled: false, filePaths: [file] });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 0, checkboxChecked: false });
   return { root, file, store, context, importer };
 }
 
 describe('importación de historial con revisión', () => {
   it('cancelar la revisión no escribe y no expone URLs en el resumen', async () => {
     const f = await fixture();
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
     expect(await f.importer.importFromDialog()).toMatchObject({ cancelled: true, imported: 0 });
-    expect(JSON.stringify(vi.mocked(dialog.showMessageBox).mock.calls[0])).not.toMatch(/example|privado|historial\.json/);
+    expect(JSON.stringify(vi.mocked(reviewInApp).mock.calls[0])).not.toMatch(/example|privado|historial\.json/);
     expect(await f.store.list()).toHaveLength(0);
   });
 
@@ -57,7 +58,7 @@ describe('importación de historial con revisión', () => {
     await f.store.importEntries([{ url: 'https://example.com/', title: 'Anterior', visitedAt: '2026-08-28T12:00:00.000Z' }]);
     expect(await f.importer.importFromDialog()).toMatchObject({ imported: 0, skipped: 1 });
     expect((await f.store.list())[0].title).toBe('Anterior');
-    vi.mocked(dialog.showMessageBox).mockImplementation(async () => {
+    vi.mocked(reviewInApp).mockImplementation(async () => {
       f.context.scopeId = 'b';
       return { response: 0, checkboxChecked: false };
     });

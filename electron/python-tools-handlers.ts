@@ -1,6 +1,6 @@
 import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import type { PythonToolsService } from './python-tools-service';
-import { nativeConfirmation, trustedAppCaller } from './ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from './ipc/caller-authorization';
 import { onAuthStateChange } from './main/auth-state';
 import { parsePrivacyConfig, PrivacyPersistenceError } from './python/privacy-store';
 import { snapshotSelectedDocument } from './python/document-snapshot';
@@ -12,7 +12,7 @@ const log = createLogger('python-tools-ipc');
 
 /** Cinco canales concretos; las rutas/documentos sólo los elige main. */
 export function registerPythonToolsHandlers(runtime: PythonToolsService, getMainWindow: () => BrowserWindow | null = () => null) {
-  const confirm = nativeConfirmation('Cambiar protección de documentos');
+  const confirm = inAppConfirmation('Cambiar protección de documentos');
   let readBusy = false; let pickerPending = false;
   const unsubscribe = onAuthStateChange(() => { void runtime.stop().catch(() => log.warn({ code: 'SIDECAR_STOP_UNCONFIRMED' }, 'No se confirmó el cierre del lector al cambiar sesión.')); });
   const register = (channel: string, argsCount: number, run: (caller: ReturnType<typeof trustedAppCaller>, args: unknown[]) => Promise<object>) => {

@@ -1,12 +1,12 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { gmailBatchOptionsSchema, gmailLabelNameSchema, gmailListOptionsSchema, gmailModifyLabelsSchema, gmailObjectIdSchema } from '../../src/shared/gmail-mailbox';
 import { GMAIL_OPERATION_FAILED } from './operation-progress';
 import type { GmailOperationAuthorization } from './execution-context';
 import type { GmailService } from './service';
 
 export function registerGmailMailboxHandlers(service: GmailService, windows: () => (BrowserWindow | null)[]): void {
-  const confirm = nativeConfirmation('Confirmar cambio en Gmail');
+  const confirm = inAppConfirmation('Confirmar cambio en Gmail');
   const exact = (args: unknown[], count: number) => { if (args.length !== count) throw new Error('Argumentos inválidos.'); };
   const failure = (channel: string) => ({ success: false, error: GMAIL_OPERATION_FAILED,
     ...(channel === 'gmail:batch-modify-by-label' ? { processed: 0, labelDeleted: false } : {}),

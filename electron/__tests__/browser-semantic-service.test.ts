@@ -1,5 +1,6 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BrowserWindow, dialog, type MessageBoxOptions } from 'electron';
+import { BrowserWindow, type MessageBoxOptions } from 'electron';
 import { IntegratedBrowserService } from '../integrated-browser/service';
 import { BrowserSemanticMemory } from '../integrated-browser/semantic-memory';
 import { browserScopeIdFor, resetBrowserScopeForTests, setBrowserScopeId } from '../integrated-browser/profile-scope';
@@ -24,7 +25,7 @@ describe('frontera humana de memoria', () => {
     vi.spyOn(BrowserSemanticMemory.prototype, 'run').mockImplementation(async (_request, context) => {
       const accepted = await context.confirm('enable'); context.guard(); if (accepted) approved(); return { success: true, canceled: !accepted };
     });
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async (...args) => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async (...args) => {
       const options = args[args.length - 1] as MessageBoxOptions;
       expect(options).toMatchObject({ defaultId: 0, cancelId: 0 }); expect(options.detail).toContain('Google'); expect(options.detail).toContain('costes');
       if (mode === 'perfil') setBrowserScopeId(browserScopeIdFor('otra-cuenta'));

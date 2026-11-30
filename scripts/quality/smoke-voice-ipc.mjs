@@ -20,7 +20,9 @@ const version = JSON.parse(await fs.readFile(path.join(projectRoot, 'package.jso
 const sources = [
   'electron/voice-passive-handlers', 'electron/orb-ipc-handlers', 'electron/voice/session', 'electron/voice/contract', 'electron/voice/event-owner', 'electron/voice/synthesis-queue',
   'electron/voice/consent-store',
-  'electron/main/auth-state', 'electron/ipc/caller-authorization', 'electron/ipc/renderer-source', 'electron/orb-tts', 'electron/elevenlabs-tts', 'electron/speech-text-normalizer',
+  'electron/main/auth-state', 'electron/ipc/caller-authorization', 'electron/ipc/renderer-source',
+  'electron/ipc/in-app-review', 'electron/ipc/review-surface', 'electron/ipc/review-document',
+  'electron/orb-tts', 'electron/elevenlabs-tts', 'electron/speech-text-normalizer',
   'electron/integrated-browser/voice', 'electron/integrated-browser/voice-commands', 'src/shared/browser-voice',
 ];
 for (const name of sources) {

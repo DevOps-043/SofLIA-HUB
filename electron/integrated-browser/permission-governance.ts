@@ -1,4 +1,5 @@
-import { dialog, systemPreferences, type BrowserWindow, type Session, type WebContents } from 'electron';
+import { reviewInApp } from '../ipc/in-app-review';
+import { systemPreferences, type BrowserWindow, type Session, type WebContents } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { BrowserSitePermissionStore, normalizeOrigin } from './site-permissions';
 import {
@@ -415,7 +416,7 @@ export class IntegratedBrowserPermissionGovernance {
       cancelId: 0,
       noLink: true,
     };
-    const shown = parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+    const shown = reviewInApp(parent, options);
     void shown.catch(() => {});
   }
 }

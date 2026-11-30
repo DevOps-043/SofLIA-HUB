@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, globalShortcut } from 'electron';
+import { app, BrowserWindow, globalShortcut } from 'electron';
+import { reviewInApp } from '../ipc/in-app-review';
 import { extractProtocolArg, parseAppProtocolCommand, type AuthCallbackPayload, type MeetingTriggerPayload } from '../app-protocol';
 import type { IntegratedBrowserService } from '../integrated-browser';
 import type { UpdaterService } from '../updater-service';
@@ -48,8 +49,7 @@ export function registerAppLifecycle(input: { services: LifecycleServices; state
         noLink: true,
       };
       const parent = state.win;
-      const { response } = parent && !parent.isDestroyed()
-        ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+      const { response } = await reviewInApp(parent, options);
       return response === 0 ? 'retry' : response === 2 ? 'proceed' : 'cancel';
     },
   });
@@ -67,7 +67,7 @@ export function registerAppLifecycle(input: { services: LifecycleServices; state
       controls.createWindow(true);
     },
     decide: async (failure) => {
-      const { response } = await dialog.showMessageBox({
+      const { response } = await reviewInApp(state.win, {
         type: 'warning', title: 'Limpieza del perfil temporal',
         message: failure === 'timeout' ? 'La limpieza está tardando más de lo esperado.' : 'No se pudo completar la limpieza.',
         detail: 'Puedes reintentar o volver a la aplicación. Si sales ahora, podrían quedar datos temporales en este equipo.',

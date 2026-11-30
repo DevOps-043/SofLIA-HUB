@@ -3,7 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { projectCreationInputs } from '../../src/shared/project-creation';
 import { projectHubSnapshot } from '../../src/shared/project-hub';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { ProjectCreationService } from './project-creation';
 import { ProjectLocationStore } from './location-store';
 import { resolveProjectOrganization } from './organization';
@@ -65,7 +65,7 @@ export function registerProjectCreationHandlers(service: ProjectHubApiService, w
     const project = await service.getProject(input, auth); auth.assertCurrent();
     if (!project.success) return project;
     const file = await connections().storage.selectedFile(input.selectionId, auth);
-    if (!await nativeConfirmation('Vincular archivo de Drive')(parent, `Se vinculará «${file.name}» al proyecto seleccionado.\nEl original permanece en Google Drive y conserva sus permisos.`, auth.assertCurrent, auth.signal)) return { success: false, cancelled: true };
+    if (!await inAppConfirmation('Vincular archivo de Drive')(parent, `Se vinculará «${file.name}» al proyecto seleccionado.\nEl original permanece en Google Drive y conserva sus permisos.`, auth.assertCurrent, auth.signal)) return { success: false, cancelled: true };
     const current = await connections().storage.selectedFile(input.selectionId, auth);
     const mime = current.mimeType || '';
     return service.createDocument({ workspaceId: input.workspaceId, projectId: input.projectId, document: { name: current.name.slice(0, 255), provider: 'google_drive', external_id: current.id, external_url: `https://drive.google.com/file/d/${encodeURIComponent(current.id)}/view`, doc_type: mime.includes('spreadsheet') ? 'spreadsheet' : mime.includes('presentation') ? 'presentation' : 'document' } }, auth);

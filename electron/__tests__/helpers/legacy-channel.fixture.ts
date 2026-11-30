@@ -1,6 +1,7 @@
+import { reviewInApp } from '../../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import { vi } from 'vitest';
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { authSourceFixture } from './auth-source.fixture';
 import { resetAuthStateForTests, setAuthState } from '../../main/auth-state';
 import { setOrganizationContext } from '../../main/organization-context';
@@ -24,10 +25,10 @@ export const legacyHarness = ipcMain as unknown as { _clearHandlers(): void; _ge
 export function legacyChannelFixture() {
   legacyHarness._clearHandlers(); vi.clearAllMocks(); resetAuthStateForTests(); setAuthState({ authenticated: true, userId: 'usuario' }); setOrganizationContext('usuario', 'org');
   legacyMocks.load.mockReturnValue(buildDefaultCommunicationHubState()); legacyMocks.user.mockResolvedValue({ data: { id: 'usuario' }, error: null }); legacyMocks.memberships.mockReturnValue({ data: [{ organization_id: 'org', role: 'owner', status: 'active' }], error: null });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   const hub = authSourceFixture(), orb = authSourceFixture(); Object.assign(hub.sender, { send: vi.fn() }); Object.assign(orb.sender, { send: vi.fn() });
   const status = { ...structuredClone(DEFAULT_CONFIG), connected: true, phoneNumber: '5215555555555', qr: 'qr-ficticio', lastDeliveryError: { reason: 'error privado' } };
-  const wa = Object.assign(new EventEmitter(), { getStatus: vi.fn(() => status), connect: vi.fn(async () => {}), disconnect: vi.fn(async () => {}), saveApiKey: vi.fn(async () => {}), setAllowedNumbers: vi.fn(async () => {}), setAccessConfig: vi.fn(async () => {}), setGroupConfig: vi.fn(async () => {}), setPersonalization: vi.fn(async () => {}), getConversationHistory: vi.fn(async () => []), getConversationHistoryStats: vi.fn(async () => ({ total: 0 })), sendText: vi.fn(async () => {}) });
+  const wa = Object.assign(new EventEmitter(), { config: structuredClone(DEFAULT_CONFIG), getStatus: vi.fn(() => status), connect: vi.fn(async () => {}), disconnect: vi.fn(async () => {}), saveApiKey: vi.fn(async () => {}), setAllowedNumbers: vi.fn(async () => {}), setAccessConfig: vi.fn(async () => {}), setGroupConfig: vi.fn(async () => {}), setPersonalization: vi.fn(async () => {}), getConversationHistory: vi.fn(async () => []), getConversationHistoryStats: vi.fn(async () => ({ total: 0 })), sendText: vi.fn(async () => {}) });
   const telegram = { getStatus: vi.fn(async () => ({ success: true, configured: true, enabled: true, polling: true, recent_chats: [], last_error: 'error privado' })), updateConfig: vi.fn(async () => ({ success: true })), testConnection: vi.fn(async () => ({ success: true })), sendMessage: vi.fn(async () => ({ success: true })), listRecentChats: vi.fn(async () => ({ success: true, chats: [] })) };
   const service = new CommunicationHubService({ waService: wa, telegramService: telegram }); service.init();
   const init = vi.fn(), briefing = vi.fn();

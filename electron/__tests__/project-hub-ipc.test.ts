@@ -1,8 +1,9 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
 import { registerProjectHubHandlers } from '../project-hub-handlers';
 import type { ProjectHubApiService } from '../project-hub';
 import { resetAuthStateForTests, setAuthState } from '../main/auth-state';
@@ -29,7 +30,7 @@ beforeEach(() => {
   service.getProject.mockResolvedValue({ success: true, data: { project_id: ID, workspace_id: ID, project_name: 'Proyecto comprobado' } });
   service.listProjects.mockResolvedValue({ success: true, data: [] });
   service.createProject.mockResolvedValue({ success: true, data: { project_id: ID } });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 0, checkboxChecked: false });
   register();
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); resetAuthStateForTests(); });
@@ -39,7 +40,7 @@ describe('Autorización IPC Project Hub', () => {
     setAuthState({ authenticated: false, userId: null });
     expect(await invoke('status')).toMatchObject({ success: false, code: 'SOFIA_SESSION_PENDING' });
     expect(service.getStatus).not.toHaveBeenCalled();
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
     setAuthState({ authenticated: true, userId: 'usuario-ficticio' });
     expect(await invoke('status')).toMatchObject({ success: true });
   });
@@ -66,7 +67,7 @@ describe('Autorización IPC Project Hub', () => {
   const bookmark = { workspaceId: ID, projectId: ID, evidence: { type: 'link', source_system: 'soflia-browser', title: 'Página guardada', external_reference: 'https://example.test/pagina', metadata: { url: 'https://example.test/pagina', saved_from: 'browser' }, items: [] } };
   it('guardar una página explícita no abre un aviso nativo ni expone el payload al usuario', async () => {
     expect(await invoke('add-evidence', bookmark)).toMatchObject({ success: true });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(service.addEvidence).toHaveBeenCalledWith(bookmark, expect.objectContaining({ userId: 'usuario-ficticio' }));
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.addEvidence).toHaveBeenCalledWith(bookmark, expect.objectContaining({ userId: 'usuario-ficticio' }));
   });
   it('la excepción de marcador rechaza texto, adjuntos, metadatos extra y URLs sin sanear', async () => {
     const invalid = [
@@ -77,7 +78,7 @@ describe('Autorización IPC Project Hub', () => {
     ];
     for (const input of invalid) expect(isExplicitBrowserBookmark(input)).toBe(false);
     expect(await invoke('add-evidence', invalid[0])).toMatchObject({ cancelled: true });
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce(); expect(service.addEvidence).not.toHaveBeenCalled();
+    expect(reviewInApp).toHaveBeenCalledOnce(); expect(service.addEvidence).not.toHaveBeenCalled();
   });
   it('un marcador sigue exigiendo sesión, origen y contrato correctos', async () => {
     setAuthState({ authenticated: false, userId: null });
@@ -102,17 +103,17 @@ describe('Autorización IPC Project Hub', () => {
   });
   it('cancelar confirmación nativa no crea un proyecto', async () => {
     expect(await invoke('create-project', { workspaceId: ID, project: { name: 'Proyecto ficticio' } })).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce(); expect(service.createProject).not.toHaveBeenCalled();
+    expect(reviewInApp).toHaveBeenCalledOnce(); expect(service.createProject).not.toHaveBeenCalled();
   });
   it('rechaza campos ajenos del proyecto antes de confirmar', async () => {
     expect(await invoke('create-project', { workspaceId: ID, project: { name: 'Proyecto ficticio', access_token: 'no-permitido-ficticio' } })).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(service.createProject).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.createProject).not.toHaveBeenCalled();
   });
   it.each(projectHubIpcCases)('conserva contrato válido y aprobación de $channel', async item => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
     const result = await invoke(item.channel, ...(item.input === undefined ? [] : [item.input]));
     expect(result).toMatchObject({ success: true }); expect(service[item.method]).toHaveBeenCalledOnce();
-    expect(dialog.showMessageBox).toHaveBeenCalledTimes(item.mutation ? 1 : 0);
+    expect(reviewInApp).toHaveBeenCalledTimes(item.mutation ? 1 : 0);
     const args = service[item.method].mock.calls[0];
     const auth = args[args.length - 1];
     expect(auth).toMatchObject({ userId: 'usuario-ficticio', assertCurrent: expect.any(Function), signal: expect.any(AbortSignal) });
@@ -121,7 +122,7 @@ describe('Autorización IPC Project Hub', () => {
   });
   it.each(projectHubIpcCases)('rechaza aridad extra sin servicio ni diálogo: $channel', async item => {
     expect(await invoke(item.channel, ...(item.input === undefined ? [] : [item.input]), 'extra')).toMatchObject({ code: 'INVALID_PAYLOAD' });
-    expect(service[item.method]).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(service[item.method]).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it.each(projectHubIpcCases.filter(item => item.mutation))('cancelar $channel impide su mutación', async item => {
     expect(await invoke(item.channel, item.input)).toMatchObject({ cancelled: true });
@@ -129,7 +130,7 @@ describe('Autorización IPC Project Hub', () => {
   });
   it('congela la selección antes de esperar la aprobación', async () => {
     const input = { workspaceId: ID, project: { name: 'Nombre aprobado', tags: ['original'] } };
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       input.project.name = 'Nombre alterado'; input.project.tags.push('oculto');
       return { response: 1, checkboxChecked: false };
     });
@@ -137,7 +138,7 @@ describe('Autorización IPC Project Hub', () => {
     expect(service.createProject.mock.calls[0][0].project).toEqual({ name: 'Nombre aprobado', tags: ['original'] });
   });
   it.each(['logout', 'A/B/A', 'navegación', 'destrucción', 'proceso', 'marco', 'registro'])('invalida confirmación tras %s', async mode => {
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       if (mode === 'logout' || mode === 'A/B/A') {
         setAuthState({ authenticated: false, userId: null });
         if (mode === 'A/B/A') setAuthState({ authenticated: true, userId: 'usuario-ficticio' });
@@ -155,13 +156,13 @@ describe('Autorización IPC Project Hub', () => {
   it('bloquea otro diálogo hasta cerrar el vencido y rechaza aceptación tardía', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
     const response = deferred<{ response: number; checkboxChecked: boolean }>(); const started = deferred<void>();
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => { started.resolve(); return response.promise; });
+    vi.mocked(reviewInApp).mockImplementationOnce(() => { started.resolve(); return response.promise; });
     const input = { workspaceId: ID, project: { name: 'Proyecto ficticio' } };
     const pending = invoke('create-project', input); await started.promise;
     await vi.advanceTimersByTimeAsync(IPC_APPROVAL_MS);
     expect(await pending).toMatchObject({ success: false });
     expect(await invoke('create-project', input)).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce(); response.resolve({ response: 1, checkboxChecked: false });
+    expect(reviewInApp).toHaveBeenCalledOnce(); response.resolve({ response: 1, checkboxChecked: false });
     await Promise.resolve(); await Promise.resolve(); expect(service.createProject).not.toHaveBeenCalled();
     expect(sender.eventNames()).toEqual([]); expect(vi.getTimerCount()).toBe(0);
   });
@@ -169,7 +170,7 @@ describe('Autorización IPC Project Hub', () => {
     const waiting = deferred<unknown>(); const started = deferred<void>();
     const method = mutation ? service.createProject : service.listProjects;
     method.mockImplementationOnce(() => { started.resolve(); return waiting.promise; });
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
     const pending = invoke(mutation ? 'create-project' : 'list-projects', mutation ? { workspaceId: ID, project: { name: 'Proyecto ficticio' } } : { workspaceId: ID });
     await started.promise; sender.emit('did-start-navigation', {}, sender.mainFrame.url, false, true);
     waiting.resolve({ success: true, data: { privado: 'contenido-ficticio-anterior' } });
@@ -177,7 +178,7 @@ describe('Autorización IPC Project Hub', () => {
     expect(result.uncertain).toBe(mutation ? true : undefined); expect(sender.eventNames()).toEqual([]);
   });
   it('una excepción inesperada no filtra texto sensible ni se interpreta como rollback', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
     service.createProject.mockRejectedValueOnce(new Error('secreto-ficticio-no-publicar'));
     const result = await invoke('create-project', { workspaceId: ID, project: { name: 'Proyecto ficticio' } });
     expect(result).toMatchObject({ success: false, uncertain: true, recoveryRequired: true });
@@ -191,16 +192,16 @@ describe('Autorización IPC Project Hub', () => {
     if (mode === 'workspace distinto') service.getProject.mockResolvedValueOnce({ success: true, data: { project_id: ID, workspace_id: crypto.randomUUID(), project_name: 'Ajeno' } });
     if (mode === 'nombre inválido') service.getProject.mockResolvedValueOnce({ success: true, data: { project_id: ID, workspace_id: ID, project_name: '' } });
     expect(await invoke('update-project', { workspaceId: ID, projectId: ID, updates: { status: 'archived' } })).toMatchObject({ success: false });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(service.updateProject).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.updateProject).not.toHaveBeenCalled();
   });
   it('muestra nombres comprobados, rol y destinatario exactos en la confirmación', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
     await invoke('add-member', { workspaceId: ID, projectId: ID, userId: ID, role: 'owner' });
-    const options = (vi.mocked(dialog.showMessageBox).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][])[0][1];
+    const options = (vi.mocked(reviewInApp).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][])[0][1];
     expect(options).toMatchObject({ defaultId: 0, cancelId: 0 });
     expect(options.detail).toContain('Workspace comprobado'); expect(options.detail).toContain('Proyecto comprobado');
     expect(options.detail).toContain('usuario-ficticio'); expect(options.detail).toContain('owner'); expect(options.detail).toContain(ID);
   });
 });
 
-describe('Escrituras sin resultado verificable del servidor',()=>{it('un HTTP 500 posterior a la escritura exige revisar antes de repetir',async()=>{vi.mocked(dialog.showMessageBox).mockResolvedValue({response:1,checkboxChecked:false});service.createTask.mockResolvedValueOnce({success:false,code:'HTTP_500',error:'Servidor no disponible'});expect(await invoke('create-task',{workspaceId:ID,projectId:ID,task:{title:'Tarea ficticia'}})).toMatchObject({success:false,uncertain:true,recoveryRequired:true});expect(service.createTask).toHaveBeenCalledOnce();});});
+describe('Escrituras sin resultado verificable del servidor',()=>{it('un HTTP 500 posterior a la escritura exige revisar antes de repetir',async()=>{vi.mocked(reviewInApp).mockResolvedValue({response:1,checkboxChecked:false});service.createTask.mockResolvedValueOnce({success:false,code:'HTTP_500',error:'Servidor no disponible'});expect(await invoke('create-task',{workspaceId:ID,projectId:ID,task:{title:'Tarea ficticia'}})).toMatchObject({success:false,uncertain:true,recoveryRequired:true});expect(service.createTask).toHaveBeenCalledOnce();});});

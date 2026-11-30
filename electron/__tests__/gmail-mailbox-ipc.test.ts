@@ -1,10 +1,11 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { app, ipcMain, dialog, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
 import { setAuthState, resetAuthStateForTests } from '../main/auth-state';
 import { registerGmailHandlers } from '../gmail-handlers';
 import { exposeGoogleApis } from '../preload/google-apis';
@@ -28,7 +29,7 @@ beforeEach(async () => {
   sender = Object.assign(new EventEmitter(), { isDestroyed: () => false, mainFrame: { url: pathToFileURL(path.join(app.getAppPath(), 'dist', 'index.html')).href } });
   window = { webContents: sender, isDestroyed: () => false } as unknown as BrowserWindow;
   event = { sender, senderFrame: sender.mainFrame } as unknown as IpcMainInvokeEvent;
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerGmailHandlers(fx.service, () => window);
 });
 afterEach(async () => { vi.restoreAllMocks(); resetAuthStateForTests(); await fs.rm(root, { recursive: true, force: true }); });
@@ -37,7 +38,7 @@ describe('Nueve canales del buzón Gmail', () => {
   it.each(channels)('deniega frame ajeno: %s', async channel => {
     event = { ...event, senderFrame: {} } as IpcMainInvokeEvent;
     expect(await invoke(channel)).toMatchObject({ success: false }); expect(fx.acquire).not.toHaveBeenCalled();
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(sender.listenerCount('destroyed')).toBe(0);
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(sender.listenerCount('destroyed')).toBe(0);
   });
   it.each([
     ['gmail:get-messages', [{ maxResults: 101 }]], ['gmail:get-messages', [null]],
@@ -47,11 +48,11 @@ describe('Nueve canales del buzón Gmail', () => {
     ['gmail:batch-modify-by-label', ['Work_1', { deleteLabel: 'false' }]], ['gmail:empty-and-delete-all-labels', [{}]],
   ] as Array<[string, unknown[]]>)('rechaza payload antes del servicio: %s %#', async (channel, args) => {
     expect(await invoke(channel, ...args)).toMatchObject({ success: false }); expect(fx.acquire).not.toHaveBeenCalled();
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
   });
   it.each(mutations)('confirma cuenta y alcance en main: %s', async (channel, args) => {
     expect(await invoke(channel, ...args)).toMatchObject({ success: true });
-    const calls = vi.mocked(dialog.showMessageBox).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][];
+    const calls = vi.mocked(reviewInApp).mock.calls as unknown as [BrowserWindow, MessageBoxOptions][];
     expect(calls).toHaveLength(1); expect(calls[0][0]).toBe(window);
     expect(calls[0][1]).toMatchObject({ defaultId: 0, cancelId: 0 });
     expect(calls[0][1].detail).toContain(owner.email); expect(calls[0][1].signal).toBeInstanceOf(AbortSignal);
@@ -59,7 +60,7 @@ describe('Nueve canales del buzón Gmail', () => {
     expect(await fs.readdir(root)).toEqual([]);
   });
   it.each(mutations)('cancelar no ejecuta efectos: %s', async (channel, args) => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     expect(await invoke(channel, ...args)).toMatchObject({ success: false, cancelled: true });
     for (const effect of [fx.modify, fx.trash, fx.createLabel, fx.deleteLabel, fx.batchModify]) expect(effect).not.toHaveBeenCalled();
   });
@@ -69,10 +70,10 @@ describe('Nueve canales del buzón Gmail', () => {
     if (mode === 'ventana') window = { ...window, isDestroyed: () => true } as unknown as BrowserWindow;
     if (mode === 'cuenta') fx.calendar.connections.get('google')!.userId = 'otro';
     expect(await invoke('gmail:trash', 'msg-0')).toMatchObject({ success: false });
-    expect(fx.acquire).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(fx.acquire).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it.each(['A/B/A', 'navegación', 'conexión'])('invalida aprobación después de %s', async mode => {
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       if (mode === 'A/B/A') { setAuthState({ authenticated: false, userId: null }); setAuthState({ authenticated: true, userId: owner.userId }); }
       if (mode === 'navegación') sender.emit('did-start-navigation', {}, sender.mainFrame.url, false, true);
       if (mode === 'conexión') fx.calendar.contextRevision++;
@@ -85,7 +86,7 @@ describe('Nueve canales del buzón Gmail', () => {
     expect(await invoke('gmail:get-messages', { maxResults: 10 })).toMatchObject({ success: true, messages: expect.any(Array) });
     expect(await invoke('gmail:get-message', 'msg-0')).toMatchObject({ success: true, message: { id: 'msg-0' } });
     expect(await invoke('gmail:get-labels')).toMatchObject({ success: true, labels: expect.any(Array) });
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(fx.modify).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(fx.modify).not.toHaveBeenCalled();
   });
   it('el contenido de una lectura tardía no vuelve a la sesión nueva', async () => {
     fx.labelsList.mockImplementationOnce(async () => { setAuthState({ authenticated: true, userId: 'usuario-B' }); return { data: { labels: [{ id: 'Privada', name: 'Nombre privado', type: 'user' }] } }; });

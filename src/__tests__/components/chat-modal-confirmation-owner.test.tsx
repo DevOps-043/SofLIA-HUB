@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConfirmActionModalProps } from '../../components/ConfirmActionModal';
-import { ChatModals } from '../../adapters/desktop_ui/chat-ui/ChatModals';
+import { ChatActionReview } from '../../adapters/desktop_ui/chat-ui/ChatModals';
 import type { ChatUIController } from '../../adapters/desktop_ui/chat-ui/useChatUIController';
 import type { ConfirmationModalState } from '../../adapters/desktop_ui/chat-ui/types';
 
@@ -18,9 +18,9 @@ function fixture(modal: ConfirmationModalState | null) {
 let sequence = 0;
 const request = (): ConfirmationModalState => ({ requestId: ++sequence, toolName: 'execute_command', description: 'Comando ficticio', allowAlways: true, resolve: vi.fn() });
 
-describe('propiedad de la confirmación presentada por ChatModals', () => {
+describe('propiedad de la confirmación al lado del compositor', () => {
   it.each(['confirm', 'always', 'cancel'] as const)('delega %s al dueño sin limpiar por su cuenta', action => {
-    const modal = request(), f = fixture(modal); render(<ChatModals controller={f.controller} />);
+    const modal = request(), f = fixture(modal); render(<ChatActionReview controller={f.controller} />);
     expect(captured.current?.requestId).toBe(modal.requestId);
     if (action === 'confirm') captured.current!.onConfirm();
     else if (action === 'always') captured.current!.onAlways!();
@@ -31,8 +31,8 @@ describe('propiedad de la confirmación presentada por ChatModals', () => {
 
   it('un callback de la solicitud previa no retira la nueva', () => {
     const old = request(), current = request(), f = fixture(old);
-    const view = render(<ChatModals controller={f.controller} />), previous = captured.current!;
-    f.controller.state.confirmation.modal = current; view.rerender(<ChatModals controller={f.controller} />);
+    const view = render(<ChatActionReview controller={f.controller} />), previous = captured.current!;
+    f.controller.state.confirmation.modal = current; view.rerender(<ChatActionReview controller={f.controller} />);
     previous.onCancel();
     expect(old.resolve).toHaveBeenCalledWith(false); expect(current.resolve).not.toHaveBeenCalled();
     expect(f.setModal).not.toHaveBeenCalled(); expect(captured.current?.requestId).toBe(current.requestId);
@@ -41,8 +41,8 @@ describe('propiedad de la confirmación presentada por ChatModals', () => {
 
   it('respeta la ausencia de permiso permanente y de solicitud', () => {
     const modal = { ...request(), allowAlways: false }, f = fixture(modal);
-    const view = render(<ChatModals controller={f.controller} />); expect(captured.current?.onAlways).toBeUndefined();
-    f.controller.state.confirmation.modal = null; view.rerender(<ChatModals controller={f.controller} />);
-    expect(captured.current?.isOpen).toBe(false); expect(f.setModal).not.toHaveBeenCalled();
+    const view = render(<ChatActionReview controller={f.controller} />); expect(captured.current?.onAlways).toBeUndefined();
+    captured.current = null; f.controller.state.confirmation.modal = null; view.rerender(<ChatActionReview controller={f.controller} />);
+    expect(captured.current).toBeNull(); expect(f.setModal).not.toHaveBeenCalled();
   });
 });

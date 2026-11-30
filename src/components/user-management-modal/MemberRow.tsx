@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Badge } from '../ui/Badge';
 import { RoleDropdown } from './RoleDropdown';
 import type { MemberRowProps } from './types';
 
 export function MemberRow({ member, isAdmin, onRoleChange, onStatusChange }: MemberRowProps) {
+  const [reviewRemoval, setReviewRemoval] = useState(false);
   const displayName = member.user_profile?.display_name || member.user_profile?.username || 'Eslabon Invitado';
 
   return (
@@ -46,9 +48,19 @@ export function MemberRow({ member, isAdmin, onRoleChange, onStatusChange }: Mem
             <button onClick={() => onStatusChange(member.id, member.status === 'active' ? 'suspended' : 'active')} className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors border ${member.status === 'active' ? 'bg-warning/5 border-warning/15 text-warning/70 hover:text-warning hover:bg-warning/10' : 'bg-success/5 border-success/15 text-success/70 hover:text-success hover:bg-success/10'}`} title={member.status === 'active' ? 'Revocar Acceso' : 'Restaurar Acceso'}>
               {member.status === 'active' ? <StatusIcon path="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728L5.636 5.636" /> : <StatusIcon path="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />}
             </button>
-            <button onClick={() => onStatusChange(member.id, 'removed')} className="w-9 h-9 rounded-xl bg-danger/5 border border-danger/15 text-danger/70 hover:text-danger hover:bg-danger/10 transition-colors flex items-center justify-center" title="Eliminar del Sistema">
-              <StatusIcon path="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </button>
+            {reviewRemoval ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="text-xs text-secondary" onClick={() => setReviewRemoval(false)}>Cancelar</button>
+                <button type="button" className="rounded-lg border border-danger/30 px-2 py-1 text-xs text-danger" onClick={() => {
+                  setReviewRemoval(false);
+                  onStatusChange(member.id, 'removed');
+                }}>Eliminar definitivamente</button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setReviewRemoval(true)} className="w-9 h-9 rounded-xl bg-danger/5 border border-danger/15 text-danger/70 hover:text-danger hover:bg-danger/10 transition-colors flex items-center justify-center" title="Eliminar del sistema">
+                <StatusIcon path="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </button>
+            )}
           </div>
         )}
       </div>

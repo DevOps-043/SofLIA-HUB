@@ -1,10 +1,11 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { registerProjectHubHandlers } from '../project-hub-handlers';
 import { ProjectHubApiService } from '../project-hub/service';
 import { getAuthState, resetAuthStateForTests, setAuthState } from '../main/auth-state';
@@ -52,7 +53,7 @@ describe('Caller IPC hasta HTTP real en loopback', () => {
     const service = new ProjectHubApiService(base, memoryStore());
     await service.exchangeSofiaToken('sofia-ficticio');
     const current = caller(); registerProjectHubHandlers(service, () => current.win);
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false }); mode = 'hold';
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false }); mode = 'hold';
     const pending = harness._getHandler('project-hub:create-project')(current.event, { workspaceId: WORKSPACE_ID, project: { name: 'Proyecto ficticio' } });
     await started.promise; current.sender.emit('did-start-navigation', {}, current.sender.mainFrame.url, false, true);
     expect(await pending).toMatchObject({ success: false, uncertain: true, recoveryRequired: true });
@@ -63,7 +64,7 @@ describe('Caller IPC hasta HTTP real en loopback', () => {
     const loading = deferred<ReturnType<typeof credentials>>();
     const store = memoryStore(); store.load.mockImplementationOnce(() => { started.resolve(); return loading.promise; });
     const service = new ProjectHubApiService(base, store); const current = caller(); registerProjectHubHandlers(service, () => current.win);
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
     const pending = harness._getHandler('project-hub:create-project')(current.event, { workspaceId: WORKSPACE_ID, project: { name: 'Proyecto ficticio' } });
     await started.promise; current.sender.emit('did-start-navigation', {}, current.sender.mainFrame.url, false, true); loading.resolve(credentials());
     expect(await pending).toMatchObject({ success: false });

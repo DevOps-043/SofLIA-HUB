@@ -17,20 +17,16 @@ function ConfirmationReview({
   onCancel,
 }: ConfirmActionModalProps) {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const allowAlways = Boolean(onAlways);
   useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
+    const card = cardRef.current;
+    if (!card) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog.showModal();
     return () => {
-      if (dialog.open) dialog.close();
-      // React puede retirar el nodo antes de que close restaure su invocador.
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      if (opener?.isConnected && card.contains(document.activeElement)) opener.focus({ preventScroll: true });
     };
   }, []);
   useLayoutEffect(() => {
@@ -45,18 +41,16 @@ function ConfirmationReview({
   const { accentGradient, confirmBtnClass, confirmLabel } = getActionTone(toolName);
 
   return (
-    <dialog ref={dialogRef} aria-modal="true" aria-labelledby={titleId}
-      className="fixed inset-0 z-[200] m-0 h-dvh w-full max-h-none max-w-none border-0 bg-transparent p-0 text-inherit outline-none open:flex items-center justify-center backdrop:bg-transparent"
-      onKeyDown={event => event.stopPropagation()}
-      onCancel={event => { event.preventDefault(); event.stopPropagation(); onCancel(); }}>
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none"
-        onClick={onCancel}
-      />
-      <div ref={cardRef} className="relative w-[520px] max-w-[90vw] max-h-[calc(100dvh-2rem)] overscroll-contain overflow-y-auto bg-card border border-border rounded-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none">
+    <section ref={cardRef} aria-labelledby={titleId}
+      className="mx-3 mb-2 max-h-[40dvh] shrink-0 overscroll-contain overflow-y-auto bg-card border border-border rounded-xl"
+      onKeyDown={event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}>
         <div className={`h-1 w-full ${accentGradient}`} />
-        <div className="p-6">
+        <div className="p-4">
           <div className="flex items-start gap-4">
             <div className={`flex-shrink-0 w-12 h-12 rounded-xl ${meta.bgColor} border flex items-center justify-center ${meta.color}`}>
               {meta.icon}
@@ -65,9 +59,6 @@ function ConfirmationReview({
               <h3 ref={titleRef} id={titleId} tabIndex={-1} className="text-base font-semibold text-primary outline-none">
                 SofLIA quiere {meta.label.toLowerCase()}
               </h3>
-              <p className="text-sm text-secondary mt-1">
-                Necesita tu permiso para continuar.
-              </p>
             </div>
           </div>
 
@@ -95,7 +86,6 @@ function ConfirmationReview({
             </button>
           </div>
         </div>
-      </div>
-    </dialog>
+    </section>
   );
 }

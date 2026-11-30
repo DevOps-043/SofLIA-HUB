@@ -1,6 +1,7 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dialog, type BrowserWindow, type SelectWebauthnAccountDetails, type Session, type WebContents } from 'electron';
+import { type BrowserWindow, type SelectWebauthnAccountDetails, type Session, type WebContents } from 'electron';
 import { BrowserPasskeySelection, PASSKEY_SELECTION_TIMEOUT_MS } from '../integrated-browser/passkey-selection';
 
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -20,10 +21,10 @@ function setup() {
 describe('selección humana de passkeys', () => {
   it('elige exactamente la cuenta revisada, sin persistencia ni elección automática', async () => {
     const fixture = setup();
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 2, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 2, checkboxChecked: false });
     const done = fixture.choose(); await vi.waitFor(() => expect(done).toHaveBeenCalledWith('cuenta_2'));
     expect(done).toHaveBeenCalledTimes(1);
-    const calls = vi.mocked(dialog.showMessageBox).mock.calls as unknown as Array<[BrowserWindow, Electron.MessageBoxOptions]>;
+    const calls = vi.mocked(reviewInApp).mock.calls as unknown as Array<[BrowserWindow, Electron.MessageBoxOptions]>;
     const options = calls[calls.length - 1][1];
     expect(options.defaultId).toBe(0); expect(options.buttons).toEqual(['Cancelar', '1. Primera', '2. Segunda']);
     expect(JSON.stringify(options)).not.toContain('cuenta_');
@@ -34,7 +35,7 @@ describe('selección humana de passkeys', () => {
     vi.useFakeTimers(); const fixture = setup();
     let resolve!: (value: Electron.MessageBoxReturnValue) => void;
     let reject!: (reason: Error) => void;
-    vi.mocked(dialog.showMessageBox).mockImplementation(() => new Promise((yes, no) => { resolve = yes; reject = no; }));
+    vi.mocked(reviewInApp).mockImplementation(() => new Promise((yes, no) => { resolve = yes; reject = no; }));
     const done = fixture.choose();
     if (reason === 'perfil') fixture.guard.mockImplementation(() => { throw new Error('Cambio de perfil'); });
     if (reason === 'navegar') fixture.contents.emit('did-start-navigation', {}, 'https://otra.example', false, true);
@@ -53,7 +54,7 @@ describe('selección humana de passkeys', () => {
 
   it('no acumula diálogos mientras el anterior todavía se cierra', async () => {
     const fixture = setup(); let resolve!: (value: Electron.MessageBoxReturnValue) => void;
-    vi.mocked(dialog.showMessageBox).mockImplementation(() => new Promise(done => { resolve = done; }));
+    vi.mocked(reviewInApp).mockImplementation(() => new Promise(done => { resolve = done; }));
     const first = fixture.choose(); fixture.picker.cancel();
     const second = fixture.choose(); expect(second).toHaveBeenCalledExactlyOnceWith();
     resolve({ response: 1, checkboxChecked: false }); await Promise.resolve();
@@ -61,7 +62,7 @@ describe('selección humana de passkeys', () => {
   });
 
   it.each(['marco', 'http', 'rp', 'vacía', 'exceso', 'duplicada', 'id', 'oculta'] as const)('rechaza antes de mostrar la selección: %s', async kind => {
-    const fixture = setup(); vi.mocked(dialog.showMessageBox).mockClear();
+    const fixture = setup(); vi.mocked(reviewInApp).mockClear();
     if (kind === 'marco') fixture.details.frame = null;
     if (kind === 'http') fixture.contents.getURL = () => 'http://login.example.com';
     if (kind === 'rp') fixture.details.relyingPartyId = 'otro.example.com';
@@ -71,7 +72,7 @@ describe('selección humana de passkeys', () => {
     if (kind === 'id') fixture.details.accounts[0].credentialId = '<script>';
     if (kind === 'oculta') fixture.parent.isVisible = () => false;
     const done = fixture.choose(); await Promise.resolve();
-    expect(done).toHaveBeenCalledExactlyOnceWith(undefined); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(done).toHaveBeenCalledExactlyOnceWith(undefined); expect(reviewInApp).not.toHaveBeenCalled();
     fixture.picker.dispose();
   });
 });

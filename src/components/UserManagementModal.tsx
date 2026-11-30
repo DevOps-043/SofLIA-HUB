@@ -39,6 +39,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
         )}
 
         <MembersList
+          key={organization?.id}
           members={membersState.members}
           loading={membersState.loading}
           isAdmin={isAdmin}

@@ -2,13 +2,13 @@ import { dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'el
 import { projectCreationInputs } from '../../src/shared/project-creation';
 import { PROJECT_UPLOAD_BUDGET_MS } from '../../src/shared/project-hub-files';
 import { projectHubSnapshot } from '../../src/shared/project-hub';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { ProjectFileOperations } from './file-operations';
 import type { ProjectLocationFilesService } from './location-files';
 
 export function registerProjectLocationFileHandlers(service: () => ProjectLocationFilesService, windows: () => (BrowserWindow | null)[]) {
   const operations = new ProjectFileOperations();
-  const confirm = nativeConfirmation('Guardar archivos del proyecto');
+  const confirm = inAppConfirmation('Guardar archivos del proyecto');
   ipcMain.handle('project-hub:upload-location-files', async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     let caller: ReturnType<typeof trustedAppCaller> | undefined;
     let current: ReturnType<ProjectFileOperations['start']> = null;

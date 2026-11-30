@@ -1,7 +1,7 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
 import { getProjectHubApiService, type ProjectHubApiService, type ProjectHubOperationAuthorization } from './project-hub';
-import { AppCallerSessionError, nativeConfirmation, trustedAppCaller } from './ipc/caller-authorization';
+import { AppCallerSessionError, inAppConfirmation, trustedAppCaller } from './ipc/caller-authorization';
 import { projectHubInputs, projectHubSnapshot } from '../src/shared/project-hub';
 import { projectHubMutationReview, projectHubReviewTarget } from './project-hub/ipc-review';
 import { createLogger } from './utils/logger';
@@ -21,7 +21,7 @@ export function registerProjectHubHandlers(
   calendar?: CalendarService,
 ): void {
   const windows = () => [getWindow?.() ?? null];
-  const confirm = nativeConfirmation('Confirmar cambio en Project Hub');
+  const confirm = inAppConfirmation('Confirmar cambio en Project Hub');
   const register = <T>(channel: string, schema: z.ZodType<T>, label: string | null,
     operation: (input: T, authorization: ProjectHubOperationAuthorization) => unknown | Promise<unknown>, empty = false) => {
     ipcMain.handle(channel, async (event: IpcMainInvokeEvent, ...args: unknown[]) => withCorrelation(async () => {

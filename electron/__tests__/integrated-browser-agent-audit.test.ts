@@ -1,10 +1,11 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { BrowserWindow, dialog, safeStorage } from 'electron';
+import { BrowserWindow, safeStorage } from 'electron';
 import { BrowserAgentAuditStore } from '../integrated-browser/agent-audit-store';
 import { IntegratedBrowserService } from '../integrated-browser/service';
 import { readClipboardText } from '../clipboard-ai-assistant/history';
@@ -61,7 +62,7 @@ describe('bitácora cifrada del navegador', () => {
   it.each(['confirm', 'cancel', 'control', 'window', 'error', 'expired'] as const)('borrado y retención sólo con HITL vigente: %s', async (mode) => {
     const browser = new IntegratedBrowserService(); browser.attachWindow(new BrowserWindow());
     const clear = vi.spyOn(BrowserAgentAuditStore.prototype, 'clear').mockImplementation(() => undefined);
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       expect(clear).not.toHaveBeenCalled();
       if (mode === 'control') {
         (browser as unknown as { setAgentControlling: (active: boolean) => void }).setAgentControlling(true);
@@ -100,7 +101,7 @@ describe('bitácora cifrada del navegador', () => {
     const clear = vi.spyOn(BrowserAgentAuditStore.prototype, 'clear').mockImplementation(() => undefined);
     const browser = new IntegratedBrowserService(); browser.attachWindow(new BrowserWindow());
     let confirm!: (value: { response: number; checkboxChecked: boolean }) => void;
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+    vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
     try {
       const review = browser.changeAgentAudit('clear');
       await expect(browser.changeAgentAudit('retention', 7)).rejects.toThrow('pendiente');

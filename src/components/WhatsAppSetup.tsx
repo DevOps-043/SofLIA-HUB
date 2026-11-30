@@ -139,8 +139,7 @@ export function WhatsAppSetup({ isOpen, onClose, apiKey, embedded = false }: Wha
                       masterPermissions={setup.status.masterPermissions}
                       onMasterNumberInputChange={setup.setMasterNumberInput}
                       onSaveMasterNumber={setup.handleSaveMasterNumber}
-                      onToggleMasterPermission={setup.handleToggleMasterPermission}
-                      onTogglePermission={setup.handleToggleContactPermission}
+                      onSavePermissions={setup.handleSavePermissions}
                     />
                   )}
                 </div>
