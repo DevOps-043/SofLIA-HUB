@@ -27,6 +27,8 @@ export type RemoteNodePayload = Record<string, unknown>;
 export interface RemoteNodeHealthResult extends RemoteNodeOperationResult { node_id?: string; health?: RemoteNodePayload }
 export interface RemoteNodeScreenshotResult extends RemoteNodeOperationResult { image?: string; axTree?: unknown }
 export interface RemoteNodeApi {
+  agentActionReview?: true;
+  manual: Pick<RemoteNodeApi, 'updateHostConfig' | 'registerNode' | 'removeNode' | 'takeScreenshot'>;
   getHostStatus(): Promise<RemoteNodeHostStatus>;
   updateHostConfig(updates: RemoteNodeHostUpdates): Promise<RemoteNodeHostStatus>;
   listNodes(): Promise<RemoteNodeOperationResult & { nodes?: RemoteNodeRecord[] }>;

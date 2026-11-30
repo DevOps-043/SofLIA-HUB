@@ -28,28 +28,22 @@ y campos cerrados, sin coerciones de objetos ni selección inválida como defaul
 `enabled` es preferencia, nunca autorización. Init carga configuración y prepara
 dependencias en segundo plano, sin activar el micrófono. Tras autenticar, main
 restaura sólo una aprobación explícita recordada de la misma cuenta y firma de
-dispositivo, modelo configurado y palabras. Si no existe, presenta revisión
-nativa; cancelar conserva la voz inactiva. No se fabrica un evento IPC para
+dispositivo, modelo configurado y palabras. Sin ese consentimiento, la voz permanece inactiva hasta iniciar la captura desde su control. No se fabrica un evento IPC para
 restaurar. La aprobación se recuerda en archivos versionados bajo
 `userData/voice-consents`, nombrados con SHA256 del identificador de cuenta,
-exclusivamente después de confirmar e iniciar correctamente. Una preferencia
+exclusivamente después de iniciar correctamente desde un control manual. Una preferencia
 enabled heredada no se migra a consentimiento. El grant activo sigue siendo
 efímero y se invalida al cerrar sesión o cambiar cuenta A/B/A. La escucha pasiva
 aprobada cubre dictado; dictado aprobado no concede escucha pasiva. Cambiar la
 configuración exige aprobación correspondiente; durante dictado se rechaza cambiarla.
 
-Las pruebas de micrófono requieren revisión temporal de 3 segundos; no conceden
-escucha ni dictado. Python privado y Vosk pequeño se preparan automáticamente,
-sin abrir el micrófono; modelo grande y voces opcionales mantienen revisión
-nativa antes de descargar. Detener/deshabilitar revoca intención pendiente y
+Las pruebas de micrófono quedan limitadas a 3 segundos. Python privado y Vosk pequeño se preparan sin abrir el micrófono. Los botones del modelo grande y de las voces opcionales inician sus descargas. Detener/deshabilitar revoca intención pendiente y
 elimina el consentimiento recordado de la cuenta actual sin esperar aprobación.
 Los controles muestran **Detener captura de voz** incluso
 durante una solicitud pendiente. Preferencias reversibles sin captura y
 reproducción local no agregan diálogos de autorización.
 
-Hay una operación de revisión/activación por coordinador y un diálogo nativo
-exclusivo con cancelar por defecto y plazo de 120 segundos. Una respuesta
-tardía no activa captura. Los comandos `start_wake`, `start_dictation` y
+El coordinador admite una activación a la vez. Detener durante la preparación invalida la captura pendiente. Los comandos `start_wake`, `start_dictation` y
 `mic_probe` pasan una guardia main también al llamar directamente al servicio
 o a su método de notificaciones. Wake/dictado comprueban parámetros del
 dispositivo/modelo configurados antes de escribir al hijo.
@@ -81,7 +75,7 @@ reemplazo del transporte Python. No se certifica la terminación de descendiente
 del SO ni la integridad criptográfica/atomicidad de los instaladores existentes.
 
 La preparación automática comparte una promesa entre consumidores. Captura la
-espera y revalida caller/cancelación antes del diálogo y del comando nativo.
+espera y revalida caller/cancelación antes del comando nativo.
 Orbe muestra «Preparando voz…» hasta confirmar el inicio del dictado, en vez de
 «Escuchando…»; el analizador de micrófono renderer tampoco se abre durante esa espera.
 Python reutiliza el preparador con SHA256 fijado, staging y validación de imports;

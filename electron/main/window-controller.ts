@@ -45,6 +45,7 @@ export function createOrFocusMainWindow(input: {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      disableDialogs: true,
     },
   });
   markBoot('ventana:creada');

@@ -1,9 +1,10 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserWindow, dialog, safeStorage } from 'electron';
+import { BrowserWindow, safeStorage } from 'electron';
 import { BrowserAgentShortcutStore } from '../integrated-browser/agent-shortcut-store';
 import { IntegratedBrowserService } from '../integrated-browser/service';
 import { browserScopeIdFor, setBrowserScopeId, resetBrowserScopeForTests } from '../integrated-browser/profile-scope';
@@ -81,19 +82,16 @@ describe('Atajos cifrados y gobernados', () => {
     expect(fs.readFileSync(file)).toEqual(futureBytes);
   });
 
-  it.each(['cancelar', 'aprobar', 'cambiar', 'expirar'] as const)('la eliminación requiere consentimiento vigente: %s', async mode => {
+  it('elimina el atajo desde su control manual', async () => {
     vi.stubEnv('BROWSER_AGENT_GOVERNANCE_ENABLED', 'true'); setBrowserScopeId(browserScopeIdFor('cuenta-ficticia'));
     const browser = new IntegratedBrowserService(); browser.attachWindow(new BrowserWindow());
     const run = vi.spyOn(BrowserAgentShortcutStore.prototype, 'run').mockResolvedValue({ revision: 2, entries: [] });
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
-      expect(run).not.toHaveBeenCalled();
-      if (mode === 'cambiar') setBrowserScopeId(browserScopeIdFor('otra-cuenta'));
-      if (mode === 'expirar') vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 300_001);
-      return { response: mode === 'cancelar' ? 0 : 1, checkboxChecked: false };
-    });
-    const result = browser.agentShortcuts({ action: 'remove', profileRevision: browser.getState().profileRevision!, revision: 1, id: '00000000-0000-0000-0000-000000000000' });
-    if (mode === 'cambiar' || mode === 'expirar') { await expect(result).rejects.toThrow(); expect(run).not.toHaveBeenCalled(); }
-    else { expect(await result).toMatchObject(mode === 'cancelar' ? { canceled: true } : { success: true }); expect(run).toHaveBeenCalledTimes(mode === 'cancelar' ? 0 : 1); }
+    try {
+      const input = { action: 'remove', profileRevision: browser.getState().profileRevision!, revision: 1, id: '00000000-0000-0000-0000-000000000000' } as const;
+      expect(await browser.agentShortcuts(input)).toMatchObject({ success: true });
+      expect(run).toHaveBeenCalledOnce();
+      expect(reviewInApp).not.toHaveBeenCalled();
+    } finally { browser.detachWindow(); }
   });
 
   it('rechaza perfil invitado, revisión de otro perfil y capacidad apagada', async () => {

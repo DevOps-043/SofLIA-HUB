@@ -110,13 +110,6 @@ export class BrowserDiagnosticExporter {
       const report = buildBrowserDiagnosticReport(this.collect());
       const serialized = JSON.stringify(report, null, 2) + '\n';
       if (Buffer.byteLength(serialized, 'utf8') > MAX_DIAGNOSTIC_BYTES) throw new DiagnosticExportRejected('El diagnóstico supera el tamaño permitido.');
-      const consent = await dialog.showMessageBox(parent, {
-        type: 'question', title: 'Exportar diagnóstico del navegador', message: '¿Quieres guardar un diagnóstico local?',
-        detail: 'Incluye versiones y conteos actuales de pestañas, vistas, grupos y estados de descargas retenidas. No incluye URLs, historial, nombres de archivos, contraseñas ni contenido. No se envía automáticamente a nadie. Los conteos son una instantánea, no totales históricos.',
-        buttons: ['Guardar diagnóstico', 'Cancelar'], defaultId: 1, cancelId: 1, noLink: true,
-      });
-      assertCurrent();
-      if (consent.response !== 0) return { cancelled: true, exported: false };
       const selection = await dialog.showSaveDialog(parent, {
         title: 'Guardar diagnóstico en un archivo nuevo', defaultPath: 'diagnostico-navegador.json',
         filters: [{ name: 'Diagnóstico JSON', extensions: ['json'] }],

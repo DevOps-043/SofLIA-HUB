@@ -107,6 +107,7 @@ describe('handlers del navegador integrado', () => {
     analyzeCredentialHealth: vi.fn(async () => []), importCredentials: vi.fn(async () => ({ cancelled: false, imported: 0, updated: 0, skipped: 0 })), exportCredentials: vi.fn(async () => ({ cancelled: false, exported: 0 })),
     fillCredential: vi.fn(async () => ({ id: 'credencial-id' })), removeCredential: vi.fn(async () => true),
     setCredentialAutosave: vi.fn(async (enabled: boolean) => ({ canceled: false, credentialAutosaveEnabled: enabled })),
+    decideCredentialSuggestion: vi.fn(() => ({ url: 'about:blank', credentialSuggestion: null })),
     listExtensions: vi.fn(async () => []), prepareExtensionInstall: vi.fn(async () => ({ canceled: true })),
     extensionCatalog: vi.fn(async (_input: unknown, guard: () => void) => { guard(); return { catalog: [] }; }),
     restrictExtensionSites: vi.fn<(id: string, sites: string[], guard: () => void) => Promise<{ installId: string }>>(async id => ({ installId: id })),
@@ -336,7 +337,7 @@ describe('handlers del navegador integrado', () => {
 
   it('registra el contrato completo y enruta payloads validos', async () => {
     const handlers = ipcMainHarness._getHandlers();
-    expect(Array.from(handlers.keys()).filter((key: unknown) => String(key).startsWith('integrated-browser:'))).toHaveLength(122);
+    expect(Array.from(handlers.keys()).filter((key: unknown) => String(key).startsWith('integrated-browser:'))).toHaveLength(123);
     expect(handlers.has('integrated-browser:clear-browsing-data')).toBe(true);
     expect(handlers.has('integrated-browser:writing-resolve')).toBe(true);
     expect(handlers.has('integrated-browser:reading-download')).toBe(false);
@@ -514,7 +515,7 @@ describe('handlers del navegador integrado', () => {
       const navigate = ipcMainHarness._getHandler('integrated-browser:chat-navigate');
       expect(await navigate(event, 'solicitud', 'https://example.com')).toMatchObject({ success: true });
       expect(currentComputerAccess()).toBeUndefined();
-      expect(review).toHaveBeenCalledOnce();
+      expect(review).not.toHaveBeenCalled();
       const click = ipcMainHarness._getHandler('integrated-browser:element-click');
       const type = ipcMainHarness._getHandler('integrated-browser:element-type');
       const requireFull = { ref: 'dom-1', requireFullAccess: true };
@@ -634,6 +635,18 @@ describe('handlers del navegador integrado', () => {
     expect(await handler(event, { enabled: true })).toEqual({ success: true, canceled: false, credentialAutosaveEnabled: true });
     service.setCredentialAutosave.mockRejectedValueOnce(new Error('Ruta secreta'));
     expect(await handler(event, { enabled: false })).toEqual({ success: false, error: 'No se pudo completar la operación de contraseñas. Revisa el sitio y vuelve a intentarlo.' });
+  });
+
+  it('la sugerencia sólo acepta el identificador y el botón elegido desde el frame principal', async () => {
+    const handler = ipcMainHarness._getHandler('integrated-browser:credentials-suggestion');
+    const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
+    const id = '12345678-1234-4234-8234-123456789abc';
+    expect(await handler({ ...event, senderFrame: {} }, id, true)).toMatchObject({ success: false });
+    expect(await handler(event, id, 'true')).toMatchObject({ success: false });
+    expect(await handler(event, id, true, 'argumento extra')).toMatchObject({ success: false });
+    expect(service.decideCredentialSuggestion).not.toHaveBeenCalled();
+    expect(await handler(event, id, true)).toMatchObject({ success: true });
+    expect(service.decideCredentialSuggestion).toHaveBeenCalledExactlyOnceWith(id, true);
   });
 
   it('importa sólo desde el frame principal, sin rutas ni decisiones por IPC', async () => {

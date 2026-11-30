@@ -21,7 +21,7 @@ export interface BookmarkImportResult {
 
 const cancelledResult = (): BookmarkImportResult => ({ cancelled: true, imported: 0, updated: 0, skipped: 0, duplicates: 0, invalid: 0 });
 
-/** Selección y consentimiento nativos; el renderer sólo obtiene conteos. */
+/** La selección del archivo es nativa; el renderer sólo obtiene conteos. */
 export class BrowserBookmarkImporter {
   private busy = false;
 
@@ -30,7 +30,7 @@ export class BrowserBookmarkImporter {
     private readonly getContext: () => BookmarkImportContext,
   ) {}
 
-  async importFromDialog(): Promise<BookmarkImportResult> {
+  async importFromDialog(mode: 'skip' | 'update' = 'skip'): Promise<BookmarkImportResult> {
     if (this.busy) throw new BookmarkImportRejected('Ya hay una importación de marcadores en revisión.');
     const initial = { ...this.getContext() };
     const parent = initial.parent;
@@ -46,7 +46,7 @@ export class BrowserBookmarkImporter {
     this.busy = true;
     try {
       const selection = await dialog.showOpenDialog(parent, {
-        title: 'Seleccionar marcadores para revisar', properties: ['openFile'],
+        title: 'Seleccionar marcadores para importar', buttonLabel: 'Importar', properties: ['openFile'],
         filters: [{ name: 'Marcadores HTML', extensions: ['html', 'htm'] }],
       });
       assertCurrent();
@@ -56,27 +56,9 @@ export class BrowserBookmarkImporter {
       const prepared = await this.store.prepareImportHtml(html);
       assertCurrent();
       const summary = prepared.summary;
-      const counts = `${summary.newCount} nuevos; ${summary.duplicateCount} duplicados; ${summary.conflictCount} con cambios de título, carpeta o etiquetas; ${summary.invalidCount} inválidos.`;
       if (!summary.newCount && !summary.conflictCount) {
-        await dialog.showMessageBox(parent, {
-          type: 'info', title: 'Revisión de marcadores', message: 'No hay marcadores nuevos ni cambios por importar.',
-          detail: counts, buttons: ['Cerrar'], defaultId: 0, cancelId: 0, noLink: true,
-        });
-        assertCurrent();
         return { cancelled: false, imported: 0, updated: 0, skipped: summary.total, duplicates: summary.duplicateCount, invalid: summary.invalidCount };
       }
-      const decision = await dialog.showMessageBox(parent, {
-        type: 'question', title: 'Revisar importación de marcadores',
-        message: '¿Qué marcadores quieres importar?',
-        detail: `${counts}\n\nImportar sólo nuevos conserva todos tus marcadores actuales. Actualizar conflictos reemplaza únicamente título, carpeta y etiquetas de las URLs que ya existen. Las entradas inválidas y las repeticiones del archivo se omiten. No se importan historial ni contraseñas.`,
-        buttons: summary.conflictCount
-          ? ['Importar sólo nuevos', 'Cancelar', 'Actualizar conflictos e importar']
-          : ['Importar nuevos', 'Cancelar'],
-        defaultId: 1, cancelId: 1, noLink: true,
-      });
-      assertCurrent();
-      if (decision.response !== 0 && !(decision.response === 2 && summary.conflictCount)) return cancelledResult();
-      const mode = decision.response === 2 ? 'update' : 'skip';
       const result = await prepared.commit(mode, assertCurrent);
       assertCurrent();
       return { cancelled: false, ...result,

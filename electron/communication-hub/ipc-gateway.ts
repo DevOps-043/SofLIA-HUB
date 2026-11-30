@@ -1,5 +1,5 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { trustedAppCaller } from '../ipc/caller-authorization';
 import { getOrganizationContext } from '../main/organization-context';
 import { communicationOperation, withCommunicationOperation } from './operation-context';
 import { boundedJsonSnapshot } from '../../src/shared/bounded-json';
@@ -12,7 +12,6 @@ export function communicationGateway(key: object, windows: () => (BrowserWindow 
   let gateway = gateways.get(key); if (!gateway) { gateway = createGateway(windows); gateways.set(key, gateway); } return gateway;
 }
 function createGateway(windows: () => (BrowserWindow | null)[]) {
-  const confirm = nativeConfirmation('Autorizar cambio en comunicaciones');
   let active = 0;
   const run = async (channel: string, event: IpcMainInvokeEvent, action: () => Promise<unknown>) => {
       const caller = trustedAppCaller(event, windows), org = getOrganizationContext();
@@ -26,7 +25,7 @@ function createGateway(windows: () => (BrowserWindow | null)[]) {
         const actor = { userId: caller.userId, organizationId: org.organizationId };
         active++;
         try {
-          return await withCommunicationOperation({ actor, signal, assert, confirm: detail => confirm(caller.parent!, `Organización: ${org.organizationId || 'personal'}\n${detail}`, assert, signal) }, async () => {
+          return await withCommunicationOperation({ actor, signal, assert }, async () => {
             const result = await action(); assert(); const snapshot = boundedJsonSnapshot(result, limits.outputBytes, { depth: 16 });
             success = snapshot !== null && typeof snapshot === 'object' && !Array.isArray(snapshot) && snapshot.success === true; return snapshot;
           });

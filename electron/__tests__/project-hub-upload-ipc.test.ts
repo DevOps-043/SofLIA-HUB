@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,7 +34,7 @@ beforeEach(() => {
     auth.assertCurrent(); return approved ? { success: true, data: { requested: 1, prepared: 1, stored: 1, uploaded: 1 } } : { success: false, cancelled: true };
   });
   vi.mocked(dialog.showOpenDialog).mockResolvedValue({ canceled: false, filePaths: ['C:/ruta-ficticia/archivo.txt'] });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerProjectHubHandlers(service as unknown as ProjectHubApiService, () => win);
 });
 afterEach(() => { vi.restoreAllMocks(); resetAuthStateForTests(); });
@@ -51,11 +52,11 @@ describe('Selección y cancelación de archivos por IPC', () => {
   it('sólo pasan al servicio rutas del selector y el callback de aprobación main', async () => {
     const result = await invoke(input()); expect(result).toMatchObject({ success: true, data: { uploaded: 1 } });
     expect(service.uploadFiles.mock.calls[0][0]).toEqual({ workspaceId: ID, projectId: ID, paths: ['C:/ruta-ficticia/archivo.txt'] });
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce(); expect(JSON.stringify(result)).not.toContain('ruta-ficticia'); expect(sender.eventNames()).toEqual([]);
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(JSON.stringify(result)).not.toContain('ruta-ficticia'); expect(sender.eventNames()).toEqual([]);
   });
   it('cancelar selector no llama al servicio ni a confirmación', async () => {
     vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: true, filePaths: [] });
-    expect(await invoke(input())).toMatchObject({ cancelled: true }); expect(service.uploadFiles).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(await invoke(input())).toMatchObject({ cancelled: true }); expect(service.uploadFiles).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('cancelación coincide con operación/caller y mantiene bloqueo hasta cerrar picker', async () => {
     const picker = deferred<{ canceled: boolean; filePaths: string[] }>(); const started = deferred<void>();
@@ -83,11 +84,5 @@ describe('Selección y cancelación de archivos por IPC', () => {
     expect(await bridge.uploadFiles(input())).toMatchObject({ success: true }); expect(await bridge.cancelUpload({ operationId: OP })).toMatchObject({ success: true });
     expect(() => ipc.safeInvoke('project-hub:create-upload-intent', {})).toThrow();
   });
-  it('comparte exclusión de confirmación con las mutaciones de dominio', async () => {
-    const answer = deferred<{ response: number; checkboxChecked: boolean }>(); const started = deferred<void>();
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => { started.resolve(); return answer.promise; });
-    const pending = harness._getHandler('project-hub:create-task')(event, { workspaceId: ID, projectId: ID, task: { title: 'Tarea ficticia' } });
-    await started.promise; expect((await invoke(input())).success).toBe(false); expect(dialog.showMessageBox).toHaveBeenCalledOnce();
-    answer.resolve({ response: 0, checkboxChecked: false }); await pending; expect(service.createTask).not.toHaveBeenCalled();
-  });
+
 });

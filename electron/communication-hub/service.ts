@@ -5,7 +5,7 @@ import { normalizePhone } from '../iris/phone';
 import { normalizePhoneNumber, numbersMatch } from '../whatsapp/phone-utils';
 import { authorizeChannelTool, authorizeHubAdminAction, getCapabilitiesForRole, isOrgAdminRole } from './authorization';
 import { rankUsersByPhoneMatch } from './phone-match';
-import { assertCommunicationOperation, assertCommunicationPrincipal, communicationOperation, confirmCommunicationEffect, requireCommunicationOrganization, withoutCommunicationOperation } from './operation-context';
+import { assertCommunicationOperation, assertCommunicationPrincipal, communicationOperation, requireCommunicationOrganization, withoutCommunicationOperation } from './operation-context';
 import { COMMUNICATION_IPC_LIMITS as ipcLimits } from '../../src/shared/communication-hub-ipc';
 import { createLogger } from '../utils/logger';
 const log = createLogger('canales');
@@ -33,7 +33,6 @@ import type {
   ResolvedChannelPrincipal,
 } from './types';
 import type { TelegramConfigUpdates } from '../telegram/types';
-import { communicationConnectionPreview } from './ipc-contract';
 
 type CommunicationHubDeps = {
   waService: {
@@ -85,12 +84,11 @@ export class CommunicationHubService extends EventEmitter {
   }
 
   /** Administración del transporte físico: nunca aceptar un actor del renderer. */
-  async authorizeDeviceAction(provider: ChannelProvider, detail?: string): Promise<void> {
+  async authorizeDeviceAction(provider: ChannelProvider): Promise<void> {
     const op = communicationOperation(); if (!op) throw new Error('Falta contexto nativo de comunicación.');
     requireCommunicationOrganization();
     const principal = await this.resolvePrincipalForActor(op.actor, provider);
     if (!authorizeHubAdminAction(principal, 'administracion-dispositivo').allowed) throw new Error('Se requiere administración de comunicaciones.');
-    if (detail) await this.confirmForPrincipal(principal, `Administración del dispositivo compartido (${provider}):\n${detail}`);
     op.assert();
   }
 
@@ -123,9 +121,6 @@ export class CommunicationHubService extends EventEmitter {
     const principal = await this.resolvePrincipalForActor(actor, 'whatsapp');
     if (!principal.active || !principal.userId) return { success: false, error: 'No hay usuario activo para preferencias personales.' };
     if (typeof updates.telegramChatId === 'string' && updates.telegramChatId.trim()) {
-      const existing = this.ensureState().telegramIdentities[updates.telegramChatId.trim()];
-      if (communicationOperation() && existing && existing.userId !== principal.userId) throw new Error('Ese chat pertenece a otro usuario.');
-      await this.confirmForPrincipal(principal, `Vincular chat Telegram: ${updates.telegramChatId.trim()}`);
       assertCommunicationOperation();
       const current = this.ensureState().telegramIdentities[updates.telegramChatId.trim()];
       if (communicationOperation() && current && current.userId !== principal.userId) throw new Error('Ese chat pertenece a otro usuario.');
@@ -171,7 +166,6 @@ export class CommunicationHubService extends EventEmitter {
     this.recordAudit(principal, 'channels:update-org-connection', admin.allowed, { reason: admin.reason, metadata: { provider: update.provider } });
     if (!admin.allowed) return { success: false, error: admin.reason };
 
-    await this.confirmForPrincipal(principal, `Cambiar conexión ${update.provider}: ${communicationConnectionPreview(update)}`);
     assertCommunicationOperation();
     if (update.provider === 'telegram') {
       return communicationStatus(await withoutCommunicationOperation(() => this.deps.telegramService.updateConfig(update.updates || {}))) as Record<string, unknown>;
@@ -198,7 +192,6 @@ export class CommunicationHubService extends EventEmitter {
     const admin = authorizeHubAdminAction(principal, 'channels:update-policy');
     this.recordAudit(principal, 'channels:update-policy', admin.allowed, { reason: admin.reason, metadata: { updates } });
     if (!admin.allowed) return { success: false, error: admin.reason };
-    await this.confirmForPrincipal(principal, `Cambiar política de canales:\n${JSON.stringify(updates)}`);
     assertCommunicationOperation();
     const organizationId = this.requireOrganizationId(principal);
     const current = getOrCreateChannelPolicy(this.ensureState(), organizationId, principal.userId);
@@ -252,7 +245,6 @@ export class CommunicationHubService extends EventEmitter {
       metadata: { provider: request.provider, scope: request.scope },
     });
     if (!allowed) return { success: false, error: reason };
-    await this.confirmForPrincipal(principal, `Enviar por ${request.provider} a ${request.recipient}:\n${request.text}`);
     assertCommunicationOperation();
     if (request.provider === 'telegram') return withoutCommunicationOperation(() => this.deps.telegramService.sendMessage(request.recipient, request.text));
     await withoutCommunicationOperation(() => this.deps.waService.sendText(toWhatsAppJid(request.recipient), request.text));
@@ -271,7 +263,6 @@ export class CommunicationHubService extends EventEmitter {
       metadata: { scheduledAt: request.scheduledAt, provider: request.provider, scope: request.scope },
     });
     if (!admin.allowed) return { success: false, error: admin.reason || 'No tienes permisos para programar este mensaje.' };
-    await this.confirmForPrincipal(principal, `Programar por ${request.provider} a ${request.recipient}, ${request.scheduledAt}:\n${request.text}`);
     assertCommunicationOperation();
     const scheduled: ChannelScheduledMessage = {
       id: randomUUID(),
@@ -518,15 +509,6 @@ export class CommunicationHubService extends EventEmitter {
       node.visibility === 'personal' &&
       node.owner_user_id === principal.userId,
     );
-  }
-
-  private async confirmForPrincipal(principal: ResolvedChannelPrincipal, detail: string): Promise<void> {
-    await confirmCommunicationEffect(detail); assertCommunicationOperation();
-    const op = communicationOperation();
-    if (!op) return;
-    const current = await this.resolvePrincipalForActor(op.actor, principal.provider);
-    assertCommunicationOperation();
-    if (current.role !== principal.role || current.organizationId !== principal.organizationId) throw new Error('Los permisos cambiaron durante la aprobación.');
   }
 
   private recordAudit(

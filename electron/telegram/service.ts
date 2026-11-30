@@ -8,12 +8,14 @@ import type { TelegramConfigUpdates, TelegramDeps, TelegramRuntimeContext, Teleg
 export class TelegramService extends EventEmitter {
   private state: TelegramState = structuredClone(DEFAULT_TELEGRAM_STATE);
   private deps: TelegramDeps | null = null;
+  private configRevision = 0;
   private polling = false;
   private stopRequested = false;
 
   async init(deps: TelegramDeps): Promise<void> {
     this.deps = deps;
     this.state = loadTelegramState((state) => saveTelegramState(state));
+    this.configRevision++;
     await this.syncPollingState();
   }
 
@@ -23,6 +25,7 @@ export class TelegramService extends EventEmitter {
 
   async updateConfig(updates: TelegramConfigUpdates): Promise<Record<string, any>> {
     applyTelegramConfigUpdates(this.state, updates);
+    this.configRevision++;
     this.saveState();
     await this.syncPollingState();
     return this.getStatus();
@@ -30,7 +33,9 @@ export class TelegramService extends EventEmitter {
 
   async testConnection(): Promise<Record<string, any>> {
     ensureTelegramConfigured(this.state);
+    const revision = this.configRevision;
     const me = await this.callTelegram('getMe', {});
+    if (revision !== this.configRevision) throw new Error('La configuración de Telegram cambió durante la prueba.');
     this.state.botInfo = me.result;
     this.state.lastError = null;
     this.saveState();

@@ -49,10 +49,10 @@ export function WhatsAppSetup({ isOpen, onClose, apiKey, embedded = false }: Wha
         {!setup.isAvailable && <WhatsAppUnavailableState />}
         {showDisconnected && <WhatsAppDisconnectedState onConnect={setup.handleConnect} />}
         {showPairing && <WhatsAppPairingState connecting={setup.connecting} qr={setup.status.qr} />}
-        
+
         {setup.isAvailable && setup.status.connected && (
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            
+
             {/* Cabecera y Selector de Pestañas Balanceadas (Estilo Vercel/Linear) */}
             <div className="flex items-center justify-between border-b border-border pb-3 mb-6 select-none">
               <div className="flex items-center gap-6">
@@ -98,12 +98,12 @@ export function WhatsAppSetup({ isOpen, onClose, apiKey, embedded = false }: Wha
 
             {/* Renderizado de contenidos en una única columna espaciosa */}
             <div className="space-y-6 max-w-full">
-              
+
               {activeSubTab === 'security' && (
                 <div className="space-y-6 animate-in fade-in duration-200">
                   {/* Estado del Canal */}
                   <ConnectedChannelCard phoneNumber={setup.status.phoneNumber} onDisconnect={setup.handleDisconnect} />
-                  
+
                   {isOrgAdmin && (
                     <PersonalWhitelistCard
                       allowedNumbers={setup.status.allowedNumbers}
@@ -115,7 +115,7 @@ export function WhatsAppSetup({ isOpen, onClose, apiKey, embedded = false }: Wha
                       onWhitelistEnabledChange={setup.handleUpdateWhitelistEnabled}
                     />
                   )}
-                  
+
                   {isOrgAdmin && (
                     <GroupSupportCard
                       groupInput={setup.groupInput}
@@ -139,8 +139,7 @@ export function WhatsAppSetup({ isOpen, onClose, apiKey, embedded = false }: Wha
                       masterPermissions={setup.status.masterPermissions}
                       onMasterNumberInputChange={setup.setMasterNumberInput}
                       onSaveMasterNumber={setup.handleSaveMasterNumber}
-                      onToggleMasterPermission={setup.handleToggleMasterPermission}
-                      onTogglePermission={setup.handleToggleContactPermission}
+                      onSavePermissions={setup.handleSavePermissions}
                     />
                   )}
                 </div>

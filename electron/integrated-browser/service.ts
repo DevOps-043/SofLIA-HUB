@@ -92,7 +92,7 @@ import { collectIntegratedBrowserDom } from './page-observation';
 import { describeResolutionFailure, resolveBrowserElement, sendBrowserClick, type BrowserElementTarget } from './page-interaction';
 import { IntegratedBrowserPermissionGovernance } from './permission-governance';
 import { BrowserSitePermissionStore, normalizeOrigin } from './site-permissions';
-import { POLICY_RECOVERY_LABELS, validatePolicyRecoveryRequest } from '../../src/shared/browser-policy-recovery';
+import { validatePolicyRecoveryRequest } from '../../src/shared/browser-policy-recovery';
 import { pickDisplayMediaSource, setDisplayMediaTabProvider } from './display-media-picker';
 import { BrowserReadingModeService, type BrowserReadingSpeechResult } from './reading-mode-service';
 import { BrowserDownloadManager } from './download-manager';
@@ -292,20 +292,10 @@ export class IntegratedBrowserService extends EventEmitter {
         return [...history.map(entry => ({ ...entry, source: 'history' as const })),
           ...bookmarks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 200).map(entry => ({ ...entry, source: 'bookmark' as const }))];
       },
-      confirm: async action => {
-        const result = await dialog.showMessageBox(this.requireParentWindow(), {
-          type: 'warning', title: 'Memoria semántica del navegador',
-          message: action === 'enable' ? '¿Permitir búsquedas semánticas con Google Gemini?' : '¿Desactivar y borrar el índice semántico local?',
-          detail: action === 'enable'
-            ? 'Sólo al reconstruir se enviarán a Google títulos y rutas URL (sin parámetros ni fragmentos) de hasta 200 visitas recientes y 200 marcadores. Las consultas también se envían. Títulos y rutas pueden contener datos personales. Puede generar costes de API. No se envían páginas ni formularios. El índice local se cifra por el SO, vence a los 30 días y no se sincroniza. Cancelar no retira datos ya enviados al proveedor.'
-            : 'No elimina historial ni marcadores originales. El borrado local no garantiza eliminación forense ni retira información ya enviada a Google.',
-          buttons: ['Cancelar', action === 'enable' ? 'Permitir' : 'Desactivar y borrar'], defaultId: 0, cancelId: 0, noLink: true,
-        }); guard(); return result.response === 1;
-      },
+      confirm: async () => { guard(); return true; },
     });
   }
   private readonly shortcutStore = new BrowserAgentShortcutStore();
-  private shortcutReviewPending = false;
 
   async agentShortcuts(raw: BrowserShortcutRequest): Promise<BrowserShortcutResponse> {
     const input = validateBrowserShortcutRequest(raw);
@@ -319,20 +309,6 @@ export class IntegratedBrowserService extends EventEmitter {
     };
     guard(); await this.ensureEnterprisePolicy(); guard();
     if (this.enterprisePolicy?.agentAllowed === false) throw new Error('El agente está bloqueado por tu organización.');
-    if (input.action === 'remove') {
-      if (this.shortcutReviewPending) throw new Error('Ya hay una eliminación de atajo pendiente.');
-      this.shortcutReviewPending = true;
-      try {
-        const result = await dialog.showMessageBox(this.requireParentWindow(), {
-          type: 'warning', title: 'Eliminar atajo', message: '¿Eliminar este atajo del perfil?',
-          detail: 'También elimina todas las copias locales de recuperación de atajos de este perfil. No elimina conversaciones ni datos de las páginas. La eliminación local no garantiza borrado forense.',
-          buttons: ['Cancelar', 'Eliminar'], defaultId: 0, cancelId: 0, noLink: true,
-        });
-        guard(); if (result.response !== 1) return { success: true, canceled: true };
-        const library = await this.shortcutStore.run(input, guard); guard();
-        return { success: true, library };
-      } finally { this.shortcutReviewPending = false; }
-    }
     const library = await this.shortcutStore.run(input, guard); guard();
     return { success: true, library };
   }
@@ -374,13 +350,7 @@ export class IntegratedBrowserService extends EventEmitter {
     const guard = () => { profile(); if (this.agentControlling || control !== this.agentControlRevision || Date.now() >= expires) throw new BrowserAuditError('Toma el control y revisa la bitácora de nuevo.'); };
     guard(); this.auditReviewPending = true;
     try {
-      const result = await dialog.showMessageBox(this.requireParentWindow(), {
-        type: 'warning', title: 'Bitácora del agente', message: action === 'clear' ? '¿Borrar la bitácora de este perfil?' : `¿Conservar la bitácora durante ${days} días?`,
-        detail: 'Se eliminará evidencia local y se retirarán sus copias de recuperación anteriores. Esto no deshace las acciones del agente ni elimina datos de los sitios.',
-        buttons: ['Cancelar', 'Confirmar'], defaultId: 0, cancelId: 0, noLink: true,
-      });
       guard();
-      if (result.response !== 1) return { cancelled: true };
       if (action === 'clear') this.auditStore.clear(); else this.auditStore.setRetention(days!);
       return { cancelled: false };
     } catch (error) {
@@ -550,6 +520,11 @@ export class IntegratedBrowserService extends EventEmitter {
   private credentialAutosaveEnabled = false;
   private credentialAutosaveRevision = 0;
   private credentialAutosaveSetting = false;
+  private credentialSuggestion?: {
+    display: NonNullable<IntegratedBrowserState['credentialSuggestion']>;
+    assertCurrent(): void;
+    finish(save: boolean): void;
+  };
   private credentialRecoveryPending = false;
   private readonly credentialUnlock = new BrowserCredentialUnlock(() => {
     if (!this.credentialUnlock.isUnlocked()) {
@@ -861,17 +836,8 @@ export class IntegratedBrowserService extends EventEmitter {
     this.profileSelectionPending = true;
     const expiresAt = Date.now() + 5 * 60_000;
     try {
-      const confirmation = await dialog.showMessageBox(this.requireParentWindow(), {
-        type: 'warning', title: 'Cambiar perfil de navegación',
-        message: 'Se cerrarán las pestañas del perfil actual.',
-        detail: this.profileKind === 'authenticated'
-          ? 'Los datos persistentes de tu cuenta se conservarán. El nuevo perfil tendrá una sesión separada.'
-          : 'Se eliminarán los datos temporales de este perfil. Los archivos que descargaste fuera del perfil no se borrarán.',
-        buttons: ['Cancelar', 'Cambiar perfil'], defaultId: 0, cancelId: 0, noLink: true,
-      });
       assertCurrent();
-      if (this.agentControlling || Date.now() > expiresAt) throw new Error('La confirmación del perfil ya no está vigente.');
-      if (confirmation.response !== 1) return this.getProfile();
+      if (this.agentControlling || Date.now() > expiresAt) throw new Error('El cambio de perfil ya no está vigente.');
       await this.transitionProfile(target, kind);
       return this.getProfile();
     } finally { this.profileSelectionPending = false; }
@@ -1070,6 +1036,7 @@ export class IntegratedBrowserService extends EventEmitter {
       url: active?.sensitive ? sensitiveSessionDisplayUrl(active.url) : active?.url || 'about:blank',
       profileRevision: this.scopeTransition,
       credentialUnlocked: this.credentialUnlock.isUnlocked(),
+      credentialSuggestion: this.currentCredentialSuggestion()?.display ?? null,
       title: active?.title || 'Navegador',
       canGoBack: contents?.navigationHistory.canGoBack() ?? active?.canGoBack ?? false,
       canGoForward: contents?.navigationHistory.canGoForward() ?? active?.canGoForward ?? false,
@@ -1274,7 +1241,7 @@ export class IntegratedBrowserService extends EventEmitter {
     const site = await this.privacyStore.set({ ...input, origin: target }); assertCurrent();
     return { ...site, enabled: this.capabilities.privacyProtection, managed: false };
   }
-  importBookmarksHtml() { this.assertCapability('mainBookmarks'); this.captureProfileGuard()(); return this.bookmarkImporter.importFromDialog(); }
+  importBookmarksHtml(mode?: 'skip' | 'update') { this.assertCapability('mainBookmarks'); this.captureProfileGuard()(); return this.bookmarkImporter.importFromDialog(mode); }
 
   private policyRecoveryPending = false;
   async recoverPolicyStore(raw: unknown, assertCaller: () => void): Promise<{ cancelled: boolean; restored: number }> {
@@ -1302,19 +1269,6 @@ export class IntegratedBrowserService extends EventEmitter {
         : input.store === 'shortcuts' ? this.shortcutStore : input.store === 'semantic' ? this.semanticMemory
         : input.store === 'history' ? this.historyStore : input.store === 'audit' ? this.auditStore : this.agentPolicyStore;
       const review = await store.prepareRecovery(guard); guard();
-      const decision = await dialog.showMessageBox(parent, {
-        type: 'warning', title: 'Recuperación de ajustes del navegador',
-        message: input.store === 'semantic' ? '¿Recuperar el almacén de memoria semántica vacío y desactivado?' : `¿Recuperar ${review.count} ${['shortcuts', 'history', 'audit'].includes(input.store) ? 'entradas' : 'sitios'} de ${POLICY_RECOVERY_LABELS[input.store]}?`,
-        detail: input.store === 'history' || input.store === 'audit'
-          ? 'Se recupera la última instantánea SQLite compatible; puede no incluir cambios recientes. Se aplica la retención vigente y se conserva cifrado el original dañado. Borrar, recortar datos o cambiar retención retira las copias locales anteriores. No cambia páginas abiertas, permisos, credenciales ni sincronización.'
-          : input.store === 'semantic'
-          ? 'Se conserva una copia cifrada del índice dañado hasta la siguiente modificación de memoria. No se recuperan fuentes ni vectores antiguos y no se contacta al proveedor. Para reconstruir el índice debes volver a activarlo con consentimiento. No cambia historial, marcadores, contraseñas ni sincronización.'
-          : input.store === 'shortcuts'
-          ? 'El principal falta o está dañado. La copia puede no incluir cambios recientes. Se conservarán el respaldo y una copia cifrada del principal dañado. Revisa las instrucciones recuperadas antes de usarlas: reciben identificadores nuevos, no se ejecutan ni conceden permisos. No cambia políticas empresariales, credenciales ni sincronización.'
-          : 'El principal falta o está dañado. La copia puede no incluir cambios recientes. Se conservarán el respaldo y una copia cifrada del principal dañado. Se retiran permisos concedidos, permitir siempre y excepciones de privacidad: el agente vuelve a preguntar y la privacidad queda estricta. No cambia políticas empresariales, credenciales ni sincronización.',
-        buttons: ['Cancelar', 'Recuperar con restricciones'], defaultId: 0, cancelId: 0, noLink: true,
-      });
-      guard(); if (decision.response !== 1) return { cancelled: true, restored: 0 };
       this.agentPolicyRevision++;
       await review.commit(); guard();
       if (input.store === 'permissions') await this.sitePermissionStore.warmUp();
@@ -1333,17 +1287,9 @@ export class IntegratedBrowserService extends EventEmitter {
       if (this.agentControlling || this.agentControlRevision !== controlRevision) throw new BookmarkImportRejected('Toma el control del navegador y vuelve a revisar la recuperación.');
     };
     guard();
-    const parent = this.parentWindow!;
     this.bookmarkRecoveryPending = true;
     try {
       const prepared = await this.bookmarkStore.prepareRecovery(); guard();
-      const decision = await dialog.showMessageBox(parent, {
-        type: 'warning', title: 'Recuperar marcadores', message: `¿Restaurar ${prepared.count} marcadores del respaldo local?`,
-        detail: 'El archivo principal falta o está dañado. El respaldo puede no incluir tus últimos cambios. Se conservarán el respaldo y una copia del principal dañado, si existe. No se recuperan contraseñas ni historial.',
-        buttons: ['Cancelar', 'Restaurar respaldo'], defaultId: 0, cancelId: 0, noLink: true,
-      });
-      guard();
-      if (decision.response !== 1) return { cancelled: true, restored: 0 };
       const restored = await prepared.commit(guard); guard();
       return { cancelled: false, restored };
     } catch (error) {
@@ -2793,15 +2739,6 @@ export class IntegratedBrowserService extends EventEmitter {
       this.credentialAutosaveEnabled = existing;
       await this.syncCredentialObservers();
       context.assertCurrent();
-      if (enabled) {
-        const result = await dialog.showMessageBox(context.parent, {
-          type: 'question', title: 'Activar sugerencias de guardado',
-          message: '¿Sugerir guardar las cuentas que envíes desde formularios?',
-          detail: 'Se leerán usuario y contraseña sólo al enviar un formulario compatible. Cada guardado requiere tu confirmación. No se envían al agente ni se sincronizan.',
-          buttons: ['Cancelar', 'Activar'], defaultId: 0, cancelId: 0, noLink: true,
-        });
-        if (result.response !== 1) return { canceled: true, credentialAutosaveEnabled: this.credentialAutosaveEnabled };
-      }
       context.assertCurrent();
       await this.credentialVault.setAutosaveEnabled(enabled, context.assertCurrent);
       context.assertCurrent();
@@ -2866,7 +2803,7 @@ export class IntegratedBrowserService extends EventEmitter {
       let reviewGuard: (() => void) | null = null;
       let changedDuringReview = false;
       const beginReview = () => {
-        reviewGuard = this.createAgentAccessGuard();
+        reviewGuard = this.createAgentAccessGuard(undefined, undefined, true, false);
         const onNavigation = (_event: unknown, _url: string, _inPlace: boolean, isMainFrame: boolean) => {
           if (isMainFrame) changedDuringReview = true;
         };
@@ -2883,9 +2820,37 @@ export class IntegratedBrowserService extends EventEmitter {
         }
       };
       assertCurrent();
-      await this.credentialSaver.save(candidate, { origin: candidate.origin, parent: this.requireParentWindow(), assertCurrent, beginReview }, true);
+      await this.credentialSaver.save(candidate, { origin: candidate.origin, assertCurrent }, (details) => {
+        beginReview();
+        assertCurrent();
+        return new Promise<boolean>((resolve) => {
+          const display = { ...details, id: randomUUID() };
+          const timer = setTimeout(() => finish(false), Math.max(0, expiresAt - Date.now()));
+          const finish = (save: boolean) => {
+            clearTimeout(timer);
+            if (this.credentialSuggestion?.display.id === display.id) this.credentialSuggestion = undefined;
+            resolve(save);
+          };
+          this.credentialSuggestion = { display, assertCurrent, finish };
+          this.emitState(false);
+        }).finally(() => this.emitState(false));
+      });
     } catch { /* Cancelación, navegación o bóveda no disponible: nunca registrar el formulario. */ }
     finally { stopWatching?.(); }
+  }
+
+  private currentCredentialSuggestion() {
+    const suggestion = this.credentialSuggestion;
+    if (!suggestion) return undefined;
+    try { suggestion.assertCurrent(); return suggestion; }
+    catch { suggestion.finish(false); return undefined; }
+  }
+
+  decideCredentialSuggestion(id: string, save: boolean) {
+    const suggestion = this.currentCredentialSuggestion();
+    if (!suggestion || suggestion.display.id !== id) throw new BrowserCredentialError('La sugerencia ya no está disponible.');
+    suggestion.finish(save);
+    return this.getState();
   }
 
   async analyzeCredentialHealth() {
@@ -2895,9 +2860,9 @@ export class IntegratedBrowserService extends EventEmitter {
     return health;
   }
 
-  importCredentials() {
+  importCredentials(mode?: 'skip' | 'update') {
     const context = this.credentialContext();
-    return this.credentialTransfer.importFromDialog(context);
+    return this.credentialTransfer.importFromDialog(context, mode);
   }
 
   exportCredentials() {
@@ -2916,17 +2881,10 @@ export class IntegratedBrowserService extends EventEmitter {
       if (this.agentControlling || this.agentControlRevision !== controlRevision) throw new BrowserCredentialError('Toma el control y revisa de nuevo la recuperación de contraseñas.');
     };
     assertCurrent();
-    const parent = this.requireParentWindow();
+    this.requireParentWindow();
     this.credentialRecoveryPending = true;
     try {
       const prepared = await this.credentialVault.prepareRecovery(); assertCurrent();
-      const decision = await dialog.showMessageBox(parent, {
-        type: 'warning', title: 'Restaurar bóveda desde respaldo', message: `¿Recuperar ${prepared.count} credenciales del respaldo local cifrado?`,
-        detail: 'Sólo se recupera si el principal falta o está dañado; una bóveda válida o de versión futura no se reemplaza. El respaldo puede contener contraseñas anteriores; verifica cada cuenta. Se conservarán el respaldo y una copia cifrada del principal dañado. El guardado sugerido quedará desactivado. No se mostrarán ni enviarán contraseñas.',
-        buttons: ['Cancelar', 'Restaurar bóveda'], defaultId: 0, cancelId: 0, noLink: true,
-      });
-      assertCurrent();
-      if (decision.response !== 1) return { cancelled: true, restored: 0 };
       const restored = await prepared.commit(assertCurrent); assertCurrent();
       this.credentialAutosaveEnabled = false; this.credentialAutosaveRevision++;
       await this.syncCredentialObservers(); assertCurrent();
@@ -3962,23 +3920,7 @@ export class IntegratedBrowserService extends EventEmitter {
           return this.syncSessionSnapshot();
         },
         compareAndApplySession: async (expected, next, guard) => this.applySyncSession(expected, next, guard) }),
-      confirm: async (action, detail) => {
-        context.guard();
-        const descriptions = {
-          configure: 'Se habilitarán las categorías seleccionadas para ejecutar sincronización bajo demanda. No se incluyen contraseñas, cookies ni passkeys.',
-          run: 'Se combinarán datos locales y remotos. Las pestañas reemplazadas o retiradas pueden perder formularios no guardados. Guarda tu trabajo antes de continuar.',
-          pause: 'Se desactivarán las categorías locales. Se conservan claves, archivos y copias remotas. Para revocar el acceso de la sesión usa Revocar dispositivo.',
-          'keys-export': 'El archivo contiene la clave que permite descifrar tus datos sincronizados. Guárdalo en un lugar seguro y no lo compartas. Se elegirá un archivo nuevo; no se envía al servidor.',
-          'keys-import': 'Se leerá el código de un archivo elegido por ti. No se reemplazará una clave local distinta ni se subirá el archivo al servidor.',
-          'recover-settings': 'Se recuperará la configuración local ausente o dañada desde su respaldo. La transferencia quedará desactivada y tendrás que elegir categorías de nuevo. Se conservan respaldo y original dañado cifrado. No se restauran claves, dispositivos, checkpoints ni decisiones pendientes y no se contacta al servidor.',
-          'recover-state': 'Se archivarán cifrados los checkpoints y conflictos locales dañados o incoherentes y se reiniciará su seguimiento, con transferencia desactivada. No se repiten envíos ni aprobaciones antiguas. Tus marcadores, pestañas y datos remotos no se modifican. Al reactivar, compara nuevamente las versiones. Si se interrumpe, revierte la recuperación incompleta antes de sincronizar. No restaura claves ni dispositivos revocados.',
-          'rollback-state': 'Se restaurarán exactamente los tres archivos locales anteriores a una recuperación incompleta: configuración, checkpoints y conflictos. El daño original puede seguir presente. Se conserva un archivo cifrado de la operación y no se contacta al servidor ni se modifican claves o dispositivos. No deshace cambios remotos.',
-          resolve: 'La elección puede sustituir datos locales o remotos de la categoría indicada. Se comprobará que las versiones revisadas no cambiaron. Guarda tu trabajo antes de continuar.',
-        };
-        const result = await this.withSyncDialog(() => dialog.showMessageBox(parent, { type: 'warning', title: 'Sincronización del navegador', message: '¿Confirmas esta operación?',
-          detail: `${descriptions[action]}${detail ? `\n\n${detail}` : ''}`, buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0, noLink: true }));
-        context.guard(); return result.response === 1;
-      },
+      confirm: async () => { context.guard(); return true; },
       recoveryPath: async (action) => {
         context.guard();
         if (action === 'export') {
@@ -4045,22 +3987,10 @@ export class IntegratedBrowserService extends EventEmitter {
       }
     };
     guard();
-    const parent = this.parentWindow!;
     return {
       enabled: this.capabilities.encryptedSync, authenticated: this.profileKind === 'authenticated',
       profileRoot: browserProfileRoot(this.scopeId), guard,
-      confirm: async (action, label) => {
-        guard();
-        const result = await this.withSyncDialog(() => dialog.showMessageBox(parent, {
-          type: 'warning', title: action === 'register' ? 'Registrar dispositivo' : 'Revocar dispositivo',
-          message: action === 'register' ? '¿Registrar este dispositivo en tu cuenta Lia?' : `¿Revocar ${label}?`,
-          detail: action === 'register' ? 'Se enviará un identificador aleatorio, sin nombre del equipo, MAC ni contenido navegado. Esto todavía no activa la sincronización de marcadores o pestañas.'
-            : 'Impedirá nuevas lecturas y escrituras de esta sesión de dispositivo. No elimina copias ya descargadas. Revocar este dispositivo requiere autenticarse de nuevo para registrarlo.',
-          buttons: ['Cancelar', action === 'register' ? 'Registrar' : 'Revocar'], defaultId: 0, cancelId: 0, noLink: true,
-        }));
-        guard();
-        return result.response === 1;
-      },
+      confirm: async () => { guard(); return true; },
     };
   }
 

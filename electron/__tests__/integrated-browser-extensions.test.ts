@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserWindow, dialog } from 'electron';
 import fs from 'node:fs/promises';
@@ -173,7 +174,7 @@ describe('administracion de extensiones del navegador', () => {
       hostPermissions: expect.arrayContaining(['https://api.example/*', 'https://optional.example/*', 'https://app.example/*']),
     });
     expect(prepared.preview).not.toHaveProperty('sourceRoot');
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
 
     const result = await manager.confirmInstall(prepared.preview!.token, window.webContents.session);
 
@@ -192,7 +193,7 @@ describe('administracion de extensiones del navegador', () => {
     const manager = new BrowserExtensionManager(managedRoot);
 
     await expect(manager.prepareFromDialog(window)).rejects.toThrow(/permiso bloqueado debugger/i);
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
   });
 
   it('rechaza confirmar una seleccion inexistente o con token distinto', async () => {

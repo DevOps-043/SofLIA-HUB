@@ -1,8 +1,9 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { exposeProjectHubApi } from '../preload/project-hub-api';
 import { createSafeIpc } from '../preload/safe-ipc';
 import { ALLOWED_IPC_CHANNELS } from '../preload/channels';
@@ -25,7 +26,7 @@ beforeEach(() => {
   const event = { sender, senderFrame: sender.mainFrame } as unknown as IpcMainInvokeEvent;
   const win = { webContents: sender, isDestroyed: () => false } as unknown as BrowserWindow;
   registerProjectHubHandlers(service as unknown as ProjectHubApiService, () => win);
-  vi.mocked(dialog.showMessageBox).mockClear().mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockClear().mockResolvedValue({ response: 1, checkboxChecked: false });
   invoke = vi.fn((channel: string, ...args: unknown[]) => harness._getHandler(channel)(event, ...args));
   const ipc = createSafeIpc({ invoke, send: vi.fn(), on: vi.fn(), off: vi.fn(), removeAllListeners: vi.fn() });
   exposeProjectHubApi({ exposeInMainWorld: (key, value) => {
@@ -51,19 +52,19 @@ describe('Preload/allowlist/handler Project Hub reales con servicio doble', () =
 });
 
 describe('Wrapper renderer integrado con las cuatro capas', () => {
-  it('transporta inicio, fase y recursos mediante el canal existente y conserva la confirmación nativa', async () => {
+  it('transporta inicio, fase y recursos mediante el canal existente sin otra confirmación', async () => {
     const task = { title: 'Preparar lanzamiento', status_stage: 'in_progress' as const, started_at: '2026-11-01T00:00:00Z', external_links: [{ type: 'photo' as const, name: 'Referencia visual', url: 'https://example.test/foto.png' }] };
     expect(await projectHubApi.createTask(IPC_ID, IPC_ID, task)).toMatchObject({ success: true });
     expect(invoke.mock.calls[0]).toEqual(['project-hub:create-task', { workspaceId: IPC_ID, projectId: IPC_ID, task }]);
     expect(service.createTask).toHaveBeenCalledWith({ workspaceId: IPC_ID, projectId: IPC_ID, task }, expect.objectContaining({ userId: 'usuario-ficticio' }));
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce();
+    expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('rechaza recursos malformados o excesivos antes de confirmar y llamar al servicio', async () => {
     const link = { type: 'document' as const, name: 'Guía', url: 'https://example.test/guia' };
     for (const external_links of [[{ ...link, url: 'sin-url' }], Array.from({ length: 51 }, () => link)]) {
       expect(await projectHubApi.createTask(IPC_ID, IPC_ID, { title: 'Tarea', external_links })).toMatchObject({ success: false });
     }
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(service.createTask).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.createTask).not.toHaveBeenCalled();
   });
   it('conserva status y creación de proyecto sin publicar contexto main al renderer', async () => {
     expect(await projectHubApi.status()).toMatchObject({ success: true });
@@ -76,7 +77,7 @@ describe('Wrapper renderer integrado con las cuatro capas', () => {
     expect(invoke.mock.calls[0][0]).toBe('project-hub:update-task'); expect(service.updateTask).toHaveBeenCalledOnce();
   });
   it('conserva cancelación e incertidumbre sin reinterpretar el sobre IPC', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    service.createProject.mockResolvedValueOnce({ success: false, cancelled: true });
     expect(await projectHubApi.createProject(IPC_ID, { name: 'Proyecto ficticio' })).toMatchObject({ cancelled: true });
     service.createProject.mockResolvedValueOnce({ success: false, code: 'TIMEOUT', error: 'Respuesta no confirmada.' });
     expect(await projectHubApi.createProject(IPC_ID, { name: 'Proyecto ficticio' })).toMatchObject({ uncertain: true, recoveryRequired: true });

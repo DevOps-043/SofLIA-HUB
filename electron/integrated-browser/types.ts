@@ -106,6 +106,7 @@ export interface IntegratedBrowserState {
   /** Invalida paneles locales sin revelar la identidad del perfil. */
   profileRevision?: number;
   credentialUnlocked?: boolean;
+  credentialSuggestion?: { id: string; origin: string; updating: boolean } | null;
   url: string;
   title: string;
   canGoBack: boolean;

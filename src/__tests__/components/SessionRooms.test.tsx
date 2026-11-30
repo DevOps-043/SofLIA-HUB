@@ -70,16 +70,15 @@ describe('panel y espacio de salas', () => {
     fireEvent.click(screen.getByRole('button', { name: `Visitar ${snapshot.state.rooms[0].name}` }));
     await screen.findByText(/No se confirmó el cambio de sala/); expect(visit).toHaveBeenCalledOnce();
   });
-  it('renombra y exige cierre explícito conservando la actividad', async () => {
+  it('renombra y cierra las salas desde su control sin perder la actividad', async () => {
     openRooms(); render(<Harness reactive><InstructorRoomPanel onReturn={vi.fn()} /></Harness>);
     fireEvent.click(screen.getByRole('button', { name: 'Renombrar Sala 1' }));
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Equipo norte' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar nombre' }));
     await screen.findByRole('heading', { name: 'Equipo norte' });
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar salas' }));
-    expect(send).not.toHaveBeenCalledWith({ type: 'close_rooms' });
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar salas y reunir al grupo' }));
     await screen.findByRole('button', { name: 'Abrir salas de trabajo' });
+    expect(send).toHaveBeenCalledWith({ type: 'close_rooms' });
     expect(screen.getByLabelText('Actividad de las salas')).toHaveTextContent('Diseña una solución');
   });
   it('muestra instrucciones, integrantes y entrega personal conservando borrador al reintentar', async () => {

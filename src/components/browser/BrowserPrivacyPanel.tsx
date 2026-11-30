@@ -7,7 +7,6 @@ import {
   type BrowserPrivacyCategory,
   type BrowserPrivacySiteState,
 } from '../../services/integrated-browser-service';
-import { BrowserConfirmDialog } from './BrowserDialog';
 
 interface CategoryMeta {
   id: BrowsingDataCategory;
@@ -77,7 +76,6 @@ const PRIVACY_EXCEPTIONS: Array<{ id: Exclude<BrowserPrivacyCategory, 'malware'>
 export function BrowserPrivacyPanel() {
   const [selected, setSelected] = useState<BrowsingDataCategory[]>(['historial', 'cookies', 'cache']);
   const [range, setRange] = useState<BrowsingDataRange>('todo');
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<BrowsingDataSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +110,6 @@ export function BrowserPrivacyPanel() {
       const response = await integratedBrowserService.clearBrowsingData({ categories: selected, range });
       if (response.success && response.summary) {
         setSummary(response.summary);
-        setConfirming(false);
       } else {
         setError(response.error || 'No se pudieron borrar los datos.');
       }
@@ -230,24 +227,13 @@ export function BrowserPrivacyPanel() {
         <button
           type="button"
           className="soflia-browser-button min-h-9 border-danger/20 bg-danger/[0.06] px-3 text-danger"
-          onClick={() => setConfirming(true)}
+          onClick={() => void run()}
           disabled={selected.length === 0 || busy}
         >
           Borrar datos
         </button>
       </div>
 
-      {confirming && (
-        <BrowserConfirmDialog
-          title="Borrar datos de navegación"
-          description={describeConfirmation(selected, range)}
-          detail={`No se puede deshacer. Marcadores, extensiones y los perfiles de otras cuentas no se tocan.${selected.includes('historial') ? ' El respaldo del historial antiguo se elimina completo, sin acotar al intervalo.' : ''}`}
-          confirmLabel="Borrar datos"
-          busy={busy}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => void run()}
-        />
-      )}
     </div>
   );
 }
@@ -274,10 +260,4 @@ function describeResult(result: BrowsingDataSummary['results'][number]): string 
     ? `${result.removed} ${result.removed === 1 ? 'elemento' : 'elementos'}`
     : 'borrado';
   return result.ignoredRange ? `${detail}, sin acotar al intervalo` : detail;
-}
-
-function describeConfirmation(selected: BrowsingDataCategory[], range: BrowsingDataRange): string {
-  const labels = selected.map((id) => CATEGORY_LABELS[id].toLocaleLowerCase()).join(', ');
-  const rangeLabel = RANGES.find((item) => item.id === range)?.label.toLocaleLowerCase() ?? 'desde siempre';
-  return `Se borrará ${labels} de este perfil (${rangeLabel}).`;
 }

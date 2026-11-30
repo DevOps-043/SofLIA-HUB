@@ -1,12 +1,13 @@
+import { captureAgentReview } from '../computer-use/agent-review';
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { gmailApplyOptionsSchema, gmailPlanIdSchema, gmailPreviewOptionsSchema } from '../../src/shared/gmail-organization';
 import { GMAIL_PLAN_FAILURE } from './plan-context';
 import type { GmailService } from './service';
 import type { GmailPlanAuthorization } from './plan-context';
 
 export function registerGmailPlanHandlers(service: GmailService, windows: () => (BrowserWindow | null)[]): void {
-  const confirm = nativeConfirmation('Confirmar organización de Gmail');
+  const confirm = inAppConfirmation('Confirmar organización de Gmail');
   type Channel = 'gmail:preview-organization' | 'gmail:apply-organization-plan' | 'gmail:undo-organization-plan';
   const failure = (channel: Channel) => channel === 'gmail:preview-organization' ? { success: false, error: GMAIL_PLAN_FAILURE }
     : channel === 'gmail:apply-organization-plan'
@@ -20,9 +21,7 @@ export function registerGmailPlanHandlers(service: GmailService, windows: () => 
         caller.assert();
         if (!caller.parent || !caller.userId) throw new Error('context_invalid');
         const authorization: GmailPlanAuthorization = {
-          userId: caller.userId, assertCurrent: caller.assert,
-          signal: caller.signal,
-          approve: (detail, assert) => confirm(caller.parent!, detail, assert, caller.signal),
+          userId: caller.userId, ...await captureAgentReview({ ...caller, parent: caller.parent }, confirm)
         };
         const result = await operation(args, authorization, () => { invoked = true; });
         caller.assert(); return result;

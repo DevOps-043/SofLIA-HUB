@@ -11,7 +11,7 @@ app.whenReady().then(async () => {
   const { registerPythonToolsHandlers } = require('./electron/python-tools-handlers');
   const { PythonPrivacyStore } = require('./electron/python/privacy-store');
   const store = new PythonPrivacyStore(() => path.join(__dirname, 'profile/privacy-config.json'));
-  const checks = []; let parses = 0, accept = false, release, entered;
+  const checks = []; let parses = 0, release, entered;
   const original = path.join(__dirname, 'ficticio.pdf'); fs.writeFileSync(original, '%PDF-1.7\ncontenido ficticio');
   const runtime = { getPrivacyConfig: () => store.get(), setPrivacyConfig: value => store.set(value), capturePrivacyContext: () => store.capture(), stop: async () => {},
     getStatus: () => ({ available: false, running: false, privacy: store.get(), lastError: 'ruta-privada', privatePath: 'no-publicar' }),
@@ -19,9 +19,10 @@ app.whenReady().then(async () => {
     redactText: async () => ({ success: true, data: { redacted: '[EMAIL]', entities: [], redactedCount: 0, engine: 'soflia-regex-mx' } }),
     releaseDocumentCopy: async remove => { await remove(); return true; } };
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [original] });
-  dialog.showMessageBox = async (_parent, options) => { assert.equal(options.defaultId, 0); assert.equal(options.cancelId, 0); return { response: accept ? 1 : 0, checkboxChecked: false }; };
-  const make = () => new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'dist/preload.cjs') } });
+  dialog.showMessageBox = () => assert.fail('Se intentó abrir un cuadro nativo.');
+  const make = () => new BrowserWindow({ show: false, opacity: 0, skipTaskbar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'dist/preload.cjs') } });
   window = make(); other = make(); await Promise.all([window.loadFile(path.join(__dirname, 'dist/index.html')), other.loadFile(path.join(__dirname, 'dist/index.html'))]);
+  window.showInactive();
   const registration = registerPythonToolsHandlers(runtime, () => window);
   const invoke = expression => window.webContents.executeJavaScript(expression);
   assert.equal((await invoke('window.pythonTools.getStatus()')).success, false); checks.push('sin-sesion-denegado');
@@ -34,13 +35,16 @@ app.whenReady().then(async () => {
   assert.equal((await invoke('window.pythonTools.redactText("correo ficticio")')).success, true);
   assert.equal((await invoke('window.pythonTools.getPrivacyConfig()')).success, true); checks.push('cinco-metodos-preload-ipc');
   assert.equal((await invoke('window.pythonTools.setPrivacyConfig({redactDocuments:true})')).success, true);
-  assert.equal((await invoke('window.pythonTools.setPrivacyConfig({redactDocuments:false})')).cancelled, true); assert.equal(store.get().redactDocuments, true); checks.push('cancelar-desactivacion-no-escribe');
-  accept = true; assert.equal((await invoke('window.pythonTools.setPrivacyConfig({redactDocuments:false})')).success, true); checks.push('confirmacion-nativa-simulada');
+  assert.equal((await invoke('window.pythonTools.setPrivacyConfig({redactDocuments:false})')).success, true);
+  assert.equal(store.get().redactDocuments, false);
+  assert.ok(!window.contentView.children.some(child => child.webContents?.getURL().startsWith('data:text/html')));
+  assert.equal(BrowserWindow.getAllWindows().length, 2);
+  checks.push('cambio-directo-sin-ventana-o-franja');
   const started = new Promise(resolve => { entered = resolve; }); const pending = invoke('window.pythonTools.parseDocument()'); await started;
   setAuthState({ authenticated: true, userId: 'qa-B' }); setAuthState({ authenticated: true, userId: 'qa-A' }); release(); assert.equal((await pending).success, false); checks.push('sesion-aba-descarta-lectura');
   await window.loadFile(path.join(__dirname, 'dist/other.html')); assert.equal((await invoke('window.pythonTools.getStatus()')).success, false); checks.push('documento-ajeno-denegado');
   assert.ok(!Object.keys(require.cache).some(file => /(?:sofia-session|dotenv|python-tools-service|python-runtime-service)/i.test(file)));
   registration.dispose(); fs.writeFileSync(path.join(__dirname, 'report.json'), JSON.stringify({ status: 'passed', electron: process.versions.electron, checks,
-    nativeIpc: true, serviceSimulated: true, dialogSimulated: true, profileIsolated: true, realUserDocumentsUsed: false, realCredentialsUsed: false, networkBlocked: true }, null, 2));
+    nativeIpc: true, serviceSimulated: true, inAppReview: false, profileIsolated: true, realUserDocumentsUsed: false, realCredentialsUsed: false, networkBlocked: true }, null, 2));
   window.destroy(); other.destroy(); app.exit(0);
 }).catch(error => { console.error('[Documentos IPC nativo] Falló:', error.message); window?.destroy(); other?.destroy(); app.exit(1); });

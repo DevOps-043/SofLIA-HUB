@@ -39,7 +39,6 @@ export function ProjectPeople({
   const mutation = useProjectMutation();
   const busy = mutation.busy,
     error = mutation.message;
-  const [removing, setRemoving] = useState<string | null>(null);
   const updateRole = async (id: string, value: string) => {
     const role = projectHubRole.safeParse(value);
     if (!canManage || !role.success || role.data === "owner") return;
@@ -52,10 +51,7 @@ export function ProjectPeople({
     if (!canManage) return;
     await mutation.run(
       () => projectHubApi.removeMember(workspaceId, projectId, id),
-      () => {
-        setRemoving(null);
-        onRefresh();
-      },
+      onRefresh,
     );
   };
   const add = async () => {
@@ -114,7 +110,7 @@ export function ProjectPeople({
             </p>
             <div className="flex gap-2">
               <Button type="submit" size="sm" loading={busy} disabled={!userId}>
-                Confirmar incorporación
+                Añadir al proyecto
               </Button>
               <Button
                 type="button"
@@ -177,37 +173,9 @@ export function ProjectPeople({
                         empty="Selecciona un rol"
                       />
                     </div>
-                    {removing === id ? (
-                      <div>
-                        <p className="mb-2 text-xs text-secondary">
-                          Retirar a {name} bloquea su acceso futuro al proyecto;
-                          no borra copias ni permisos externos.
-                        </p>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={busy}
-                          onClick={() => void remove(id)}
-                        >
-                          Confirmar retirada
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setRemoving(null)}
-                        >
-                          Cancelar
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setRemoving(id)}
-                      >
-                        Retirar del proyecto
-                      </Button>
-                    )}
+                    <Button size="sm" variant="danger" disabled={busy} title={`Retirar el acceso al proyecto de ${name}`} onClick={() => void remove(id)}>
+                      Retirar del proyecto
+                    </Button>
                   </div>
                 )}
               </Card>

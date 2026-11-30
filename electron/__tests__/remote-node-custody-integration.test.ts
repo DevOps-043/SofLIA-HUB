@@ -1,9 +1,10 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { authSourceFixture } from './helpers/auth-source.fixture';
 import { remoteNodeService } from '../remote-node-service';
 import { registerRemoteNodeHandlers } from '../remote-node-handlers';
@@ -41,7 +42,7 @@ beforeEach(async () => {
   };
   setAuthState({ authenticated: true, userId: 'user-a' }); await remoteNodeService.initialize({} as RemoteNodeDeps);
   hub = authSourceFixture(); registerRemoteNodeHandlers(() => hub.window);
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   let api: RemoteNodeApi | undefined;
   const invoke = (channel: string, ...args: unknown[]) => ipc._getHandler(channel)(hub.event, ...args);
   exposeRemoteApis({ exposeInMainWorld: (name, value) => { if (name === 'remoteNode') api = value as RemoteNodeApi; } }, createSafeIpc({ invoke, send: vi.fn(), on: vi.fn(), off: vi.fn(), removeAllListeners: vi.fn() }));

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ChannelActorInput, ResolvedChannelPrincipal } from './types';
 
-interface Operation { actor: ChannelActorInput; signal: AbortSignal; assert(): void; confirm(detail: string): Promise<boolean> }
+interface Operation { actor: ChannelActorInput; signal: AbortSignal; assert(): void }
 const operations = new AsyncLocalStorage<Operation>();
 export function withCommunicationOperation<T>(operation: Operation, action: () => T): T { return operations.run(operation, action); }
 /** Transportes/singletons persistentes no heredan la lease temporal del IPC. */
@@ -14,8 +14,4 @@ export function assertCommunicationPrincipal(principal: ResolvedChannelPrincipal
 }
 export function requireCommunicationOrganization(): void {
   const op = communicationOperation(); if (op && !op.actor.organizationId) throw new Error('Selecciona una organización vigente.');
-}
-export async function confirmCommunicationEffect(detail: string): Promise<void> {
-  const op = communicationOperation(); if (!op) return;
-  if (!await op.confirm(detail)) throw new Error('Acción de comunicación cancelada.'); op.assert();
 }

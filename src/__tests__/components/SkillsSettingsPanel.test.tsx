@@ -111,7 +111,7 @@ describe('configuracion de skills', () => {
     expect(createUserSkill).not.toHaveBeenCalled();
   });
 
-  it('crea una skill con icono y comando', async () => {
+  it('crea una skill con icono y comando desde el primer clic', async () => {
     render(<SkillsSettingsPanel />);
     fireEvent.click(await screen.findByText('Nueva skill'));
 
@@ -126,6 +126,8 @@ describe('configuracion de skills', () => {
       icon: 'grafica',
       instructions: 'Redacta el informe.',
     })));
+    await screen.findByRole('button', { name: 'Nueva skill' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('edita una skill existente cargando sus valores', async () => {
@@ -137,7 +139,7 @@ describe('configuracion de skills', () => {
     expect(screen.getByLabelText('Instrucciones')).toHaveValue('Resume en tres puntos.');
   });
 
-  it('al editar, su propio comando no cuenta como conflicto', async () => {
+  it('guarda la edición en un clic y acepta su propio comando', async () => {
     render(<SkillsSettingsPanel />);
     fireEvent.click(await screen.findByText('Editar'));
 
@@ -146,6 +148,8 @@ describe('configuracion de skills', () => {
     await waitFor(() => expect(updateUserSkill).toHaveBeenCalledWith('user-skill-1', expect.objectContaining({
       command: 'resumen',
     })));
+    await screen.findByRole('button', { name: 'Nueva skill' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('elimina una skill del usuario', async () => {

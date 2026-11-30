@@ -1,8 +1,9 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions } from 'electron';
+import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { registerProjectHubHandlers } from '../project-hub-handlers';
 import type { ProjectHubApiService } from '../project-hub';
 import type { ProjectHubDownloadAuthorization } from '../project-hub/download';
@@ -32,7 +33,7 @@ beforeEach(() => {
   });
   service.uploadFiles.mockReset().mockResolvedValue({ success: true }); service.createTask.mockReset().mockResolvedValue({ success: true });
   vi.mocked(dialog.showSaveDialog).mockResolvedValue({ canceled: false, filePath: 'C:/ruta-ficticia/copia.txt' });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerProjectHubHandlers(service as unknown as ProjectHubApiService, () => win);
 });
 afterEach(() => { vi.restoreAllMocks(); resetAuthStateForTests(); });
@@ -48,18 +49,14 @@ describe('Descarga main por IPC autorizado', () => {
   it.each([[], [input(), 'extra'], [{ ...input(), path: 'C:/no-permitido' }], [{ ...input(), url: 'https://externo.test' }], [{ ...input(), operationId: 'no-uuid' }], [{ ...input(), evidenceId: 'no-uuid' }]].map(args => ({ args })))('rechaza payload/aridad: %#', async ({ args }) => {
     expect((await invoke(...args)).success).toBe(false); expect(service.downloadFile).not.toHaveBeenCalled();
   });
-  it('HITL revisa archivo y proyecto; ruta queda sólo en callback main', async () => {
+  it('usa un selector de destino y conserva la ruta dentro de main', async () => {
     expect(await invoke(input())).toEqual({ success: true, data: { saved: true, bytes: 4 } });
-    const [, options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as unknown as [BrowserWindow, MessageBoxOptions];
-    expect(options).toMatchObject({ defaultId: 0, cancelId: 0 }); expect(options.detail).toContain('Proyecto comprobado');
-    expect(options.detail).toContain('archivo.txt'); expect(options.detail).toContain('a'.repeat(64));
+    expect(dialog.showSaveDialog).toHaveBeenCalledOnce(); expect(reviewInApp).not.toHaveBeenCalled();
     expect(service.downloadFile.mock.calls[0][0]).toEqual(input()); expect(sender.eventNames()).toEqual([]);
   });
-  it.each(['HITL', 'selector'])('cancelar %s no informa copia guardada', async mode => {
-    if (mode === 'HITL') vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
-    else vi.mocked(dialog.showSaveDialog).mockResolvedValueOnce({ canceled: true, filePath: '' });
+  it('cancelar el selector no informa copia guardada', async () => {
+    vi.mocked(dialog.showSaveDialog).mockResolvedValueOnce({ canceled: true, filePath: '' });
     expect(await invoke(input())).toMatchObject({ cancelled: true, data: { saved: false } });
-    if (mode === 'HITL') expect(dialog.showSaveDialog).not.toHaveBeenCalled();
   });
   it('cancelar sólo coincide en tipo/id y no libera el slot hasta cerrar selector', async () => {
     const picker = deferred<{ canceled: boolean; filePath: string }>(); const started = deferred<void>(); let signal!: AbortSignal;
@@ -97,11 +94,5 @@ describe('Descarga main por IPC autorizado', () => {
     expect(await bridge.downloadFile(input())).toMatchObject({ success: true }); expect(await bridge.cancelDownload({ operationId: OP })).toMatchObject({ success: true });
     expect(() => ipc.safeInvoke('project-hub:get-download', {})).toThrow(); expect('getDownload' in bridge).toBe(false);
   });
-  it('confirmación está compartida con mutaciones de dominio', async () => {
-    const answer = deferred<{ response: number; checkboxChecked: boolean }>(); const started = deferred<void>();
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => { started.resolve(); return answer.promise; });
-    const pending = harness._getHandler('project-hub:create-task')(event, { workspaceId: ID, projectId: ID, task: { title: 'Tarea ficticia' } });
-    await started.promise; expect((await invoke(input())).success).toBe(false); expect(dialog.showMessageBox).toHaveBeenCalledOnce();
-    answer.resolve({ response: 0, checkboxChecked: false }); await pending; expect(service.createTask).not.toHaveBeenCalled();
-  });
+
 });

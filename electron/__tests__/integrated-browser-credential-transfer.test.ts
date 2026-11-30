@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -46,7 +47,7 @@ describe('transferencia de credenciales con consentimiento', () => {
     const f = await fixture();
     await f.vault.save('https://example.com', { username: 'cuenta', password: 'secreto-exportado' });
     const destination = path.join(f.root, 'export.json');
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
     vi.mocked(dialog.showSaveDialog).mockResolvedValueOnce({ canceled: false, filePath: destination });
     const result = await f.transfer.exportToDialog(f.context);
     expect(result).toEqual({ cancelled: false, exported: 1 });
@@ -54,12 +55,11 @@ describe('transferencia de credenciales con consentimiento', () => {
     expect(JSON.parse(await fs.readFile(destination, 'utf8'))).toMatchObject({ version: 1, credentials: [{ username: 'cuenta', password: 'secreto-exportado' }] });
   });
 
-  it('importa con revisión nativa y no escribe si se cancela', async () => {
+  it('cancelar el selector de importación no escribe', async () => {
     const f = await fixture();
     const source = path.join(f.root, 'import.json');
     await fs.writeFile(source, JSON.stringify({ version: 1, credentials: [{ origin: 'https://example.com', username: 'cuenta', password: 'secreto-importado' }] }));
-    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: false, filePaths: [source] });
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: true, filePaths: [source] });
     expect(await f.transfer.importFromDialog(f.context)).toEqual({ cancelled: true });
     expect(await f.vault.list()).toEqual([]);
   });

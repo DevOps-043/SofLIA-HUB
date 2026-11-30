@@ -6,7 +6,6 @@ import type { ChatUIController } from './useChatUIController';
 
 export function ChatModals({ controller }: { controller: ChatUIController }) {
   const modals = controller.state.skillModals;
-  const confirmation = controller.state.confirmation.modal;
 
   const closeSkillEditor = () => {
     modals.setEditorOpen(false);
@@ -30,21 +29,22 @@ export function ChatModals({ controller }: { controller: ChatUIController }) {
         onEditSkill={controller.tools.handleEditSkill}
       />
       <ImageZoomModal image={controller.state.images.zoomed} onClose={() => controller.state.images.setZoomed(null)} />
-      <ConfirmActionModal
-        isOpen={!!confirmation}
-        toolName={confirmation?.toolName || ''}
-        description={confirmation?.description || ''}
-        requestId={confirmation?.requestId}
-        onAlways={confirmation?.allowAlways ? () => {
-          confirmation.resolve('always');
-        } : undefined}
-        onConfirm={() => {
-          confirmation?.resolve(true);
-        }}
-        onCancel={() => {
-          confirmation?.resolve(false);
-        }}
-      />
     </>
+  );
+}
+
+export function ChatActionReview({ controller }: { controller: ChatUIController }) {
+  const confirmation = controller.state.confirmation.modal;
+  if (!confirmation) return null;
+  return (
+    <ConfirmActionModal
+      isOpen
+      toolName={confirmation.toolName}
+      description={confirmation.description}
+      requestId={confirmation.requestId}
+      onAlways={confirmation.allowAlways ? () => confirmation.resolve('always') : undefined}
+      onConfirm={() => confirmation.resolve(true)}
+      onCancel={() => confirmation.resolve(false)}
+    />
   );
 }

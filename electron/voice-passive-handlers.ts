@@ -33,12 +33,12 @@ export function registerVoicePassiveHandlers(runtime: PythonRuntimeService, getM
       await session.prepare(call); return session.snapshot();
     }
     await session.prepare(call);
-    const result = await session.install(call, 'Instalar modelo de voz grande (~1.4 GB).', () => runtime.installModel(size));
+    const result = await session.install(call, () => runtime.installModel(size));
     if (!result.success) throw new Error('voice_unavailable'); return session.snapshot();
   });
   register('voice:install-tts-voice', 1, 1, async (call, [input]) => {
     const id = piperVoiceSchema.parse(input);
-    const result = await session.install(call, `Instalar voz Piper ${id} y su runtime local si falta.`, () => runtime.installTtsVoice(id));
+    const result = await session.install(call, () => runtime.installTtsVoice(id));
     if (!result.success) throw new Error('voice_unavailable'); return { ...session.snapshot(), voices: runtime.listTtsVoices() };
   });
   register('voice:list-tts-voices', 0, 0, async () => ({ voices: runtime.listTtsVoices() }));

@@ -70,23 +70,9 @@ export class BrowserHistoryImporter {
       assertCurrent();
       const prepared = parseHistoryImport(raw, path.extname(selection.filePaths[0]).toLowerCase());
       assertCurrent();
-      const counts = `${prepared.summary.validCount} válidos; ${prepared.summary.duplicateCount} duplicados; ${prepared.summary.invalidCount} inválidos.`;
       if (!prepared.summary.validCount) {
-        await dialog.showMessageBox(parent, {
-          type: 'info', title: 'Revisión de historial', message: 'No hay visitas válidas para importar.',
-          detail: counts, buttons: ['Cerrar'], defaultId: 0, cancelId: 0, noLink: true,
-        });
-        assertCurrent();
         return { cancelled: false, imported: 0, skipped: prepared.summary.total, duplicates: prepared.summary.duplicateCount, invalid: prepared.summary.invalidCount };
       }
-      const decision = await dialog.showMessageBox(parent, {
-        type: 'question', title: 'Revisar importación de historial',
-        message: '¿Importar las visitas revisadas?',
-        detail: `${counts}\n\nSe incorporarán sólo URLs HTTP(S) y fechas válidas. Las visitas repetidas, fuera de la retención o ya existentes se omiten. No se importan cookies, marcadores ni contraseñas.`,
-        buttons: ['Importar historial', 'Cancelar'], defaultId: 1, cancelId: 1, noLink: true,
-      });
-      assertCurrent();
-      if (decision.response !== 0) return cancelledResult();
       const result = await this.store.importEntries(prepared.entries, assertCurrent);
       assertCurrent();
       return { cancelled: false, imported: result.imported, skipped: result.skipped, duplicates: prepared.summary.duplicateCount, invalid: prepared.summary.invalidCount };

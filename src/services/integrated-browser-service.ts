@@ -68,6 +68,7 @@ export interface BrowserFindState {
 export interface IntegratedBrowserState {
   profileRevision?: number;
   credentialUnlocked?: boolean;
+  credentialSuggestion?: { id: string; origin: string; updating: boolean } | null;
   url: string;
   title: string;
   canGoBack: boolean;
@@ -738,7 +739,7 @@ export interface IntegratedBrowserApi {
   saveBookmark(input: { id?: string; url: string; title: string; folderId?: string | null; tags?: string[]; position?: number }): Promise<IntegratedBrowserDataResponse>;
   removeBookmark(id: string): Promise<IntegratedBrowserDataResponse>;
   migrateLegacyBookmarks(entries: unknown[]): Promise<IntegratedBrowserDataResponse>;
-  importBookmarksHtml(): Promise<IntegratedBrowserDataResponse>;
+  importBookmarksHtml(mode?: 'skip' | 'update'): Promise<IntegratedBrowserDataResponse>;
   exportBookmarksHtml(): Promise<IntegratedBrowserDataResponse>;
   recoverBookmarks(): Promise<IntegratedBrowserDataResponse>;
   recoverPolicyStore(input: BrowserPolicyRecoveryRequest): Promise<BrowserPolicyRecoveryResponse>;
@@ -756,8 +757,9 @@ export interface IntegratedBrowserApi {
   clearBrowsingData(input: { categories: BrowsingDataCategory[]; range: BrowsingDataRange }): Promise<BrowsingDataResponse>;
   listCredentials(): Promise<IntegratedBrowserDataResponse>;
   setCredentialAutosave(enabled: boolean): Promise<IntegratedBrowserDataResponse>;
+  decideCredentialSuggestion(id: string, save: boolean): Promise<IntegratedBrowserResponse>;
   analyzeCredentialHealth(): Promise<IntegratedBrowserDataResponse>;
-  importCredentials(): Promise<IntegratedBrowserDataResponse>;
+  importCredentials(mode?: 'skip' | 'update'): Promise<IntegratedBrowserDataResponse>;
   exportCredentials(): Promise<IntegratedBrowserDataResponse>;
   recoverCredentials(): Promise<IntegratedBrowserDataResponse>;
   saveCredential(input: { id?: string; username: string; password: string; expectedOrigin: string }): Promise<IntegratedBrowserDataResponse>;
@@ -908,7 +910,7 @@ export const integratedBrowserService = {
   saveBookmark: (input: { id?: string; url: string; title: string; folderId?: string | null; tags?: string[]; position?: number }): Promise<IntegratedBrowserDataResponse> => requireApi().saveBookmark(input),
   removeBookmark: (id: string): Promise<IntegratedBrowserDataResponse> => requireApi().removeBookmark(id),
   migrateLegacyBookmarks: (entries: unknown[]): Promise<IntegratedBrowserDataResponse> => requireApi().migrateLegacyBookmarks(entries),
-  importBookmarksHtml: (): Promise<IntegratedBrowserDataResponse> => requireApi().importBookmarksHtml(),
+  importBookmarksHtml: (mode?: 'skip' | 'update'): Promise<IntegratedBrowserDataResponse> => mode === undefined ? requireApi().importBookmarksHtml() : requireApi().importBookmarksHtml(mode),
   exportBookmarksHtml: (): Promise<IntegratedBrowserDataResponse> => requireApi().exportBookmarksHtml(),
   recoverBookmarks: (): Promise<IntegratedBrowserDataResponse> => requireApi().recoverBookmarks(),
   recoverPolicyStore: (input: BrowserPolicyRecoveryRequest): Promise<BrowserPolicyRecoveryResponse> => requireApi().recoverPolicyStore(input),
@@ -929,8 +931,9 @@ export const integratedBrowserService = {
   }): Promise<BrowsingDataResponse> => requireApi().clearBrowsingData(input),
   listCredentials: (): Promise<IntegratedBrowserDataResponse> => requireApi().listCredentials(),
   setCredentialAutosave: (enabled: boolean): Promise<IntegratedBrowserDataResponse> => requireApi().setCredentialAutosave(enabled),
+  decideCredentialSuggestion: (id: string, save: boolean): Promise<IntegratedBrowserResponse> => requireApi().decideCredentialSuggestion(id, save),
   analyzeCredentialHealth: (): Promise<IntegratedBrowserDataResponse> => requireApi().analyzeCredentialHealth(),
-  importCredentials: (): Promise<IntegratedBrowserDataResponse> => requireApi().importCredentials(),
+  importCredentials: (mode?: 'skip' | 'update'): Promise<IntegratedBrowserDataResponse> => mode === undefined ? requireApi().importCredentials() : requireApi().importCredentials(mode),
   exportCredentials: (): Promise<IntegratedBrowserDataResponse> => requireApi().exportCredentials(),
   recoverCredentials: (): Promise<IntegratedBrowserDataResponse> => requireApi().recoverCredentials(),
   saveCredential: (input: { id?: string; username: string; password: string; expectedOrigin: string }): Promise<IntegratedBrowserDataResponse> => requireApi().saveCredential(input),

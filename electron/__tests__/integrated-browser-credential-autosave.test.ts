@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserWindow, dialog, safeStorage, type WebContents } from 'electron';
+import { BrowserWindow, safeStorage, type WebContents } from 'electron';
 import { BrowserCredentialAutosave, parseCredentialCandidate } from '../integrated-browser/credential-autosave';
 import { CREDENTIAL_BINDING, CREDENTIAL_WORLD } from '../integrated-browser/credential-autosave-script';
 import { acquireCdpLease, type CdpLease } from '../integrated-browser/cdp-session';
@@ -97,28 +97,27 @@ describe('sugerencia, cifrado y confirmación nativa', () => {
     return { file, vault, saver, context };
   }
 
-  it('requiere confirmación para una cuenta nueva y no muestra el secreto', async () => {
+  it('la sugerencia expone el sitio y exige pulsar Guardar para escribir', async () => {
     const f = await fixture();
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
-    expect(await f.saver.save(candidate, f.context, true)).toEqual({ canceled: true });
+    const suggest = vi.fn(async () => false);
+    expect(await f.saver.save(candidate, f.context, suggest)).toEqual({ canceled: true });
     expect(await f.vault.list()).toEqual([]);
-    const calls = vi.mocked(dialog.showMessageBox).mock.calls as unknown as Array<[BrowserWindow, unknown]>;
-    expect(JSON.stringify(calls.map((call) => call[1]))).not.toContain(candidate.password);
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
-    expect(await f.saver.save(candidate, f.context, true)).toMatchObject({ canceled: false, credential: { username: candidate.username } });
+    expect(suggest).toHaveBeenCalledWith({ origin: candidate.origin, updating: false });
+    suggest.mockResolvedValue(true);
+    expect(await f.saver.save(candidate, f.context, suggest)).toMatchObject({ canceled: false, credential: { username: candidate.username } });
     expect(await fs.readFile(f.file, 'utf8')).not.toContain(candidate.username);
-    expect(await f.saver.save(candidate, f.context, true)).toEqual({ canceled: true });
-    expect(dialog.showMessageBox).toHaveBeenCalledTimes(2);
+    expect(await f.saver.save(candidate, f.context, suggest)).toEqual({ canceled: true });
+    expect(suggest).toHaveBeenCalledTimes(2);
   });
 
-  it('no sustituye la cuenta si el contexto cambia durante el diálogo', async () => {
+  it('no sustituye la cuenta si cambia el contexto mientras se muestra la sugerencia', async () => {
     const f = await fixture();
     const stored = await f.vault.save(candidate.origin, candidate);
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    const suggest = async () => {
       f.context.assertCurrent.mockImplementation(() => { throw new Error('Perfil cambiado.'); });
-      return { response: 1, checkboxChecked: false };
-    });
-    await expect(f.saver.save({ ...candidate, password: 'nueva-ficticia' }, f.context, true)).rejects.toThrow('Perfil cambiado');
+      return true;
+    };
+    await expect(f.saver.save({ ...candidate, password: 'nueva-ficticia' }, f.context, suggest)).rejects.toThrow('Perfil cambiado');
     expect((await f.vault.resolveSecret(stored.id, candidate.origin)).password).toBe(candidate.password);
   });
 

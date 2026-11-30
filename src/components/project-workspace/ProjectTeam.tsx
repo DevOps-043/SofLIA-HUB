@@ -55,8 +55,7 @@ export function ProjectTeam({
     [description, setDescription] = useState(""),
     [visibility, setVisibility] = useState("private"),
     [user, setUser] = useState(""),
-    [role, setRole] = useState("member"),
-    [removing, setRemoving] = useState("");
+    [role, setRole] = useState("member");
   const mutation = useProjectMutation();
   useEffect(() => {
     let active = true;
@@ -405,10 +404,13 @@ export function ProjectTeam({
                           empty="Selecciona rol"
                         />
                         <Button
-                          variant="ghost"
+                          variant="danger"
                           size="sm"
                           disabled={mutation.busy}
-                          onClick={() => setRemoving(text(member.member_id))}
+                          onClick={() => void mutation.run(
+                            () => projectHubApi.removeTeamMember({ ...target, teamId: text(team.team_id), memberId: text(member.member_id) }),
+                            refresh,
+                          )}
                         >
                           Retirar del equipo
                         </Button>
@@ -420,41 +422,6 @@ export function ProjectTeam({
                           : roles.find((role) => role.id === member.role)
                               ?.name || "Miembro"}
                       </span>
-                    )}
-                    {removing === member.member_id && (
-                      <div className="w-full">
-                        <p className="mb-2 text-sm">
-                          Se retirará su acceso al equipo y a sus otros recursos
-                          asociados.
-                        </p>
-                        <Button
-                          size="sm"
-                          disabled={mutation.busy}
-                          onClick={() =>
-                            void mutation.run(
-                              () =>
-                                projectHubApi.removeTeamMember({
-                                  ...target,
-                                  teamId: text(team.team_id),
-                                  memberId: text(member.member_id),
-                                }),
-                              () => {
-                                setRemoving("");
-                                refresh();
-                              },
-                            )
-                          }
-                        >
-                          Confirmar retiro del equipo
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setRemoving("")}
-                        >
-                          Conservar integrante
-                        </Button>
-                      </div>
                     )}
                   </div>
                 ))}

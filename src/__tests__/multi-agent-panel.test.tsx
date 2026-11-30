@@ -22,12 +22,12 @@ describe('Panel multiagente', () => {
     } as unknown as AgentRuntimeBridge;
   });
   afterEach(() => { cleanup(); delete window.agentRuntime; });
-  it('requiere una decisión explícita y publica el digest de la minuta revisada', async () => {
+  it('crea el borrador desde su control y conserva el digest de la minuta', async () => {
     const published = vi.fn();
     render(<MultiAgentPanel userId="a" organizationId={null} title="Reunión" source="Transcripción suficiente" onPublished={published} />);
     const button = await screen.findByRole('button', { name: 'Crear borrador revisable' });
-    expect(button).toBeDisabled();
-    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(window.agentRuntime?.publish).not.toHaveBeenCalled();
     expect(button).toBeEnabled();
     fireEvent.click(button);
     await waitFor(() => expect(window.agentRuntime?.publish).toHaveBeenCalledWith({ runId: 'run1', digest: 'a'.repeat(64) }));

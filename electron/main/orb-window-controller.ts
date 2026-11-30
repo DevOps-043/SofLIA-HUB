@@ -172,6 +172,7 @@ export function createOrbWindowController(options: OrbWindowControllerOptions) {
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
+        disableDialogs: true,
       },
     });
 

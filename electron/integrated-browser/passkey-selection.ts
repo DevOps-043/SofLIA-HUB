@@ -1,4 +1,5 @@
-import { dialog, type BrowserWindow, type SelectWebauthnAccountDetails, type Session, type WebContents } from 'electron';
+import { reviewInApp } from '../ipc/in-app-review';
+import { type BrowserWindow, type SelectWebauthnAccountDetails, type Session, type WebContents } from 'electron';
 
 export const PASSKEY_SELECTION_TIMEOUT_MS = 60_000;
 type PasskeyContext = { parent: BrowserWindow; contents: WebContents; assertCurrent: () => void };
@@ -70,7 +71,7 @@ export class BrowserPasskeySelection {
         };
         timer = setTimeout(cancel, PASSKEY_SELECTION_TIMEOUT_MS); timer.unref?.();
         valid();
-        const result = await dialog.showMessageBox(parent, {
+        const result = await reviewInApp(parent, {
           type: 'question', title: 'Elegir cuenta de passkey', message: `Acceder a ${source.origin}`,
           detail: `Proveedor solicitado: ${rp}\nElige una cuenta del proveedor del sistema. Soflia Hub no recibe ni guarda su clave privada. Si no reconoces este sitio, cancela.`,
           buttons: ['Cancelar', ...accounts.map(account => account.label)], defaultId: 0, cancelId: 0, noLink: true,

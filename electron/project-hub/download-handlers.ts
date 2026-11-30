@@ -1,7 +1,7 @@
 import { dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { trustedAppCaller } from '../ipc/caller-authorization';
 import { projectDownloadInput, projectUploadCancel, type ProjectDownloadResult } from '../../src/shared/project-hub-files';
-import { projectHubMutationReview, projectHubReviewTarget } from './ipc-review';
+import { projectHubReviewTarget } from './ipc-review';
 import { projectHubSnapshot } from '../../src/shared/project-hub';
 import type { ProjectHubApiService } from './service';
 import type { ProjectFileOperations } from './file-operations';
@@ -9,7 +9,7 @@ import { createLogger } from '../utils/logger';
 
 const log = createLogger('project-hub-descargas');
 export function registerProjectHubDownloadHandlers(service: ProjectHubApiService, windows: () => (BrowserWindow | null)[],
-  confirm: ReturnType<typeof nativeConfirmation>, operations: ProjectFileOperations): void {
+  operations: ProjectFileOperations): void {
   ipcMain.handle('project-hub:download-file', async (event: IpcMainInvokeEvent, ...args: unknown[]): Promise<ProjectDownloadResult> => {
     let caller: ReturnType<typeof trustedAppCaller> | undefined;
     let current: ReturnType<ProjectFileOperations['start']> = null;
@@ -24,11 +24,8 @@ export function registerProjectHubDownloadHandlers(service: ProjectHubApiService
       const signal = AbortSignal.any([caller.signal, current.signal]);
       const assert = () => { caller!.assert(); if (signal.aborted) throw new Error('Descarga cancelada.'); };
       const auth = { userId: caller.userId, signal, assertCurrent: assert };
-      const destination = await projectHubReviewTarget(service, parsed.data, auth); assert();
+      await projectHubReviewTarget(service, parsed.data, auth); assert();
       const result = await service.downloadFile(parsed.data, { ...auth, chooseDestination: async file => {
-        assert();
-        if (!await confirm(caller!.parent!, projectHubMutationReview('Guardar copia local sin abrir ni sobrescribir', auth.userId,
-          { archivo: file.name, tipo: file.mime, bytes: file.size, sha256: file.sha256 }, destination), assert, signal)) return null;
         assert();
         const selected = await dialog.showSaveDialog(caller!.parent!, { title: 'Guardar copia: elige un nombre nuevo', buttonLabel: 'Guardar copia',
           defaultPath: file.name, filters: [{ name: file.extension.toUpperCase(), extensions: [file.extension] }], properties: ['createDirectory'] });

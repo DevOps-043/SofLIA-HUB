@@ -14,7 +14,9 @@ const sandbox = await fs.mkdtemp(path.join(os.tmpdir(), 'soflia-tools-ipc-native
 await fs.mkdir(path.join(sandbox, 'profile/session'), { recursive: true }); await fs.mkdir(path.join(sandbox, 'dist'));
 await fs.symlink(path.join(projectRoot, 'node_modules'), path.join(sandbox, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
 for (const name of ['electron/python-tools-handlers', 'electron/python/privacy-store', 'electron/python/document-snapshot', 'electron/python/tools-contract', 'electron/python/tools-error',
-  'src/shared/python-tools', 'electron/main/auth-state', 'electron/ipc/caller-authorization', 'electron/utils/logger', 'electron/utils/logger-options', 'electron/utils/correlation']) {
+  'src/shared/python-tools', 'electron/main/auth-state', 'electron/ipc/caller-authorization', 'electron/ipc/renderer-source',
+  'electron/ipc/in-app-review', 'electron/ipc/review-surface', 'electron/ipc/review-document',
+  'electron/utils/logger', 'electron/utils/logger-options', 'electron/utils/correlation']) {
   const source = await fs.readFile(path.join(projectRoot, name + '.ts'), 'utf8');
   const result = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
   const destination = path.join(sandbox, name + '.js'); await fs.mkdir(path.dirname(destination), { recursive: true }); await fs.writeFile(destination, result.outputText);
@@ -35,4 +37,4 @@ async function run(command, args) {
 console.log('[Documentos IPC nativo] Perfil temporal: ' + sandbox);
 await run(process.execPath, [path.join(sandbox, 'build.mjs')]); await run(require('electron'), [path.join(sandbox, 'main.cjs')]);
 const report = JSON.parse(await fs.readFile(path.join(sandbox, 'report.json'), 'utf8')); assert.equal(report.status, 'passed');
-console.log(`[Documentos IPC nativo] ${report.checks.length} comprobaciones aprobadas; lector y diálogos simulados.`);
+console.log(`[Documentos IPC nativo] ${report.checks.length} comprobaciones aprobadas con lector simulado y cambio de privacidad directo.`);

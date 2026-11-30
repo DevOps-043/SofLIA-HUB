@@ -1,12 +1,13 @@
+import { captureAgentReview } from '../computer-use/agent-review';
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { gmailBatchOptionsSchema, gmailLabelNameSchema, gmailListOptionsSchema, gmailModifyLabelsSchema, gmailObjectIdSchema } from '../../src/shared/gmail-mailbox';
 import { GMAIL_OPERATION_FAILED } from './operation-progress';
 import type { GmailOperationAuthorization } from './execution-context';
 import type { GmailService } from './service';
 
 export function registerGmailMailboxHandlers(service: GmailService, windows: () => (BrowserWindow | null)[]): void {
-  const confirm = nativeConfirmation('Confirmar cambio en Gmail');
+  const confirm = inAppConfirmation('Confirmar cambio en Gmail');
   const exact = (args: unknown[], count: number) => { if (args.length !== count) throw new Error('Argumentos inválidos.'); };
   const failure = (channel: string) => ({ success: false, error: GMAIL_OPERATION_FAILED,
     ...(channel === 'gmail:batch-modify-by-label' ? { processed: 0, labelDeleted: false } : {}),
@@ -21,8 +22,7 @@ export function registerGmailMailboxHandlers(service: GmailService, windows: () 
         caller.assert();
         if (!caller.parent || !caller.userId) throw new Error('Contexto inválido.');
         const input = parse(args);
-        const auth: GmailOperationAuthorization = { userId: caller.userId, assertCurrent: caller.assert, signal: caller.signal,
-          approve: (detail, assert) => confirm(caller.parent!, detail, assert, caller.signal) };
+        const auth: GmailOperationAuthorization = { userId: caller.userId, ...await captureAgentReview({ ...caller, parent: caller.parent }, confirm) };
         invoked = true; result = await operation(input, auth); caller.assert(); return result;
       } catch {
         // Tras cambiar actor no devolver contenido, nombres ni IDs de su buzón anterior.

@@ -29,13 +29,14 @@ export function mountComputerApprovalFixture(window: BrowserWindow, defaultAppro
     const html = decodeURIComponent(contents.getURL().split(',')[1] || '');
     void review(html).then(approved => {
       contents.emit('will-navigate', {
-        url: `https://computer-approval.invalid/${approved ? 'approve' : 'cancel'}`,
+        url: [...html.matchAll(/href="([^"]+)"/g)][approved ? 1 : 0]?.[1],
         preventDefault: vi.fn(),
       });
     });
   });
   Object.assign(window, {
     on: events.on.bind(events), once: events.once.bind(events), removeListener: events.removeListener.bind(events),
+    isVisible: () => true, isMinimized: () => false, isFocused: () => true,
     getContentBounds: () => ({ x: 0, y: 0, width: 1000, height: 700 }),
     contentView: { addChildView: attach, removeChildView: remove },
   });

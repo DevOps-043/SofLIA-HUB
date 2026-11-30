@@ -145,6 +145,7 @@ describe('wrapper renderer del navegador integrado', () => {
       clearBrowsingData: vi.fn(async () => ({ success: true, summary: { range: 'todo' as const, results: [] } })),
       listCredentials: vi.fn(async () => ({ success: true, credentials: [] })),
       setCredentialAutosave: vi.fn(async (enabled) => ({ success: true, canceled: false, credentialAutosaveEnabled: enabled })),
+      decideCredentialSuggestion: vi.fn(async () => ({ success: true })),
       analyzeCredentialHealth: vi.fn(async () => ({ success: true, credentialHealth: [] })),
       importCredentials: vi.fn(async () => ({ success: true, cancelled: false, imported: 0, updated: 0, skipped: 0 })),
       exportCredentials: vi.fn(async () => ({ success: true, cancelled: false, exported: 0 })),

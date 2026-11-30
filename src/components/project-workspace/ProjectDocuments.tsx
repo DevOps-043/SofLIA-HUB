@@ -69,8 +69,7 @@ export function ProjectDocuments({
     [name, setName] = useState(""),
     [url, setUrl] = useState(""),
     [provider, setProvider] = useState("google_drive"),
-    [docType, setDocType] = useState("document"),
-    [unlink, setUnlink] = useState(false);
+    [docType, setDocType] = useState("document");
   const mutation = useProjectMutation();
   const refresh = () => {
     list.reload();
@@ -82,7 +81,6 @@ export function ProjectDocuments({
     setUrl(text(row.external_url));
     setProvider(text(row.provider, "google_drive"));
     setDocType(text(row.doc_type, "document"));
-    setUnlink(false);
   };
   const save = () => {
     const valid = safeWebUrl(url);
@@ -166,7 +164,7 @@ export function ProjectDocuments({
         />
       </div>
       <MutationNotice message={mutation.message} />
-      {editing && !unlink && (
+      {editing && (
         <Card>
           <form
             className="space-y-3"
@@ -291,49 +289,13 @@ export function ProjectDocuments({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
-                          setEditing(row);
-                          setUnlink(true);
-                        }}
+                        disabled={mutation.busy}
+                        onClick={() => void mutation.run(() => remove(row), refresh)}
                       >
                         Desvincular documento
                       </Button>
                     )}
                   </div>
-                  {unlink && editing?.id === row.id && (
-                    <div className="mt-3">
-                      <p className="mb-2 text-xs text-secondary">
-                        Se quitará la referencia de este proyecto. El archivo
-                        original permanecerá en su proveedor.
-                      </p>
-                      <Button
-                        size="sm"
-                        disabled={mutation.busy}
-                        onClick={() =>
-                          void mutation.run(
-                            () => remove(row),
-                            () => {
-                              setEditing(null);
-                              setUnlink(false);
-                              refresh();
-                            },
-                          )
-                        }
-                      >
-                        Confirmar desvinculación
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setUnlink(false);
-                          setEditing(null);
-                        }}
-                      >
-                        Conservar documento
-                      </Button>
-                    </div>
-                  )}
                 </Card>
               ))}
           </div>

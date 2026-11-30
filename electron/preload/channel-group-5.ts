@@ -64,6 +64,7 @@ export const CHANNEL_GROUP_5 = [
   'integrated-browser:credentials-list',
   'integrated-browser:credentials-health',
   'integrated-browser:credentials-autosave-set',
+  'integrated-browser:credentials-suggestion',
   'integrated-browser:credentials-import',
   'integrated-browser:credentials-export',
   'integrated-browser:credentials-recover',

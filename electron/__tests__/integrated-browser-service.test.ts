@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -15,7 +16,6 @@ import { BrowserAgentPolicyStore } from '../integrated-browser/agent-policy-stor
 import type { BrowserAgentAuditStore } from '../integrated-browser/agent-audit-store';
 import { withComputerAccess } from '../computer-use/permission-mode';
 import { BrowserPrivacyStore } from '../integrated-browser/privacy-store';
-import { BrowserSemanticMemory } from '../integrated-browser/semantic-memory';
 import { BrowserEnterprisePolicyStore } from '../integrated-browser/enterprise-policy-store';
 import { BrowserSessionStore } from '../integrated-browser/session-store';
 import { BrowserBookmarkStore } from '../integrated-browser/bookmark-store';
@@ -594,7 +594,7 @@ describe('IntegratedBrowserService', () => {
         (event: unknown, details: unknown, callback: (id?: string) => void) => void;
       expect(select).toBeTypeOf('function');
       let resolve!: (response: Electron.MessageBoxReturnValue) => void;
-      if (scenario !== 'marco') vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+      if (scenario !== 'marco') vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
       const callback = vi.fn();
       select({}, { frame: scenario === 'marco' ? {} : contents.mainFrame, relyingPartyId: 'example.com', accounts: [{ credentialId: 'fixture_id', name: 'Prueba' }] }, callback);
       if (scenario === 'marco') {
@@ -663,49 +663,25 @@ describe('IntegratedBrowserService', () => {
     try { await expect(service.extensionCatalog({ action: 'list' }, () => {})).rejects.toThrow('organización'); }
     finally { service.detachWindow(); }
   });
-  it.each(['confirmar', 'cancelar', 'sesión', 'control', 'perfil'] as const)('recuperación de ajustes con HITL: %s', async mode => {
+  it('recupera ajustes sólo para el perfil y sesión vigentes', async () => {
     setAuthState({ authenticated: true, userId: 'prueba' }); setBrowserScopeId(browserScopeIdFor('prueba'));
     const store = newStore(); const commit = vi.fn(async () => {});
     vi.spyOn(store, 'prepareRecovery').mockResolvedValue({ count: 1, commit });
     const service = newService(store); service.attachWindow(new BrowserWindow());
-    let release!: (value: Electron.MessageBoxReturnValue) => void;
-    vi.mocked(dialog.showMessageBox).mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
-    const input = { store: 'permissions', profileRevision: service.getState().profileRevision };
-    const pending = service.recoverPolicyStore(input, () => {}).catch((error: Error) => error);
     try {
-      await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalled());
-      await expect(service.recoverPolicyStore(input, () => {})).rejects.toThrow('revisión');
-      if (mode === 'sesión') { setAuthState({ authenticated: false, userId: null }); setAuthState({ authenticated: true, userId: 'prueba' }); }
-      if (mode === 'control') { const internal = service as unknown as { setAgentControlling: (value: boolean) => void }; internal.setAgentControlling(true); internal.setAgentControlling(false); }
-      if (mode === 'perfil') await service.applyUserScope('otra');
-      release({ response: mode === 'cancelar' ? 0 : 1, checkboxChecked: false });
-      const result = await pending;
-      if (mode === 'confirmar') { expect(result).toEqual({ cancelled: false, restored: 1 }); expect(commit).toHaveBeenCalledOnce(); }
-      else { expect(commit).not.toHaveBeenCalled(); if (mode === 'cancelar') expect(result).toEqual({ cancelled: true, restored: 0 }); else expect(result).toBeInstanceOf(Error); }
-      expect(dialog.showMessageBox).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ defaultId: 0, cancelId: 0, detail: expect.stringContaining('Se retiran permisos concedidos') }));
-    } finally { service.detachWindow(); }
-  });
-  it.each(['confirmar', 'cancelar', 'sesión', 'control', 'flag'] as const)('recuperación de memoria con HITL y gate: %s', async mode => {
-    vi.stubEnv('BROWSER_AGENT_GOVERNANCE_ENABLED', mode === 'flag' ? 'false' : 'true');
-    setAuthState({ authenticated: true, userId: 'prueba' }); setBrowserScopeId(browserScopeIdFor('prueba'));
-    const commit = vi.fn(async () => {});
-    const prepare = vi.spyOn(BrowserSemanticMemory.prototype, 'prepareRecovery').mockReturnValue({ count: 0, commit });
-    const service = newService(); service.attachWindow(new BrowserWindow());
-    try {
-      const input = { store: 'semantic', profileRevision: service.getState().profileRevision };
-      if (mode === 'flag') { await expect(service.recoverPolicyStore(input, () => {})).rejects.toThrow(); expect(prepare).not.toHaveBeenCalled(); return; }
-      vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
-        if (mode === 'sesión') { setAuthState({ authenticated: false, userId: null }); setAuthState({ authenticated: true, userId: 'prueba' }); }
-        if (mode === 'control') { const internal = service as unknown as { setAgentControlling: (value: boolean) => void }; internal.setAgentControlling(true); internal.setAgentControlling(false); }
-        return { response: mode === 'cancelar' ? 0 : 1, checkboxChecked: false };
+      const input = { store: 'permissions', profileRevision: service.getState().profileRevision };
+      expect(await service.recoverPolicyStore(input, () => {})).toEqual({ cancelled: false, restored: 1 });
+      expect(commit).toHaveBeenCalledOnce();
+      expect(reviewInApp).not.toHaveBeenCalled();
+      vi.mocked(store.prepareRecovery).mockImplementationOnce(async () => {
+        setAuthState({ authenticated: false, userId: null });
+        return { count: 1, commit };
       });
-      const result = await service.recoverPolicyStore(input, () => {}).catch((error: Error) => error);
-      if (mode === 'confirmar') { expect(result).toEqual({ cancelled: false, restored: 0 }); expect(commit).toHaveBeenCalledOnce(); }
-      else { expect(commit).not.toHaveBeenCalled(); if (mode === 'cancelar') expect(result).toEqual({ cancelled: true, restored: 0 }); else expect(result).toBeInstanceOf(Error); }
-      expect(dialog.showMessageBox).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ defaultId: 0, cancelId: 0, detail: expect.stringContaining('No se recuperan fuentes ni vectores') }));
+      await expect(service.recoverPolicyStore(input, () => {})).rejects.toThrow();
+      expect(commit).toHaveBeenCalledOnce();
     } finally { service.detachWindow(); }
   });
-  it.each(['history', 'audit'] as const)('recuperación %s exige gate y confirmación nativa', async kind => {
+  it.each(['history', 'audit'] as const)('recuperación %s respeta la capacidad y aplica el control manual', async kind => {
     vi.stubEnv('BROWSER_AGENT_GOVERNANCE_ENABLED', 'true'); vi.stubEnv('BROWSER_ADVANCED_HISTORY_ENABLED', 'true');
     setAuthState({ authenticated: true, userId: 'prueba' }); setBrowserScopeId(browserScopeIdFor('prueba'));
     const service = newService(); service.attachWindow(new BrowserWindow());
@@ -714,12 +690,9 @@ describe('IntegratedBrowserService', () => {
     const commit = vi.fn(async () => {}); const prepare = vi.spyOn(kind === 'history' ? internal.historyStore : internal.auditStore, 'prepareRecovery').mockResolvedValue({ count: 2, commit });
     try {
       const input = { store: kind, profileRevision: service.getState().profileRevision };
-      vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
-      expect(await service.recoverPolicyStore(input, () => {})).toEqual({ cancelled: true, restored: 0 }); expect(commit).not.toHaveBeenCalled();
-      vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
       expect(await service.recoverPolicyStore(input, () => {})).toEqual({ cancelled: false, restored: 2 }); expect(commit).toHaveBeenCalledOnce();
-      expect(prepare).toHaveBeenCalledTimes(2);
-      expect(dialog.showMessageBox).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ defaultId: 0, detail: expect.stringContaining('retención vigente') }));
+      expect(prepare).toHaveBeenCalledOnce();
+      expect(reviewInApp).not.toHaveBeenCalled();
     } finally { service.detachWindow(); }
     vi.stubEnv(kind === 'history' ? 'BROWSER_ADVANCED_HISTORY_ENABLED' : 'BROWSER_AGENT_GOVERNANCE_ENABLED', 'false');
     const disabled = newService(); disabled.attachWindow(new BrowserWindow());
@@ -834,7 +807,7 @@ describe('IntegratedBrowserService', () => {
     // `clearAllMocks` borra las llamadas pero conserva las implementaciones:
     // sin reponerlas, el cuadro que una prueba deja rechazando arrastra a la
     // siguiente.
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 0, checkboxChecked: false });
     vi.mocked(systemPreferences.getMediaAccessStatus).mockReturnValue('granted');
     vi.mocked(systemPreferences.askForMediaAccess).mockResolvedValue(true);
     browserViewHarness.instances.length = 0;
@@ -868,30 +841,28 @@ describe('IntegratedBrowserService', () => {
     }
   });
 
-  it.each([false, true])('invalida el consentimiento sync si el agente toma control, incluso al devolverlo: %s', async (returnsControl) => {
+  it.each([false, true])('invalida el contexto sync si el agente toma control, incluso al devolverlo: %s', async (returnsControl) => {
     const f = await sessionFixture(null);
     f.service.attachWindow(new BrowserWindow());
     await f.service.applyUserScope('titular-sync-ficticio');
     const internal = f.service as unknown as { syncDeviceContext: () => BrowserSyncDeviceContext; setAgentControlling: (value: boolean) => void };
     const context = internal.syncDeviceContext();
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
-      internal.setAgentControlling(true);
-      if (returnsControl) f.service.releaseAgentControl();
-      return { response: 1, checkboxChecked: false };
-    });
+    internal.setAgentControlling(true);
+    if (returnsControl) f.service.releaseAgentControl();
+
     await expect(context.confirm('register', 'Este dispositivo')).rejects.toThrow('El control cambió');
     expect(context.guard).toThrow('El control cambió');
     f.service.releaseAgentControl();
     expect(context.guard).toThrow('El control cambió');
   });
 
-  it.each(['confirm', 'cancel', 'control', 'window', 'failure'] as const)('recuperación de marcadores con decisión nativa y contexto: %s', async (mode) => {
+  it.each(['confirm', 'control', 'window', 'failure'] as const)('recuperación de marcadores desde el control manual: %s', async (mode) => {
     const store = new BrowserBookmarkStore('sin-acceso-en-esta-prueba');
     const commit = vi.fn(async (guard: () => void) => { guard(); return 3; });
     vi.spyOn(store, 'prepareRecovery').mockResolvedValue({ count: 3, commit });
     const service = new IntegratedBrowserService(undefined, undefined, undefined, undefined, newStore(), undefined, undefined, store);
     service.attachWindow(new BrowserWindow());
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(store.prepareRecovery).mockImplementationOnce(async () => {
       expect(commit).not.toHaveBeenCalled();
       if (mode === 'control') {
         (service as unknown as { setAgentControlling: (value: boolean) => void }).setAgentControlling(true);
@@ -899,37 +870,33 @@ describe('IntegratedBrowserService', () => {
       }
       if (mode === 'window') service.detachWindow();
       if (mode === 'failure') throw new Error('C:/privado/archivo');
-      return { response: mode === 'cancel' ? 0 : 1, checkboxChecked: false };
+      return { count: 3, commit };
     });
     try {
       if (mode === 'confirm') expect(await service.recoverBookmarks()).toEqual({ cancelled: false, restored: 3 });
-      else if (mode === 'cancel') expect(await service.recoverBookmarks()).toEqual({ cancelled: true, restored: 0 });
       else await expect(service.recoverBookmarks()).rejects.toThrow(mode === 'control' ? 'Toma el control' : 'No se pudo recuperar');
       expect(commit).toHaveBeenCalledTimes(mode === 'confirm' ? 1 : 0);
-      expect(dialog.showMessageBox).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ defaultId: 0, cancelId: 0, message: expect.stringContaining('3 marcadores') }));
+      expect(reviewInApp).not.toHaveBeenCalled();
     } finally { service.detachWindow(); }
   });
 
-  it('una recuperación pendiente bloquea duplicados y nunca empieza bajo control del agente', async () => {
+  it('la recuperación de marcadores nunca empieza bajo control del agente', async () => {
     const store = new BrowserBookmarkStore('sin-acceso-en-esta-prueba');
     const commit = vi.fn(async () => 1); vi.spyOn(store, 'prepareRecovery').mockResolvedValue({ count: 1, commit });
     const service = new IntegratedBrowserService(undefined, undefined, undefined, undefined, newStore(), undefined, undefined, store);
     service.attachWindow(new BrowserWindow());
-    let release!: (result: { response: number; checkboxChecked: boolean }) => void;
-    vi.mocked(dialog.showMessageBox).mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
-    const pending = service.recoverBookmarks(); await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalled());
-    await expect(service.recoverBookmarks()).rejects.toThrow('pendiente'); release({ response: 0, checkboxChecked: false }); await pending;
+    await service.recoverBookmarks();
     (service as unknown as { setAgentControlling: (value: boolean) => void }).setAgentControlling(true);
     await expect(service.recoverBookmarks()).rejects.toThrow('Toma el control'); expect(store.prepareRecovery).toHaveBeenCalledTimes(1);
     service.releaseAgentControl(); service.detachWindow();
   });
 
-  it.each(['confirm', 'cancel', 'control', 'window', 'failure'] as const)('recuperación de bóveda con decisión nativa y contexto: %s', async (mode) => {
+  it.each(['confirm', 'control', 'window', 'failure'] as const)('recuperación de bóveda desde el control manual: %s', async (mode) => {
     const commit = vi.fn(async (guard: () => void) => { guard(); return 3; });
     const vault = { prepareRecovery: vi.fn(async () => ({ count: 3, commit })) };
     const service = new IntegratedBrowserService(undefined, vault as unknown as BrowserCredentialVault);
     service.attachWindow(new BrowserWindow());
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(vault.prepareRecovery).mockImplementationOnce(async () => {
       expect(commit).not.toHaveBeenCalled();
       if (mode === 'control') {
         (service as unknown as { setAgentControlling: (value: boolean) => void }).setAgentControlling(true);
@@ -937,26 +904,21 @@ describe('IntegratedBrowserService', () => {
       }
       if (mode === 'window') service.detachWindow();
       if (mode === 'failure') throw new Error('C:/privado/archivo');
-      return { response: mode === 'cancel' ? 0 : 1, checkboxChecked: false };
+      return { count: 3, commit };
     });
     try {
       if (mode === 'confirm') expect(await service.recoverCredentials()).toEqual({ cancelled: false, restored: 3 });
-      else if (mode === 'cancel') expect(await service.recoverCredentials()).toEqual({ cancelled: true, restored: 0 });
       else await expect(service.recoverCredentials()).rejects.toThrow(mode === 'control' ? 'Toma el control' : mode === 'window' ? 'El perfil o la ventana cambió' : 'No se pudo completar');
       expect(commit).toHaveBeenCalledTimes(mode === 'confirm' ? 1 : 0);
-      expect(dialog.showMessageBox).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ defaultId: 0, cancelId: 0, message: expect.stringContaining('3 credenciales') }));
+      expect(reviewInApp).not.toHaveBeenCalled();
     } finally { service.detachWindow(); }
   });
 
-  it('impide recuperar contraseñas bajo control del agente y duplicar el diálogo', async () => {
+  it('impide recuperar contraseñas bajo control del agente', async () => {
     const vault = { prepareRecovery: vi.fn(async () => ({ count: 1, commit: vi.fn(async () => 1) })) };
     const service = new IntegratedBrowserService(undefined, vault as unknown as BrowserCredentialVault);
     service.attachWindow(new BrowserWindow());
-    let release!: (result: { response: number; checkboxChecked: boolean }) => void;
-    vi.mocked(dialog.showMessageBox).mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
-    const pending = service.recoverCredentials(); await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalled());
-    await expect(service.recoverCredentials()).rejects.toThrow('en revisión');
-    release({ response: 0, checkboxChecked: false }); await pending;
+    await service.recoverCredentials();
     (service as unknown as { setAgentControlling: (value: boolean) => void }).setAgentControlling(true);
     await expect(service.recoverCredentials()).rejects.toThrow('Toma el control');
     expect(vault.prepareRecovery).toHaveBeenCalledTimes(1);
@@ -970,7 +932,7 @@ describe('IntegratedBrowserService', () => {
     const internal = f.service as unknown as { setAgentControlling: (value: boolean) => void };
     internal.setAgentControlling(true);
     expect(() => f.service.getSyncDevices()).toThrow('El control cambió');
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
     f.service.releaseAgentControl();
   });
 
@@ -1010,7 +972,7 @@ describe('IntegratedBrowserService', () => {
     const remote = { active: vi.fn(async () => false), register } as unknown as BrowserSyncRemote;
     const binding = { ownerId: '11111111-1111-4111-8111-111111111111', sessionId: '22222222-2222-4222-8222-222222222222', origin: 'https://fixture.supabase.co' };
     const manager = new BrowserSyncDevices(async () => ({ binding, remote, dispose: vi.fn() }));
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
     vi.spyOn(BrowserSyncDeviceIdentity.prototype, 'ensure').mockImplementationOnce(async () => {
       internal.setAgentControlling(true);
       f.service.releaseAgentControl();
@@ -1875,7 +1837,7 @@ describe('IntegratedBrowserService', () => {
     service.detachWindow();
   });
 
-  it.each(['import', 'scope', 'window'] as const)('conecta la revisión con el lifecycle real del servicio: %s', async (scenario) => {
+  it.each(['import', 'scope', 'window'] as const)('conecta el selector con el lifecycle real del servicio: %s', async (scenario) => {
     const fixture = await sessionFixture(null);
     const bookmarks = new BrowserBookmarkStore(path.join(fixture.root, 'bookmarks.json'));
     const service = new IntegratedBrowserService(undefined, undefined, undefined, undefined, newStore(), undefined, fixture.store, bookmarks);
@@ -1883,12 +1845,11 @@ describe('IntegratedBrowserService', () => {
     service.attachWindow(new BrowserWindow());
     const source = path.join(fixture.root, 'import.html');
     await fs.writeFile(source, '<a href="https://example.com">Importado</a>');
-    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: false, filePaths: [source] });
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(dialog.showOpenDialog).mockImplementationOnce(async () => {
       expect(await bookmarks.list()).toHaveLength(0);
       if (scenario === 'scope') await service.applyUserScope('otro-usuario');
       if (scenario === 'window') service.detachWindow();
-      return { response: 0, checkboxChecked: false };
+      return { canceled: false, filePaths: [source] };
     });
     if (scenario === 'import') {
       expect(await service.importBookmarksHtml()).toEqual({ cancelled: false, imported: 1, updated: 0, skipped: 0, duplicates: 0, invalid: 0 });
@@ -1995,29 +1956,20 @@ describe('IntegratedBrowserService', () => {
     } finally { service.releaseAgentControl(); service.detachWindow(); }
   });
 
-  it('habilitar sugerencias requiere confirmación nativa y un contexto vigente', async () => {
+  it('permite activar y desactivar sugerencias desde el ajuste', async () => {
     const vault = { getAutosaveEnabled: vi.fn(async () => false), setAutosaveEnabled: vi.fn(async () => {}) };
     const service = new IntegratedBrowserService(undefined, vault as unknown as BrowserCredentialVault);
     service.attachWindow(new BrowserWindow());
     try {
       await service.open('https://login.example');
       await flushPermissionQueue();
-      expect(await service.setCredentialAutosave(true)).toMatchObject({ canceled: true, credentialAutosaveEnabled: false });
-      expect(vault.setAutosaveEnabled).not.toHaveBeenCalled();
-      vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
-        await service.createTab('https://otro.example');
-        return { response: 1, checkboxChecked: false };
-      });
-      await expect(service.setCredentialAutosave(true)).rejects.toThrow('cambió');
-      expect(vault.setAutosaveEnabled).not.toHaveBeenCalled();
-      vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
       expect(await service.setCredentialAutosave(true)).toMatchObject({ canceled: false, credentialAutosaveEnabled: true });
       expect(vault.setAutosaveEnabled).toHaveBeenCalledWith(true, expect.any(Function));
       expect(await service.setCredentialAutosave(false)).toMatchObject({ credentialAutosaveEnabled: false });
     } finally { service.detachWindow(); }
   });
 
-  it('cancelar una preferencia durante el arranque conserva el opt-in persistido', async () => {
+  it('un ajuste durante el arranque conserva el opt-in persistido', async () => {
     let finishLoad!: (enabled: boolean) => void;
     const vault = { getAutosaveEnabled: vi.fn().mockImplementationOnce(() => new Promise<boolean>((resolve) => { finishLoad = resolve; }))
       .mockResolvedValue(true), setAutosaveEnabled: vi.fn() };
@@ -2026,15 +1978,15 @@ describe('IntegratedBrowserService', () => {
     try {
       await service.open('https://login.example');
       await flushPermissionQueue();
-      expect(await service.setCredentialAutosave(true)).toEqual({ canceled: true, credentialAutosaveEnabled: true });
+      expect(await service.setCredentialAutosave(true)).toEqual({ canceled: false, credentialAutosaveEnabled: true });
       finishLoad(false);
       await flushPermissionQueue();
       expect((service as unknown as { credentialAutosaveEnabled: boolean }).credentialAutosaveEnabled).toBe(true);
-      expect(vault.setAutosaveEnabled).not.toHaveBeenCalled();
+      expect(vault.setAutosaveEnabled).toHaveBeenCalledExactlyOnceWith(true, expect.any(Function));
     } finally { service.detachWindow(); }
   });
 
-  it.each(['agent', 'tab', 'origin-return', 'consent'] as const)('descarta una sugerencia si cambia %s durante el diálogo', async (change) => {
+  it.each(['agent', 'tab', 'origin-return', 'consent'] as const)('descarta una sugerencia si cambia %s mientras está en la barra', async (change) => {
     const commit = vi.fn(async () => ({ id: 'credencial' }));
     const vault = { getAutosaveEnabled: vi.fn(async () => false), prepareSave: vi.fn(async () => ({
       origin: 'https://login.example', username: 'cuenta', updating: false, unchanged: false, commit,
@@ -2050,7 +2002,9 @@ describe('IntegratedBrowserService', () => {
       service.setViewport({ x: 0, y: 0, width: 800, height: 600 });
       await flushPermissionQueue();
       internals.credentialAutosaveEnabled = true;
-      vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+      const pending = internals.offerCredential(internals.getActiveTab(), { origin: 'https://login.example', username: 'cuenta', password: 'ficticia' });
+      await vi.waitFor(() => expect(service.getState().credentialSuggestion).toBeTruthy(), { timeout: 2000 });
+      const id = service.getState().credentialSuggestion!.id;
         if (change === 'agent') await service.openForAgent();
         if (change === 'tab') await service.createTab('https://login.example');
         if (change === 'origin-return') {
@@ -2059,10 +2013,9 @@ describe('IntegratedBrowserService', () => {
           contents.emit('did-start-navigation', {}, 'https://login.example', false, true);
         }
         if (change === 'consent') internals.credentialAutosaveRevision++;
-        return { response: 1, checkboxChecked: false };
-      });
-      await internals.offerCredential(internals.getActiveTab(), { origin: 'https://login.example', username: 'cuenta', password: 'ficticia' });
-      expect(dialog.showMessageBox).toHaveBeenCalled();
+      expect(() => service.decideCredentialSuggestion(id, true)).toThrow();
+      await pending;
+      expect(reviewInApp).not.toHaveBeenCalled();
       expect(commit).not.toHaveBeenCalled();
     } finally { service.releaseAgentControl(); service.detachWindow(); }
   });
@@ -2096,30 +2049,31 @@ describe('IntegratedBrowserService', () => {
     try {
       await service.open('https://login.example'); service.setViewport({ x: 0, y: 0, width: 800, height: 600 });
       await flushPermissionQueue(); internals.credentialAutosaveEnabled = true;
-      vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
-      await internals.offerCredential(internals.getActiveTab(), { origin: 'https://login.example', username: 'cuenta', password: 'ficticia' });
+      const pending = internals.offerCredential(internals.getActiveTab(), { origin: 'https://login.example', username: 'cuenta', password: 'ficticia' });
+      await vi.waitFor(() => expect(service.getState().credentialSuggestion).toBeTruthy(), { timeout: 2000 });
+      const suggestion = service.getState().credentialSuggestion!;
+      expect(suggestion.origin).toBe('https://login.example');
+      expect(JSON.stringify(suggestion)).not.toContain('ficticia');
+      service.decideCredentialSuggestion(suggestion.id, true);
+      await pending;
       expect(vault.prepareSave).toHaveBeenCalledWith('https://login.example', expect.any(Object));
       expect(commit).toHaveBeenCalledOnce();
-      const calls = vi.mocked(dialog.showMessageBox).mock.calls as unknown as Array<[BrowserWindow, { detail?: string }]>;
-      const options = calls[calls.length - 1][1];
-      expect(options.detail).toContain('https://login.example');
-      expect(options.detail).toContain('aunque hayas sido redirigido');
-      expect(options.detail).not.toContain('ficticia');
+      expect(reviewInApp).not.toHaveBeenCalled();
     } finally { service.detachWindow(); }
   });
 
-  it.each(['navigation', 'tab', 'window'] as const)('no confirma una actualización después de cambiar el contexto: %s', async (change) => {
+  it.each(['navigation', 'tab', 'window'] as const)('no guarda una actualización después de cambiar el contexto: %s', async (change) => {
     const commit = vi.fn(async () => ({ id: 'credencial' }));
     const vault = { prepareSave: vi.fn(async () => ({ origin: 'https://login.example', username: 'cuenta', updating: true, commit })) };
     const service = new IntegratedBrowserService(undefined, vault as unknown as BrowserCredentialVault);
     service.attachWindow(new BrowserWindow());
     try {
       await service.open('https://login.example');
-      vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+      vault.prepareSave.mockImplementationOnce(async () => {
         if (change === 'navigation') await service.navigate('https://login.example/otra');
         if (change === 'tab') await service.createTab('https://login.example');
         if (change === 'window') service.detachWindow();
-        return { response: 1, checkboxChecked: false };
+        return { origin: 'https://login.example', username: 'cuenta', updating: true, commit };
       });
       await expect(service.saveCredential({ username: 'cuenta', password: 'ficticia', expectedOrigin: 'https://login.example' })).rejects.toThrow('cambió');
       expect(commit).not.toHaveBeenCalled();
@@ -2985,7 +2939,7 @@ describe('IntegratedBrowserService', () => {
   });
 
   it('aísla perfiles invitado y privado y conserva el destino autenticado', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
     vi.stubEnv('BROWSER_PROFILES_ENABLED', 'true');
     const service = newService();
     const window = new BrowserWindow();
@@ -3681,7 +3635,7 @@ describe('IntegratedBrowserService', () => {
   });
 
   it('cerrar sesión revoca el perfil al que volver y no carga extensiones efímeras', async () => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
     vi.stubEnv('BROWSER_PROFILES_ENABLED', 'true');
     const service = newService();
     service.attachWindow(new BrowserWindow());
@@ -3695,32 +3649,16 @@ describe('IntegratedBrowserService', () => {
     service.detachWindow();
   });
 
-  it('cancelar la confirmación conserva pestañas y perfil', async () => {
+  it('cambia de perfil desde su control y descarta las pestañas anteriores', async () => {
     vi.stubEnv('BROWSER_PROFILES_ENABLED', 'true');
     const service = newService();
     service.attachWindow(new BrowserWindow());
     await service.applyUserScope('cuenta');
     await service.open('https://example.com');
     const before = service.getState().activeTabId;
-    await expect(service.setProfileKind('private')).resolves.toMatchObject({ kind: 'authenticated' });
-    expect(service.getState().activeTabId).toBe(before);
-    expect(dialog.showMessageBox).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ defaultId: 0, cancelId: 0 }));
-    service.detachWindow();
-  });
-
-  it('una confirmación tardía no cambia de perfil después del logout', async () => {
-    vi.stubEnv('BROWSER_PROFILES_ENABLED', 'true');
-    const service = newService();
-    service.attachWindow(new BrowserWindow());
-    await service.applyUserScope('cuenta');
-    let finish!: (result: Electron.MessageBoxReturnValue) => void;
-    vi.mocked(dialog.showMessageBox).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    const pending = service.setProfileKind('private').catch((error: Error) => error);
-    await expect(service.setProfileKind('guest')).rejects.toThrow(/confirmación/);
-    await service.applyUserScope(null);
-    finish({ response: 1, checkboxChecked: false });
-    expect(await pending).toBeInstanceOf(Error);
-    expect(service.getProfile().kind).toBe('guest');
+    await expect(service.setProfileKind('private')).resolves.toMatchObject({ kind: 'private' });
+    expect(service.getState().activeTabId).not.toBe(before);
+    expect(reviewInApp).not.toHaveBeenCalled();
     service.detachWindow();
   });
 
@@ -3784,7 +3722,7 @@ describe('IntegratedBrowserService', () => {
 
     expect(usbCallback).toHaveBeenCalledWith(false);
     // El aviso lo pinta el renderer, no un cuadro del sistema.
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({
       origin: 'https://example.com',
@@ -3918,7 +3856,7 @@ describe('IntegratedBrowserService', () => {
 
     expect(micCallback).toHaveBeenCalledWith(true);
     expect(camCallback).toHaveBeenCalledWith(false);
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
     expect(check(contents, 'media', 'https://guardado.example', { mediaType: 'video' })).toBe(false);
   });
 
@@ -4131,10 +4069,10 @@ describe('IntegratedBrowserService', () => {
     for (const permission of ['midi', 'openExternal']) {
       expect(responses.get(permission)).toHaveBeenCalledWith(false);
     }
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
   });
 
-  it('no pregunta y explica la ruta del sistema cuando el sistema operativo bloquea la camara', async () => {
+  it('deniega sin presentar otra confirmación cuando el sistema operativo bloquea la camara', async () => {
     await withPlatform('win32', async () => {
       vi.mocked(systemPreferences.getMediaAccessStatus).mockImplementation((mediaType) => (
         mediaType === 'camera' ? 'denied' : 'granted'
@@ -4148,11 +4086,7 @@ describe('IntegratedBrowserService', () => {
 
       request(contents, 'media', mediaCallback, { securityOrigin: 'https://example.com', mediaTypes: ['video'] });
       await vi.waitFor(() => expect(mediaCallback).toHaveBeenCalledWith(false));
-      expect(dialog.showMessageBox).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ title: 'Permiso del sistema bloqueado' }),
-      );
-      expect(dialog.showMessageBox).not.toHaveBeenCalledWith(
+      expect(reviewInApp).not.toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ title: 'Permiso del navegador' }),
       );

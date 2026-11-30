@@ -72,18 +72,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_migracion
   ON public.skills(migrated_from_user_tool_id)
   WHERE migrated_from_user_tool_id IS NOT NULL;
 
+-- Las instalaciones que ya tienen la tabla deben añadir la columna antes del índice.
+ALTER TABLE public.skills ADD COLUMN IF NOT EXISTS command text;
+
 -- Un usuario no puede tener dos skills con el mismo comando: `/informe` debe
 -- resolver siempre a la misma. Parcial porque el comando es opcional.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_skills_comando
   ON public.skills(user_id, command)
   WHERE command IS NOT NULL;
-
--- ---------------------------------------------------------------------
--- 1b. Columnas anadidas despues de la primera version de esta migracion.
---     Se declaran aparte para que una base donde ya se creo la tabla las
---     reciba igualmente al volver a ejecutar el script.
--- ---------------------------------------------------------------------
-ALTER TABLE public.skills ADD COLUMN IF NOT EXISTS command text;
 
 -- Las skills migradas desde user_tools traen un emoji en `icon`. Se
 -- normalizan al icono por defecto: la interfaz ya no dibuja glifos.

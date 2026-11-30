@@ -139,10 +139,11 @@ async function exercise() {
   check('Gestor real completa dos descargas con colisión de nombre sin sobrescribir');
   const { BrowserDiagnosticExporter } = load('integrated-browser/diagnostic-report');
   const diagnosticPath = path.join(sandbox, 'diagnostico.json');
-  const originalMessageBox = dialog.showMessageBox;
+  const reviewApi = load('ipc/in-app-review');
+  const originalMessageBox = reviewApi.reviewInApp;
   const originalSaveDialog = dialog.showSaveDialog;
   // Sólo en este harness: consentimiento simulado, ventana y filesystem reales.
-  dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+  reviewApi.reviewInApp = async () => ({ response: 0, checkboxChecked: false });
   dialog.showSaveDialog = async () => ({ canceled: false, filePath: diagnosticPath });
   try {
     const exporter = new BrowserDiagnosticExporter(() => ({ scopeId: 'smoke', generation: 1, changing: false, authenticated: true, parent: window }), () => ({
@@ -160,7 +161,7 @@ async function exercise() {
     assert.equal(fs.readFileSync(diagnosticPath, 'utf8'), diagnosticText);
     check('Exportador real publica JSON saneado por enlace exclusivo y conserva un destino existente (HITL simulado)');
   } finally {
-    dialog.showMessageBox = originalMessageBox; dialog.showSaveDialog = originalSaveDialog;
+    reviewApi.reviewInApp = originalMessageBox; dialog.showSaveDialog = originalSaveDialog;
   }
   await history.record({ url: `${origin}/pagina-0`, title: 'Aguacate nativo' });
   await history.record({ url: `${origin}/pagina-1`, title: 'Segunda página' });

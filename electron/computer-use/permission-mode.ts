@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { isIP } from 'node:net';
 import { trustedAppCaller } from '../ipc/caller-authorization';
 import { getAuthState, onAuthStateChange } from '../main/auth-state';
-import { cancelComputerApproval, showComputerApproval } from './approval-view';
+import { cancelComputerApproval } from './approval-view';
 import { assertSafeExternalUrl } from './email-security';
 import type { ComputerPermissionMode, ComputerPermissionResponse } from '../../src/shared/computer-permissions';
 import { readFullComputerAccess, saveFullComputerAccess } from './permission-preference';
@@ -108,15 +108,12 @@ export function registerComputerPermissions(windows: () => (BrowserWindow | null
       const assert = () => { caller.assert(); signal.throwIfAborted(); };
       current.activation = activation;
       try {
-        const allowed = await showComputerApproval(parent, 'Activar Acceso completo',
-          'Autorizas a SofLIA a controlar el escritorio y el navegador, ejecutar comandos, modificar o borrar archivos y enviar datos mediante las herramientas disponibles. SofLIA guardará el permiso para tu cuenta en este equipo y lo restaurará al reiniciar. Puedes retirarlo desde el menú +.',
-          assert, signal);
-        if (!allowed) return { success: false, mode: 'review', error: 'El permiso no se concedió.' };
         assert();
         try { await saveFullComputerAccess(current.userId, true, assert); }
         catch { return { success: false, mode: 'review', error: 'No se pudo guardar Acceso completo en este equipo.' }; }
         assert();
         current.grant = new AbortController();
+        for (const window of windows()) if (window) cancelComputerApproval(window);
         return { success: true, mode: 'full' };
       } finally { current.activation = undefined; }
     } catch { return { success: false, error: 'La sesión o ventana de origen ya no está disponible.' }; }

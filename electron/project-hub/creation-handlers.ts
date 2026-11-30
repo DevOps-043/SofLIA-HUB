@@ -3,7 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { projectCreationInputs } from '../../src/shared/project-creation';
 import { projectHubSnapshot } from '../../src/shared/project-hub';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { trustedAppCaller } from '../ipc/caller-authorization';
 import { ProjectCreationService } from './project-creation';
 import { ProjectLocationStore } from './location-store';
 import { resolveProjectOrganization } from './organization';
@@ -61,11 +61,9 @@ export function registerProjectCreationHandlers(service: ProjectHubApiService, w
   register('project-hub:authorize-cloud', projectCreationInputs.authorizeCloud, async (input, auth, parent) => ({ success: await connections().authorize(input.provider, auth, parent) }));
   register('project-hub:cloud-folders', projectCreationInputs.cloudFolders, async (input, auth) => ({ success: true, data: await connections().storage.folders(input, auth) }));
   register('project-hub:cloud-files', projectCreationInputs.cloudFiles, async (input, auth) => ({ success: true, data: await connections().storage.folders(input, auth, true) }));
-  register('project-hub:link-cloud-file', projectCreationInputs.linkCloudFile, async (input, auth, parent) => {
+  register('project-hub:link-cloud-file', projectCreationInputs.linkCloudFile, async (input, auth) => {
     const project = await service.getProject(input, auth); auth.assertCurrent();
     if (!project.success) return project;
-    const file = await connections().storage.selectedFile(input.selectionId, auth);
-    if (!await nativeConfirmation('Vincular archivo de Drive')(parent, `Se vinculará «${file.name}» al proyecto seleccionado.\nEl original permanece en Google Drive y conserva sus permisos.`, auth.assertCurrent, auth.signal)) return { success: false, cancelled: true };
     const current = await connections().storage.selectedFile(input.selectionId, auth);
     const mime = current.mimeType || '';
     return service.createDocument({ workspaceId: input.workspaceId, projectId: input.projectId, document: { name: current.name.slice(0, 255), provider: 'google_drive', external_id: current.id, external_url: `https://drive.google.com/file/d/${encodeURIComponent(current.id)}/view`, doc_type: mime.includes('spreadsheet') ? 'spreadsheet' : mime.includes('presentation') ? 'presentation' : 'document' } }, auth);

@@ -1,5 +1,6 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { authSourceFixture } from './helpers/auth-source.fixture';
 import { resetAuthStateForTests, setAuthState } from '../main/auth-state';
 import { registerRemoteNodeHandlers } from '../remote-node-handlers';
@@ -37,7 +38,7 @@ let hub: ReturnType<typeof authSourceFixture>;
 let orb: ReturnType<typeof authSourceFixture>;
 const invoke = (channel: string, args: readonly unknown[], event = hub.event) => ipc._getHandler('remote-node:' + channel)(event, ...args);
 const settled = (channel: string, args: readonly unknown[], event = hub.event) => Promise.allSettled([invoke(channel, args, event)]);
-function approvalOptions(): unknown { const args: unknown[] = vi.mocked(dialog.showMessageBox).mock.calls[0]; return args[1]; }
+function approvalOptions(): unknown { const args: unknown[] = vi.mocked(reviewInApp).mock.calls[0]; return args[1]; }
 beforeEach(() => {
   vi.clearAllMocks(); ipc._clearHandlers(); resetAuthStateForTests();
   setAuthState({ authenticated: true, userId: 'usuario-qa' });
@@ -45,7 +46,7 @@ beforeEach(() => {
   for (const method of Object.values(service)) method.mockReset().mockResolvedValue({ success: true });
   service.listNodes.mockResolvedValue([node]);
   service.getHostStatus.mockResolvedValue({ success: true, token: 'token-host-ficticio', node_name: 'Host de prueba' });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   Reflect.apply(registerRemoteNodeHandlers, undefined, [() => hub.window, () => orb.window]);
 });
 afterEach(() => { resetAuthStateForTests(); vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -53,7 +54,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
   it.each(cases)('rechaza sin sesión: $channel', async item => {
     resetAuthStateForTests(); await settled(item.channel, item.args);
     expect(Object.values(service).every(method => method.mock.calls.length === 0)).toBe(true);
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
   });
   it.each(cases)('rechaza ventana ajena: $channel', async item => {
     await settled(item.channel, item.args, authSourceFixture().event);
@@ -74,7 +75,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
     expect(service[item.method].mock.calls[0].slice(0, item.args.length)).toEqual(item.args);
     if ('confirm' in item) {
       const options = approvalOptions();
-      expect(options).toMatchObject({ defaultId: 0, cancelId: 0, buttons: ['Cancelar', 'Confirmar'] });
+      expect(options).toMatchObject({ defaultId: 0, cancelId: 0, buttons: ['Cancelar', 'Permitir'] });
       expect(JSON.stringify(options)).not.toContain(node.token); expect(JSON.stringify(options)).not.toContain('token-host-ficticio');
     }
     expect(hub.sender.listenerCount('did-start-navigation')).toBe(0);
@@ -83,7 +84,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
     expect(await invoke('list-nodes', [], orb.event)).toMatchObject({ success: true, nodes: [node] });
   });
   it.each(cases.filter(item => 'confirm' in item))('cancelar impide $channel', async item => {
-    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValue({ response: 0, checkboxChecked: false });
     await settled(item.channel, item.args);
     expect(service[item.method]).not.toHaveBeenCalled();
   });
@@ -108,7 +109,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
   ] as const)('rechaza entrada inválida: %s %#', async (channel, args) => {
     await settled(channel, args);
     expect(Object.values(service).every(method => method.mock.calls.length === 0)).toBe(true);
-    expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled();
   });
   it('rechaza getters sin ejecutarlos', async () => {
     const getter = vi.fn(() => true);
@@ -116,7 +117,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
     expect(getter).not.toHaveBeenCalled(); expect(service.updateHostConfig).not.toHaveBeenCalled();
   });
   it.each(['sesión', 'A/B/A', 'navegación', 'destrucción'] as const)('no ejecuta tras invalidación durante aprobación: %s', async reason => {
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       if (reason === 'sesión') resetAuthStateForTests();
       if (reason === 'A/B/A') { setAuthState({ authenticated: true, userId: 'otro-usuario' }); setAuthState({ authenticated: true, userId: 'usuario-qa' }); }
       if (reason === 'navegación') hub.sender.emit('did-start-navigation', { isMainFrame: true });
@@ -129,7 +130,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
   it('vence aprobación y no reutiliza una respuesta tardía', async () => {
     vi.useFakeTimers();
     let release!: (value: { response: number; checkboxChecked: boolean }) => void;
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
     const pending = invoke('open-application', ['node-1', { path: 'calculadora' }]);
     await vi.advanceTimersByTimeAsync(120001);
     expect(await pending).toMatchObject({ success: false, cancelled: true });
@@ -149,7 +150,7 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
   it('una URL heredada con credenciales no llega al diálogo ni a ejecución', async () => {
     service.listNodes.mockResolvedValue([{ ...node, baseUrl: 'https://usuario:credencial-privada@node.invalid' }]);
     await settled('open-application', ['node-1', { path: 'calculadora' }]);
-    expect(dialog.showMessageBox).not.toHaveBeenCalled(); expect(service.openApplicationOnNode).not.toHaveBeenCalled();
+    expect(reviewInApp).not.toHaveBeenCalled(); expect(service.openApplicationOnNode).not.toHaveBeenCalled();
   });
   it('conserva incertidumbre después de admitir ejecución', async () => {
     service.runBackgroundCommandOnNode.mockImplementationOnce(async (_id, _args, context) => {
@@ -169,7 +170,8 @@ describe('Autorización nativa de los 13 canales Remote Node', () => {
     vi.stubGlobal('window', { remoteNode: api });
     expect(await listRemoteNodes()).toMatchObject({ nodes: [node] });
     expect(await registerRemoteNode({ name: node.name, base_url: node.baseUrl, token: node.token })).toEqual({ success: true, node });
-    expect(transport.mock.calls[1][0]).toBe('remote-node:register-node');
+    expect(transport.mock.calls[1][0]).toBe('remote-node:manual-register-node');
+    expect(reviewInApp).not.toHaveBeenCalled();
     expect(() => safe.safeInvoke('remote-node:request', '/ajeno')).toThrow();
     vi.unstubAllGlobals();
   });

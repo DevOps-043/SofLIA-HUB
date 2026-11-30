@@ -150,6 +150,7 @@ describe('IntegratedBrowserPanel', () => {
       clearBrowsingData: vi.fn(async () => ({ success: true, summary: { range: 'todo' as const, results: [] } })),
       listCredentials: vi.fn(async () => ({ success: true, credentials: [], credentialOrigin: 'https://example.com' })),
       setCredentialAutosave: vi.fn(async (enabled) => ({ success: true, canceled: false, credentialAutosaveEnabled: enabled })),
+      decideCredentialSuggestion: vi.fn(async () => ({ success: true })),
       analyzeCredentialHealth: vi.fn(async () => ({ success: true, credentialHealth: [] })),
       importCredentials: vi.fn(async () => ({ success: true, cancelled: false, imported: 0, updated: 0, skipped: 0 })),
       exportCredentials: vi.fn(async () => ({ success: true, cancelled: false, exported: 0 })),
@@ -1048,7 +1049,7 @@ describe('IntegratedBrowserPanel', () => {
     expect(screen.getByLabelText('Contraseña')).toHaveValue('');
   });
 
-  it('confirma el borrado de historial dentro del renderer antes de mutar', async () => {
+  it('borra el historial desde su control manual', async () => {
     vi.mocked(api.listHistory).mockResolvedValue({
       success: true,
       history: [{ id: 'visita-1', url: 'https://example.com/', title: 'Ejemplo', visitedAt: '2026-08-04T12:00:00.000Z' }],
@@ -1063,10 +1064,7 @@ describe('IntegratedBrowserPanel', () => {
     await waitFor(() => expect(clearButton).toBeEnabled());
     fireEvent.click(clearButton);
 
-    const confirmation = await screen.findByRole('dialog', { name: 'Borrar todo el historial' });
-    expect(confirmation).toBeInTheDocument();
-    expect(api.clearHistory).not.toHaveBeenCalled();
-    fireEvent.click(within(confirmation).getByRole('button', { name: 'Borrar historial' }));
+    expect(screen.queryByRole('dialog', { name: 'Borrar todo el historial' })).not.toBeInTheDocument();
     await waitFor(() => expect(api.clearHistory).toHaveBeenCalledTimes(1));
   });
 
@@ -1087,7 +1085,7 @@ describe('IntegratedBrowserPanel', () => {
     await screen.findByRole('heading', { name: 'Extensiones' });
     fireEvent.click(screen.getByRole('button', { name: 'Instalar carpeta' }));
 
-    expect(await screen.findByRole('dialog', { name: 'Instalar Extension segura' })).toHaveTextContent('https://example.com/*');
+    expect(await screen.findByRole('region', { name: 'Permisos de la extensión' })).toHaveTextContent('https://example.com/*');
     fireEvent.click(screen.getByRole('button', { name: 'Instalar extensión' }));
     await waitFor(() => expect(api.confirmExtensionInstall).toHaveBeenCalledWith('12345678-1234-1234-1234-123456789abc'));
   });
@@ -1160,7 +1158,7 @@ describe('IntegratedBrowserPanel', () => {
     expect(api.hide).not.toHaveBeenCalled();
   });
 
-  it('confirma antes de aplicar retención y permite seleccionar una pestaña cerrada', async () => {
+  it('aplica la retención desde su control y permite seleccionar una pestaña cerrada', async () => {
     vi.mocked(api.listRecentlyClosedTabs).mockResolvedValue({ success: true, recentlyClosedTabs: [{ id: 'cerrada', title: 'Lectura', url: 'https://example.com', closedAt: new Date().toISOString() }] });
     const onClose = vi.fn();
     render(<BrowserHistorySettings onChanged={vi.fn()} onClose={onClose} />);
@@ -1168,10 +1166,6 @@ describe('IntegratedBrowserPanel', () => {
     await waitFor(() => expect(retention).toBeEnabled());
     fireEvent.change(retention, { target: { value: '30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar retención' }));
-    expect(api.setHistoryRetention).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('dialog', { name: 'Cambiar retención del historial' });
-    expect(dialog).toHaveTextContent('respaldo del historial antiguo y las copias locales de recuperación se eliminan completos');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar retención' }));
     await waitFor(() => expect(api.setHistoryRetention).toHaveBeenCalledWith(30));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cambiar retención del historial' })).not.toBeInTheDocument());
     fireEvent.click(screen.getByText('Cerradas recientemente (1)'));
@@ -1234,7 +1228,7 @@ describe('IntegratedBrowserPanel', () => {
     fireEvent.click(button); expect(await screen.findByRole('alert')).toHaveTextContent('El respaldo cambió'); expect(button).toBeEnabled();
   });
 
-  it('muestra nuevos, actualizados y descartados después de la confirmación nativa', async () => {
+  it('muestra nuevos, actualizados y descartados después de importar', async () => {
     vi.mocked(api.importBookmarksHtml).mockResolvedValue({ success: true, bookmarkTransfer: {
       cancelled: false, imported: 2, updated: 1, skipped: 3, invalid: 1, duplicates: 2,
     } });
@@ -1243,7 +1237,7 @@ describe('IntegratedBrowserPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Importar HTML' }));
     expect(await screen.findByRole('status')).toHaveTextContent('2 nuevos, 1 actualizados y 3 omitidos');
     expect(screen.getByRole('status')).toHaveTextContent('1 inválidos y 2 duplicados');
-    expect(api.importBookmarksHtml).toHaveBeenCalledWith();
+    expect(api.importBookmarksHtml).toHaveBeenCalledWith('skip');
     expect(api.listBookmarks).toHaveBeenCalledTimes(2);
   });
 

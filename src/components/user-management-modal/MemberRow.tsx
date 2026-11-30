@@ -46,9 +46,9 @@ export function MemberRow({ member, isAdmin, onRoleChange, onStatusChange }: Mem
             <button onClick={() => onStatusChange(member.id, member.status === 'active' ? 'suspended' : 'active')} className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors border ${member.status === 'active' ? 'bg-warning/5 border-warning/15 text-warning/70 hover:text-warning hover:bg-warning/10' : 'bg-success/5 border-success/15 text-success/70 hover:text-success hover:bg-success/10'}`} title={member.status === 'active' ? 'Revocar Acceso' : 'Restaurar Acceso'}>
               {member.status === 'active' ? <StatusIcon path="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728L5.636 5.636" /> : <StatusIcon path="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />}
             </button>
-            <button onClick={() => onStatusChange(member.id, 'removed')} className="w-9 h-9 rounded-xl bg-danger/5 border border-danger/15 text-danger/70 hover:text-danger hover:bg-danger/10 transition-colors flex items-center justify-center" title="Eliminar del Sistema">
-              <StatusIcon path="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </button>
+              <button type="button" onClick={() => onStatusChange(member.id, 'removed')} className="w-9 h-9 rounded-xl bg-danger/5 border border-danger/15 text-danger/70 hover:text-danger hover:bg-danger/10 transition-colors flex items-center justify-center" title="Eliminar miembro definitivamente">
+                <StatusIcon path="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </button>
           </div>
         )}
       </div>

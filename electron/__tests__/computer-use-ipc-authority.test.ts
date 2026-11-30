@@ -51,10 +51,9 @@ describe('Autoridad IPC de Computer Use', () => {
     expect(review).toHaveBeenCalledOnce(); expect(executeToolDirect).not.toHaveBeenCalled();
     expect(dialog.showMessageBox).not.toHaveBeenCalled();
   });
-  it('Acceso completo autoriza los efectos locales tras una sola aprobación', async () => {
+  it('Acceso completo autoriza los efectos locales al seleccionar el modo en el chat', async () => {
     expect(await invoke('permission-mode')).toMatchObject({ mode: 'review' });
     expect(await invoke('permission-mode', ['full'], authSourceFixture().event)).toMatchObject({ success: false });
-    review.mockResolvedValueOnce(true);
     expect(await invoke('permission-mode', ['full'])).toMatchObject({ mode: 'full' });
     expect(await invoke('open-url', ['https://example.invalid/documento'])).toMatchObject({ success: true });
     expect(await invoke('create-directory', ['carpeta-local'])).toMatchObject({ success: true });
@@ -67,7 +66,7 @@ describe('Autoridad IPC de Computer Use', () => {
     ] as const) expect(await invoke(channel, [...args])).toMatchObject({ success: true });
     expect(await invoke('delete-item', ['archivo'], authSourceFixture().event)).toMatchObject({ error: 'IPC_DENIED' });
     expect(await invoke('delete-item', ['archivo', 'extra'])).toMatchObject({ error: 'INVALID_PAYLOAD' });
-    expect(review).toHaveBeenCalledOnce();
+    expect(review).not.toHaveBeenCalled();
     expect(await invoke('permission-mode', ['review'])).toMatchObject({ mode: 'review' });
     expect(await invoke('create-directory', ['otra-carpeta'])).toMatchObject({ error: 'CANCELLED' });
     expect(await invoke('clipboard-write', ['Texto literal'])).toMatchObject({ error: 'CANCELLED' });
@@ -110,7 +109,6 @@ describe('Autoridad IPC de Computer Use', () => {
   });
   it('un fallo de persistencia conserva el modo de revisión y deniega el efecto sin aprobación', async () => {
     vi.mocked(systemCipher.encrypt).mockRejectedValueOnce(new Error('Almacén ficticio no disponible.'));
-    review.mockResolvedValueOnce(true);
     expect(await invoke('permission-mode', ['full'])).toMatchObject({ success: false, mode: 'review' });
     expect(await invoke('delete-item', ['archivo'])).toMatchObject({ error: 'CANCELLED' });
     expect(executeToolDirect).not.toHaveBeenCalled();

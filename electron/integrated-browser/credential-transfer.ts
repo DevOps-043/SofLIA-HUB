@@ -32,22 +32,10 @@ export class BrowserCredentialTransfer {
   async exportToDialog(context: CredentialTransferContext): Promise<CredentialTransferResult> {
     return this.runExclusive(async () => {
       const parent = requireParent(context);
-      const metadata = await this.vault.list();
+      await this.vault.list();
       context.assertCurrent();
-      const warning = await dialog.showMessageBox(parent, {
-        type: 'warning',
-        title: 'Exportar contraseñas',
-        message: 'El archivo contendrá contraseñas en texto legible.',
-        detail: `${metadata.length} credencial${metadata.length === 1 ? '' : 'es'} se exportará${metadata.length === 1 ? '' : 'n'} a una ubicación que tú elegirás. Protégelo y elimínalo después de usarlo.`,
-        buttons: ['Cancelar', 'Elegir destino y exportar'],
-        defaultId: 0,
-        cancelId: 0,
-        noLink: true,
-      });
-      context.assertCurrent();
-      if (warning.response !== 1) return { cancelled: true };
       const selection = await dialog.showSaveDialog(parent, {
-        title: 'Guardar exportación de contraseñas',
+        title: 'Exportar contraseñas en texto legible',
         defaultPath: path.join(app.getPath('documents'), 'credenciales-soflia.json'),
         filters: [{ name: 'Exportación de contraseñas', extensions: ['json'] }],
       });
@@ -65,11 +53,12 @@ export class BrowserCredentialTransfer {
     });
   }
 
-  async importFromDialog(context: CredentialTransferContext): Promise<CredentialTransferResult> {
+  async importFromDialog(context: CredentialTransferContext, mode: 'skip' | 'update' = 'skip'): Promise<CredentialTransferResult> {
     return this.runExclusive(async () => {
       const parent = requireParent(context);
       const selection = await dialog.showOpenDialog(parent, {
-        title: 'Seleccionar contraseñas para revisar',
+        title: 'Seleccionar contraseñas para importar',
+        buttonLabel: 'Importar',
         properties: ['openFile'],
         filters: [{ name: 'Exportación de contraseñas', extensions: ['json'] }],
       });
@@ -80,25 +69,9 @@ export class BrowserCredentialTransfer {
       const prepared = await this.vault.prepareImport(transfer.credentials);
       context.assertCurrent();
       const summary = prepared.summary;
-      const counts = `${summary.newCount} nuevas; ${summary.conflictCount} conflictos; ${summary.duplicateCount} repetidas; ${summary.invalidCount} inválidas.`;
       if (!summary.newCount && !summary.conflictCount) {
-        await dialog.showMessageBox(parent, { type: 'info', title: 'Revisión de contraseñas', message: 'No hay credenciales nuevas ni conflictos por importar.', detail: counts, buttons: ['Cerrar'], defaultId: 0, cancelId: 0, noLink: true });
-        context.assertCurrent();
         return { cancelled: false, imported: 0, updated: 0, skipped: summary.total };
       }
-      const decision = await dialog.showMessageBox(parent, {
-        type: 'question',
-        title: 'Revisar importación de contraseñas',
-        message: '¿Qué credenciales quieres importar?',
-        detail: `${counts}\n\nImportar sólo nuevas conserva tus contraseñas actuales. Actualizar conflictos reemplaza la contraseña de la misma cuenta y origen.`,
-        buttons: summary.conflictCount ? ['Importar sólo nuevas', 'Cancelar', 'Actualizar conflictos e importar'] : ['Importar nuevas', 'Cancelar'],
-        defaultId: 1,
-        cancelId: 1,
-        noLink: true,
-      });
-      context.assertCurrent();
-      if (decision.response !== 0 && !(decision.response === 2 && summary.conflictCount)) return { cancelled: true };
-      const mode = decision.response === 2 ? 'update' : 'skip';
       const result = await prepared.commit(mode, context.assertCurrent);
       context.assertCurrent();
       return { cancelled: false, ...result };
