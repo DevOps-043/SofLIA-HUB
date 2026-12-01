@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, safeStorage } = require('electron');
 
 const [build, evidence] = process.argv.slice(2);
 assert.ok(path.isAbsolute(build || '') && path.isAbsolute(evidence || ''), 'Usa el build aislado y una ruta de evidencia absolutos.');
@@ -17,6 +17,7 @@ const downloads = path.join(sandbox, 'descargas');
 fs.mkdirSync(downloads);
 app.setPath('userData', sandbox);
 app.setPath('sessionData', sandbox);
+app.setPath('temp', sandbox);
 app.setPath('downloads', downloads);
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
@@ -121,6 +122,13 @@ app.whenReady().then(async () => {
     return result.observation.dom;
   };
   const initial = await observe();
+  const history = await browser.listHistory();
+  assert.deepEqual(history.map(entry => entry.url), [`${origin}/catalogo`]);
+  const historyFile = path.join(sandbox, 'integrated-browser', 'perfiles', 'sin-sesion', 'history.sqlite');
+  const backup = fs.readFileSync(`${historyFile}.recovery.bin`);
+  const snapshot = JSON.parse(safeStorage.decryptString(backup));
+  assert.equal(snapshot.scope, historyFile);
+  assert.equal(Buffer.from(snapshot.data, 'base64').subarray(0, 16).toString(), 'SQLite format 3\0');
   const select = initial.controls.find(control => control.tag === 'select');
   assert.deepEqual(select?.options, ['Elige una versión', supported]);
   await assert.rejects(browser.clickElement(select.ref, unsupported), /opción|selector/i);
@@ -145,7 +153,7 @@ app.whenReady().then(async () => {
   assert.equal(browser.getState().agentControlling, false);
   assert.equal(BrowserWindow.getAllWindows().length, 1);
 
-  const report = { electron: process.versions.electron, catalog: true, disabledOptionRejected: true,
+  const report = { electron: process.versions.electron, catalog: true, isolatedHistoryBackup: true, disabledOptionRejected: true,
     downloadVerified: true, pendingHadNoPath: true, sameTab: true, agentControlActivated: false, extraWindowOpened: false };
   fs.writeFileSync(evidence, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
   console.log('Catálogo, selección y archivo verificados en la pestaña integrada.');

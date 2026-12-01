@@ -9,7 +9,10 @@ const { performance } = require('node:perf_hooks');
 const root = path.resolve(process.argv[2]);
 const output = process.argv[3];
 assert.ok(path.isAbsolute(output), 'Se exige una ruta absoluta para la evidencia.');
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-browser-latency-')));
+const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-browser-latency-'));
+app.setPath('userData', sandbox);
+app.setPath('sessionData', sandbox);
+app.setPath('temp', sandbox);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 app.whenReady().then(async () => {
