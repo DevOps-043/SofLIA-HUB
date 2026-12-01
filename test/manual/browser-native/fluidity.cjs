@@ -13,7 +13,10 @@ const log = message => fs.appendFileSync(output + '.log', message + '\n');
 log('Inicio de la sonda');
 let cleanup = () => {};
 setTimeout(() => { log('Tiempo de prueba agotado'); cleanup(); process.exit(1); }, 30_000).unref();
-app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-browser-fluidity-')));
+const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-browser-fluidity-'));
+app.setPath('userData', sandbox);
+app.setPath('sessionData', sandbox);
+app.setPath('temp', sandbox);
 process.env.BROWSER_PAGE_TOOLS_ENABLED = 'true';
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
