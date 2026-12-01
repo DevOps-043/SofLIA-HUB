@@ -15,6 +15,7 @@ import type { SendMessageStreamOptions, ToolCallInfo } from './types';
 import { executeGoogleWorkspaceTool } from './workspace-tools';
 import { executeIntegratedBrowserTool } from './integrated-browser-tools';
 import { isOpenAIModel } from '../../shared/model-providers';
+import { readTurnActivityDetail } from '../../shared/chat-turn-activity';
 import { browserTurnAllowsInvocation } from './browser-turn-policy';
 
 /**
@@ -67,10 +68,12 @@ export async function executeGeminiToolCall(
     const response = JSON.parse(payload.text);
     if (!options?.signal?.aborted) {
       const inventoryStatus = response?.inventory?.status;
+      const downloadUnconfirmed = response?.downloadAttempt?.status === 'not-observed' || response?.downloadAttempt?.status === 'unavailable';
       const status = response?.success === false || response?.ok === false || inventoryStatus === 'unavailable' || inventoryStatus === 'unsupported' ? 'failed'
-        : response?.downloadAttempt?.status === 'not-observed' || response?.downloadAttempt?.status === 'unavailable'
-          || response?.completed === false || response?.domUnavailable || inventoryStatus === 'partial' ? 'pending' : 'completed';
-      options?.onActivity?.({ ...activity, status });
+        : downloadUnconfirmed || response?.completed === false || response?.domUnavailable || inventoryStatus === 'partial' ? 'pending' : 'completed';
+      const detail = status !== 'completed' && INTEGRATED_BROWSER_TOOL_NAMES.has(toolName)
+        ? readTurnActivityDetail(downloadUnconfirmed ? 'download-observation' : response?.pageLoading === true ? 'loading' : response?.errorStage) : undefined;
+      options?.onActivity?.({ ...activity, status, ...(detail ? { detail } : {}) });
     }
     return {
       functionResponse: { name: toolName, response },

@@ -32,6 +32,18 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 | Integración con Codex | `codex-runtime-native.test.ts` con el ejecutable instalado | Contrato de arranque y sesión efímera aprobados sin inferencia ni credenciales. |
 | Compilación | `npm run app:smoke:build` | Compilación de app y runtimes aprobada con configuración aislada. |
 
+## Recorridos con la sesión real del Hub
+
+| Recorrido | Resultado observado |
+| --- | --- |
+| Chat de SofLIA Pro y navegador integrado | Con la sesión activa, el turno abrió la página oficial del HP 240R G9 y devolvió el encabezado, el título de la pestaña y la URL. Se contrastaron con la dirección y el contenido del navegador. La actividad mostró 19 entradas, dos intentos fallidos de navegación y una interacción por verificar, seguidos por una lectura y la respuesta final. No se solicitaron descargas ni instalaciones. |
+| Actividad ante un fallo de navegación | En la instancia nueva se solicitó una navegación a un dominio reservado `.invalid`. Chromium devolvió `ERR_NAME_NOT_RESOLVED (-105)`. La actividad mostró el estado Falló y la descripción de la etapa de carga. SofLIA cerró el turno y explicó el error. Pasaron 76 pruebas focalizadas de actividad, navegador y enrutamiento. |
+| Edición y persistencia del chat | Se editó y reenvió el mensaje de auditoría. Se comprobó un solo mensaje editado, ninguna copia del original y una respuesta nueva. Tras cambiar de vista y abrir el chat de nuevo, los tres conteos se mantuvieron. |
+| Agente de escritorio con Acceso completo | SofLIA abrió Calculadora de Windows, ingresó `2 + 2 =`, devolvió `4` y dejó la aplicación abierta. Se comprobó el `4` directamente en la ventana de Calculadora. No hizo falta aprobar la acción manualmente. El turno seguía activo a los 79 s y se observó cerrado a los 110 s. |
+| Reinicio y permisos | Se cerró la ventana, se detuvo la instancia Electron anterior y se inició otro proceso de desarrollo. Volvieron a aparecer los proyectos y ambos chats de auditoría sin volver a introducir credenciales. El menú `+` conservó Acceso completo y marcó los privilegios del sistema como sin verificar. |
+| Proyecto existente | Se abrieron Resumen, Tareas, Archivos y Páginas web. Las listas terminaron de cargar. El proyecto mostró la opción de Drive desactivada y explicó cómo conectar una cuenta de Google. La revisión se realizó sin editar el proyecto. |
+| Ajustes y conexiones | Ajustes abrió desde el menú de organización. Cargaron Apariencia y voz, WhatsApp y Conexiones API. WhatsApp figuró sin conectar y Google Workspace inactivo. |
+
 ## Errores corregidos durante la integración
 
 - Windows devolvió `EPERM` durante la publicación del archivo de políticas del navegador. Se amplió el margen máximo de espera a 1,26 s para bloqueos transitorios. Cada intento vuelve a comprobar el archivo y la autorización. La regresión cubre cinco bloqueos antes de un guardado correcto y siete intentos fallidos conservando el principal.
@@ -43,6 +55,7 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 - La comprobación de Inicio consultaba la imagen anterior. Ahora valida los recursos y la expresión del avatar vigente. La prueba de organización se detenía al compilar dependencias en el servidor de desarrollo y ahora usa una compilación aislada servida en un puerto local disponible. Ambas correcciones corresponden a las pruebas.
 - Las cuatro sondas del navegador compilado aislaban `userData`. El historial del perfil invitado usa `temp`, así que ahora cada ejecución aísla ambos directorios y `sessionData`. Dos ejecuciones simultáneas del catálogo comprobaron que su historial contiene solo su propia visita y que su respaldo cifrado corresponde al archivo SQLite de esa ejecución. Inicio, latencia y fluidez también pasaron sin volver a emitir el aviso de respaldo. Se probó el perfil invitado con datos sintéticos. Las suites del servicio de navegador y de recuperación SQLite aprobaron 309 pruebas.
 - En la pantalla de acceso, un elemento decorativo alargaba el área desplazable y el botón para mostrar la contraseña quedaba fuera del recorrido con Tab. Se recortó el fondo decorativo, se añadió foco visible al botón y se expusieron los nombres de los campos y los errores a los lectores de pantalla.
+- En el recorrido de HP, la actividad indicó fallos de navegación sin detallar la etapa. Ahora las acciones del navegador pueden mostrar la etapa fallida o sin confirmar mediante un catálogo cerrado. La actividad guarda la clave de la etapa sin copiar argumentos ni errores de la página. El historial anterior no contenía datos suficientes para atribuir los dos reintentos de HP a una causa de red concreta.
 
 Para repetir las sondas del navegador compilado, ejecuta `npm run app:smoke:build` y usa Electron con el archivo de prueba bajo `test/manual/browser-native/`, el directorio del build aislado y una ruta JSON absoluta nueva para la evidencia.
 
@@ -50,10 +63,10 @@ Para repetir las sondas del navegador compilado, ejecuta `npm run app:smoke:buil
 
 | Recorrido pendiente | Recurso necesario |
 | --- | --- |
-| Acceso, restauración de sesión, chat con Terra y ajustes de la cuenta | Inicio de sesión manual en el Hub de desarrollo abierto para la auditoría. |
+| Envío de credenciales desde una sesión cerrada | La sesión ya estaba activa cuando comenzó la revisión. Se comprobó su restauración tras reiniciar, queda pendiente enviar el formulario desde una sesión cerrada. |
 | Proyectos y recursos con un proveedor real | Un proyecto de prueba y una cuenta de Drive o OneDrive habilitada para ese proyecto. |
 | Acciones de integraciones externas | Datos de prueba y permisos propios de cada integración. Incluye correo, WhatsApp, calendario y reuniones con participantes externos. |
 | Voz y Aula con dispositivos | Una sesión de prueba con el micrófono y la cámara seleccionados. |
-| Catálogo de HP con Terra y verificación posterior de la instalación | Acceso al portal, un paquete compatible confirmado y autorización para instalarlo en un entorno de prueba. |
+| Comparación, descarga de un controlador real de HP y verificación posterior a la instalación | Un paquete compatible confirmado y autorización para instalarlo en un entorno de prueba. El acceso al catálogo público ya se comprobó con Terra. |
 
 - Cuatro pruebas específicas de Linux quedaron omitidas en la suite de Windows. La integración nativa de Codex, quinta omisión de la compuerta, se ejecutó por separado con éxito.

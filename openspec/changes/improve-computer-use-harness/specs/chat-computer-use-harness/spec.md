@@ -29,6 +29,10 @@ El chat SHALL mostrar una actividad desplegable con las evaluaciones, las accion
 - **WHEN** el turno recibe texto de progreso y luego produce su respuesta final o agota las rondas
 - **THEN** el chat muestra los pasos y el estado en la actividad y presenta el resultado en prosa, sin rótulos técnicos de respuesta parcial. El historial de actividad almacena etiquetas y estados, sin argumentos, cargas de herramientas ni razonamiento privado
 
+#### Scenario: Una acción del navegador falla o queda por verificar
+- **WHEN** el controlador integrado identifica una etapa fallida o sin confirmar
+- **THEN** la actividad muestra su descripción de un catálogo cerrado. El historial guarda únicamente la clave de ese detalle y descarta los datos de la página y el error original
+
 ### Requirement: Permisos locales en el compositor
 El chat SHALL ofrecer **Aprobar por mí** y **Acceso completo** desde el menú `+`. Aprobar por mí SHALL evaluar las acciones de bajo riesgo en main y pedir revisión para el resto. Acceso completo SHALL requerir autorización explícita al activarlo y reutilizar ese permiso en las operaciones locales de Computer Use, Desktop Agent y el navegador integrado sin pedir revisión por acción.
 
