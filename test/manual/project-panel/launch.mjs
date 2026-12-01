@@ -13,7 +13,9 @@ const require = createRequire(import.meta.url);
 const fixture = fileURLToPath(new URL('./electron.cjs', import.meta.url));
 
 export async function launchProjectFixture(name) {
-  if (!['project-creation', 'project-resources'].includes(name)) throw new Error('Vista de prueba desconocida.');
+  if (!['project-creation', 'project-resources', 'floating-chat', 'task-board'].includes(name)) {
+    throw new Error('Vista de prueba desconocida.');
+  }
   const root = join(projectRoot, 'test', 'manual', name);
   const outDir = await mkdtemp(join(tmpdir(), `soflia-${name}-build-`));
   await build({
@@ -58,7 +60,7 @@ export async function launchProjectFixture(name) {
       resize: (width, height, zoom = 1) => new Promise((resolve, reject) => {
         child.send({ type: 'resize', width, height, zoom }, error => error ? reject(error) : resolve());
       }),
-      async capture(file) {
+      async capture(file, rectangle) {
         const png = await new Promise((resolve, reject) => {
           const finish = (error, value) => {
             clearTimeout(timeout);
@@ -71,7 +73,7 @@ export async function launchProjectFixture(name) {
           const timeout = setTimeout(() => finish(new Error('Se agotó el plazo de la captura de prueba.')), 15000);
           child.once('message', receive);
           child.once('exit', exited);
-          child.send({ type: 'capture' }, error => { if (error) finish(error); });
+          child.send({ type: 'capture', rectangle }, error => { if (error) finish(error); });
         });
         await writeFile(file, Buffer.from(png, 'base64'));
       },

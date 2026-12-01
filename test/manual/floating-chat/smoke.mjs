@@ -1,32 +1,27 @@
-import { createServer } from 'vite';
-import react from '@vitejs/plugin-react';
-import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { _electron } from 'playwright-core';
+import { launchProjectFixture } from '../project-panel/launch.mjs';
 
-const require=createRequire(import.meta.url),root=process.cwd();
-const reports=resolve('openspec/changes/floating-soflia-chat/reports/compact-drag');
-const server=await createServer({configFile:false,root,cacheDir:await mkdtemp(resolve(tmpdir(),'soflia-floating-qa-')),envDir:resolve(root,'test/manual/floating-chat'),plugins:[react()],optimizeDeps:{entries:['test/manual/floating-chat/index.html']},server:{host:'127.0.0.1',port:0}});
-await server.listen();let app;
+const reports = resolve(process.argv[2] || 'openspec/changes/floating-soflia-chat/reports/compact-drag');
+let app;
 try {
   await mkdir(reports,{recursive:true});
-  app=await _electron.launch({executablePath:require('electron'),args:[resolve(root,'test/manual/project-panel/electron.cjs')],env:{...process.env,PROJECT_PANEL_PREVIEW_URL:`http://127.0.0.1:${server.httpServer.address().port}/test/manual/floating-chat/index.html`}});
-  const page=await app.firstWindow();page.setDefaultTimeout(20000);
+  app = await launchProjectFixture('floating-chat');
+  const { page } = app;
+  page.setDefaultTimeout(20000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const capture=async (name,bounds)=>{
-    await page.evaluate(()=>document.fonts.ready);
+    await page.evaluate(() => globalThis.document.fonts.ready);
     const rectangle=bounds ? {x:Math.floor(bounds.x),y:Math.floor(bounds.y),width:Math.ceil(bounds.width),height:Math.ceil(bounds.height)} : undefined;
-    const png=await app.evaluate(async({BrowserWindow},rect)=>{const contents=BrowserWindow.getAllWindows()[0].webContents;await contents.capturePage(rect,{stayHidden:true,stayAwake:true});await new Promise(resolve=>setTimeout(resolve,120));return(await contents.capturePage(rect,{stayHidden:true,stayAwake:true})).toPNG().toString('base64');},rectangle);
-    await writeFile(resolve(reports,name),Buffer.from(png,'base64'));
+    await app.capture(resolve(reports, name), rectangle);
   };
+  await page.waitForFunction(() => globalThis.document.documentElement.classList.contains('dark'));
   await page.getByRole('button',{name:'Abrir chat flotante con Soflia'}).click();
   const input=page.getByRole('textbox');await input.waitFor();
   const card=page.getByRole('region',{name:'Chat flotante con Soflia'}),dock=page.locator('.soflia-floating-dock');
   const initial=await card.boundingBox();
   if(initial.height>76||initial.width>381)throw new Error(`Barra demasiado grande: ${JSON.stringify(initial)}`);
-  if(await input.evaluate(node=>document.activeElement===node))throw new Error('El campo tomó foco al abrir con ratón.');
+  if(await input.evaluate(node=>globalThis.document.activeElement===node))throw new Error('El campo tomó foco al abrir con ratón.');
   if(await card.getByText('Soflia Hub',{exact:true}).count())throw new Error('La cabecera todavía tiene marca.');
   await capture('barra-delgada-oscuro.png');
   await capture('barra-detalle.png',initial);
@@ -39,7 +34,7 @@ try {
   if(moved.x>=initial.x-100||moved.y>=initial.y-100)throw new Error('El arrastre no cambió la posición.');
   if(await dock.getAttribute('data-native-browser-overlay'))throw new Error('Quedó bloqueada la composición tras soltar.');
   const nextGrip=await grip.boundingBox();await page.mouse.move(nextGrip.x+15,nextGrip.y+12);await page.mouse.down();
-  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('blur')));
   if(await dock.getAttribute('data-native-browser-overlay'))throw new Error('La pérdida de foco dejó el arrastre activo.');
   await page.mouse.up();
   await input.fill('Conserva este borrador al moverme');
@@ -55,15 +50,35 @@ try {
   const idle=await card.boundingBox();if(idle.height>76)throw new Error('El estado sin selección volvió a crecer.');
   await capture('reposo-sin-seleccion.png');
   await page.getByRole('button',{name:'Preparar chat del proyecto para escribir'}).click();await input.waitFor();
+  await page.getByRole('button', { name: 'Activar tema claro de prueba' }).click();
+  await page.waitForFunction(() => globalThis.document.documentElement.classList.contains('light') && globalThis.localStorage.getItem('qa-theme-main') === 'light');
   const upperGrip=await grip.boundingBox();await page.mouse.move(upperGrip.x+15,upperGrip.y+12);await page.mouse.down();await page.mouse.move(260,30,{steps:8});await page.mouse.up();
   const upperHeader=await page.locator('.soflia-floating-header').boundingBox();
-  const onTop=await page.evaluate(point=>!!document.elementFromPoint(point.x,point.y)?.closest('.soflia-floating-header'),{x:upperHeader.x+20,y:upperHeader.y+12});
+  const onTop=await page.evaluate(point=>!!globalThis.document.elementFromPoint(point.x,point.y)?.closest('.soflia-floating-header'),{x:upperHeader.x+20,y:upperHeader.y+12});
   if(!onTop)throw new Error('La barra del navegador cubre el chat al arrastrarlo hacia arriba.');
-  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setContentSize(420,360));
-  await page.waitForFunction(()=>innerWidth===420);
+  await app.resize(420, 360);
+  await page.waitForFunction(() => globalThis.innerWidth === 420);
   await input.fill('Mensaje de prueba local');await input.press('Enter');
-  await page.waitForFunction(()=>{const rect=document.querySelector('.soflia-floating-card').getBoundingClientRect();return rect.right<=innerWidth&&rect.bottom<=innerHeight&&rect.top>=0;});
-  await page.evaluate(()=>document.documentElement.classList.remove('dark'));await capture('barra-compacta-claro.png');
+  await card.getByText('Mensaje de prueba local', { exact: true }).waitFor();
+  if (await input.inputValue() !== '') throw new Error('El compositor no se limpió al enviar.');
+  await page.waitForFunction(() => {
+    const rect = globalThis.document.querySelector('.soflia-floating-card').getBoundingClientRect();
+    return rect.right <= globalThis.innerWidth && rect.bottom <= globalThis.innerHeight && rect.top >= 0;
+  });
+  await page.waitForFunction(() => {
+    const shell = globalThis.document.querySelector('.soflia-floating-input-shell');
+    if (!shell) return false;
+    const expected = globalThis.document.createElement('span');
+    expected.style.color = 'var(--color-surface-2-val)';
+    globalThis.document.body.append(expected);
+    const settled = globalThis.getComputedStyle(shell).backgroundColor === globalThis.getComputedStyle(expected).color;
+    expected.remove();
+    return settled;
+  }, undefined, { polling: 50 });
+  await capture('barra-compacta-claro.png');
+  await page.reload();
+  await page.waitForFunction(() => globalThis.document.documentElement.classList.contains('light'));
+  await page.getByRole('button', { name: 'Activar tema oscuro de prueba' }).waitFor();
   if(errors.length)throw new Error(errors.join('\n'));
-  console.log('QA Electron correcta: barra de 380 px y hasta 76 px de alto, sin marca ni autofocus con ratón, arrastre real, captura/liberación, posición/borrador conservados, modelos, reposo accionable y resize 420×360. Controlador simulado, sin proveedores ni WebContentsView real.');
-} finally {await app?.close();await server.close();}
+  console.log('QA Electron correcta: barra compacta, arrastre, borrador, modelos, envío local, tema claro al recargar y resize 420×360. Controlador y almacenamiento de tema simulados.');
+} finally { await app?.close(); }

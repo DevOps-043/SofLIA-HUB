@@ -138,6 +138,17 @@ window.addEventListener('qa-empty',()=>{emptyBoard=true;});
 Object.assign(api, {
  getTaskOptions:()=>ok({statuses,assignees:people.map(user=>({user})),cycles:[{cycle_id:'launch',name:'Lanzamiento'}],labels:[]}),
  listTasks:(input: Record<string,string>)=>ok(emptyBoard?[]:tasks.filter(row=>(!input.search||String(row.title).toLowerCase().includes(input.search.toLowerCase()))&&(!input.statusId||row.status_id===input.statusId)&&(!input.assigneeId||row.assignee_id===input.assigneeId)&&(!input.difficulty||(input.difficulty==='unestimated'?row.estimate_points==null:input.difficulty==='low'?typeof row.estimate_points==='number'&&row.estimate_points<=2:input.difficulty==='medium'?typeof row.estimate_points==='number'&&row.estimate_points>2&&row.estimate_points<=5:typeof row.estimate_points==='number'&&row.estimate_points>5)))),
+ createTask: ({ task }: { task: Partial<(typeof tasks)[number]> }) => {
+   const status = statuses.find(row => row.status_id === task.status_id) ?? statuses[0];
+   const created = {
+     ...task, title: task.title ?? '', issue_id: crypto.randomUUID(), issue_number: tasks.length + 1,
+     status_id: status.status_id, task_statuses: status, assignee: people.find(person => person.user_id === task.assignee_id),
+     assignee_id: task.assignee_id ?? null, estimate_points: task.estimate_points ?? null, due_date: task.due_date ?? null,
+     updated_at: new Date().toISOString(), task_issue_labels: [],
+   };
+   tasks.push(created);
+   return ok(created);
+ },
  updateTask:({taskId,updates}:{taskId:string,updates:Record<string,unknown>})=>{tasks=tasks.map(task=>task.issue_id===taskId?{...task,...updates,task_statuses:statuses.find(row=>row.status_id===(updates.status_id||task.status_id))}:task);return ok({});},
  getTaskDetail:()=>ok({comments:[],history:[]}),listTaskDocuments:()=>ok([]),getLocation:()=>ok(null),
 });
