@@ -75,6 +75,26 @@ function params(overrides: Record<string, unknown> = {}) {
 }
 
 describe('turno de OpenAI con espacio de trabajo', () => {
+  it('guarda búsqueda y evaluaciones en actividad, y separa el avance del resultado de Terra', async () => {
+    openAiMocks.create.mockReturnValueOnce((async function* () {
+      yield { type: 'response.output_text.delta', delta: 'Identificaré el modelo.' };
+      yield { type: 'response.output_item.added', item: { id: 'ws_fuente', type: 'web_search_call', status: 'in_progress' } };
+      yield { type: 'response.output_item.done', item: { id: 'ws_fuente', type: 'web_search_call', status: 'completed' } };
+      yield { type: 'response.output_item.done', item: { type: 'function_call', name: 'inspect_browser_downloads', call_id: 'dl', arguments: '{}' } };
+      yield { type: 'response.completed', response: {} };
+    })()).mockReturnValueOnce(textStream('## Resultado parcial\n\nDescargué un paquete verificado.'));
+    dispatch.execute.mockResolvedValueOnce({ functionResponse: { name: 'inspect_browser_downloads',
+      response: { success: true, completed: true, download: { savedPath: 'paquete.exe' } } } });
+    const onActivity = vi.fn();
+    const result = await sendOpenAIMessageStream(params({
+      modelId: 'gpt-6.1-terra', computerActionTurn: true, driverReview: true, useWebSearch: true,
+      options: { onActivity, driverInventory: { success: true } },
+    }));
+    expect(await collect(result.stream)).toBe('Descargué un paquete verificado.');
+    expect(onActivity).toHaveBeenCalledWith({ id: 'ws_fuente', kind: 'tool', name: 'web_research', status: 'completed' });
+    expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ name: 'evaluate', status: 'completed' }));
+  });
+
   it('el alcance de extractos omite herramientas hospedadas y conserva sólo archivos del workspace', async () => {
     openAiMocks.create.mockReturnValueOnce(textStream('Comparación [P1:F1]'));
     const input = params();
@@ -398,13 +418,13 @@ describe('turno de OpenAI con espacio de trabajo', () => {
     expect(JSON.parse(firstAction.output)).not.toHaveProperty('dom');
   });
 
-  it('reanuda el trabajo una vez si el modelo intenta cerrar con una referencia vencida', async () => {
+  it.each(['target', 'interaction'])('reanuda en la propia pestaña si el modelo intenta cerrar ante %s', async errorStage => {
     openAiMocks.create.mockReturnValueOnce(toolCallStream('click_browser_element', { ref: 'vieja' }))
       .mockReturnValueOnce(textStream('No pude seguir navegando.'))
       .mockReturnValueOnce(toolCallStream('read_browser_dom', {}, 'recuperar'))
       .mockReturnValueOnce(textStream('Ya pude leer la página.'));
     dispatch.execute.mockImplementationOnce(async (name, args, _options, calls) => {
-      const response = { success: false, errorStage: 'target' };
+      const response = { success: false, errorStage, error: 'Otro elemento cubre el control.' };
       calls.push({ name, args, result: JSON.stringify(response) });
       return { functionResponse: { name, response } };
     });

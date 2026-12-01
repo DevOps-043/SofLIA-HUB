@@ -7,6 +7,7 @@ El chat abre confirmaciones del sistema para acciones locales. La navegación po
 - Incorporar un selector de permisos de computadora en el menú `+` y revisar acciones en una vista propia de SofLIA.
 - Abrir, navegar y observar el navegador integrado desde la herramienta determinista del chat.
 - Devolver al chat el estado real de las descargas y usarlo para comprobar el resultado.
+- Resolver los catálogos y selectores en la pestaña integrada. Reservar el agente de escritorio para fases externas solicitadas, con comprobación de la versión instalada cuando corresponda.
 
 ## Capabilities
 

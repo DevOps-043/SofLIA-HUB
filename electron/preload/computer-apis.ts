@@ -30,7 +30,7 @@ export function exposeComputerApis(bridge: PreloadBridge, ipc: SafeIpc): void {
     listProcessSessions: () => safeInvoke('computer:list-process-sessions'),
     pollProcessSession: (sessionId: string) => safeInvoke('computer:poll-process-session', sessionId),
     killProcessSession: (sessionId: string) => safeInvoke('computer:kill-process-session', sessionId),
-    getSystemInfo: graphics => graphics === undefined ? safeInvoke('computer:get-system-info') : safeInvoke('computer:get-system-info', graphics),
+    getSystemInfo: mode => mode === undefined ? safeInvoke('computer:get-system-info') : safeInvoke('computer:get-system-info', mode),
     clipboardRead: () => safeInvoke('computer:clipboard-read'),
     clipboardWrite: (text: string) => safeInvoke('computer:clipboard-write', text),
     takeScreenshot: () => safeInvoke('computer:take-screenshot'),

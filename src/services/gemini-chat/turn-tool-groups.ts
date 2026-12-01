@@ -8,6 +8,7 @@ import {
 } from '../gemini-tools';
 import { filterDeclarationsBySelection, resolveSkillToolGroups, resolveAttachedSourceToolGroups, type ActiveSkillContext } from '../gemini-tools/turn-catalog';
 import type { GeminiToolGroup } from '../gemini-tools/types';
+import { browserTurnAllowsTool, type BrowserTurnSurface } from './browser-turn-policy';
 
 const VISION_TOOL_NAMES = new Set(['capturar_vista_navegador', 'analizar_video_pestana']);
 
@@ -22,6 +23,7 @@ export function buildTurnToolGroups(
   computerUseEnabled: boolean,
   activeSkill?: ActiveSkillContext | null,
   attachedSourcesOnly = false,
+  browserTurnSurface?: BrowserTurnSurface,
 ): GeminiToolGroup[] {
   if (attachedSourcesOnly) return resolveAttachedSourceToolGroups(activeSkill);
   const hasGoogleWorkspace = typeof window !== 'undefined' && Boolean(window.calendar);
@@ -48,5 +50,6 @@ export function buildTurnToolGroups(
   // Herramientas de la Skill activa. Sin Skill (o sin workspace vivo) el
   // catalogo queda exactamente igual que antes de este cambio.
   tools.push(...resolveSkillToolGroups(activeSkill));
-  return tools;
+  return browserTurnSurface ? tools.map(group => ({ ...group, functionDeclarations: group.functionDeclarations.filter(tool => browserTurnAllowsTool(browserTurnSurface, tool.name)) }))
+    .filter(group => group.functionDeclarations.length > 0) : tools;
 }

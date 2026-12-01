@@ -25,6 +25,13 @@ wrappers del renderer. El registro usa schemas por tupla y DTO validados.
 `computer:permission-mode` consulta o cambia el modo. `computer:cancel-review`
 cancela la revisión vigente de la ventana autenticada.
 
+`computer:get-system-info` conserva su argumento booleano para gráficos y
+admite los modos de sólo lectura `drivers` y `privileges`. `drivers` consulta
+el inventario local de Windows y proyecta datos de producto. `privileges`
+describe la pertenencia efectiva al rol Administrador en Windows o el UID
+efectivo en macOS y Linux. La consulta de privilegios puede devolver `unknown`.
+El permiso interno de Acceso completo opera con el token efectivo de SofLIA.
+
 ## Entradas y aprobación
 
 Snapshot de hasta 12 MiB UTF-8, profundidad ocho, 20000 nodos, 256 elementos por

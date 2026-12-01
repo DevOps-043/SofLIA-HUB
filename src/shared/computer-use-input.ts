@@ -54,7 +54,7 @@ export const computerInputs = {
   })]),
   'run-background-command': z.tuple([background]), 'list-process-sessions': z.tuple([]),
   'poll-process-session': z.tuple([session]), 'kill-process-session': z.tuple([session]),
-  'get-system-info': z.tuple([z.boolean().optional()]), 'clipboard-read': z.tuple([]), 'clipboard-write': z.tuple([text]),
+  'get-system-info': z.tuple([z.union([z.boolean(), z.enum(['drivers', 'privileges'])]).optional()]), 'clipboard-read': z.tuple([]), 'clipboard-write': z.tuple([text]),
   'use-computer': z.tuple([computerGuiInput]), 'take-screenshot': z.tuple([session.optional()]),
   'get-email-config': z.tuple([]),
   'configure-email': z.tuple([z.email().max(320), z.string().min(1).max(4096)]),

@@ -1,0 +1,40 @@
+# Auditoría funcional de SofLIA Hub
+
+Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultados de una prueba con datos simulados se identifican como tales.
+
+## Resultados comprobados
+
+| Área | Ejecución | Resultado |
+| --- | --- | --- |
+| Arranque | `npm run dev` y observación de la ventana real | La pantalla de acceso abrió. La ventana fue visible a los 30,4 s desde el arranque del proceso Electron en desarrollo. |
+| Cobertura base | `npm run verify:pr` | 7830 pruebas aprobadas, cinco omitidas. Incluye suites de autenticación, chat, proyectos, ajustes y agentes. |
+| Navegador | `npm run browser:smoke:native` con Electron local | 139 comprobaciones aprobadas en 12 fases. Incluye navegación, restauración, descargas, historial, perfil, vista, permisos, passkeys y extensiones de prueba. |
+| Proyectos | `npm run project-hub:smoke:native` | 10 comprobaciones aprobadas en Electron, con servicio remoto y diálogo simulados. |
+| Proyectos, recursos y transferencia | 25 suites focalizadas de Vitest | 603 pruebas aprobadas. Cubren creación, recursos, asociación de chats, aislamiento, subida y descarga con datos de prueba. |
+| Voz | `npm run voice:smoke:native` | 12 comprobaciones de IPC aprobadas con un perfil temporal. |
+| Lector local | `npm run python-tools:smoke:native` | 11 comprobaciones de IPC aprobadas con lector simulado y revisión integrada. |
+| Exportación | `npm run document-export:smoke:native` | 11 comprobaciones en Node y 11 en Electron con archivos de prueba. |
+| Calendario, Gmail y Project Hub | `npm run calendar:smoke:native` | Cifrado, aislamiento de cuenta, restauración y desconexión comprobados con datos ficticios. |
+| OAuth de calendario | `npm run calendar:oauth:smoke:native` | Ocho comprobaciones aprobadas con navegador externo simulado. |
+| Autenticación, ajustes y agentes | 15 suites focalizadas de Vitest | 198 pruebas aprobadas. Cubren acceso, persistencia de sesión, preferencias, límites de escritorio y WhatsApp con servicios sustituidos. |
+| Reuniones y Aula | Siete suites focalizadas de Vitest | 58 pruebas aprobadas. Cubren transcripción, autorización audiovisual, eventos en tiempo real y resguardo de las herramientas de reunión. |
+| Integración con Codex | `codex-runtime-native.test.ts` con el ejecutable instalado | Contrato de arranque y sesión efímera aprobados sin inferencia ni credenciales. |
+| Compilación | `npm run app:smoke:build` | Compilación de app y runtimes aprobada con configuración aislada. |
+
+## Errores corregidos durante la integración
+
+- Windows devolvió `EPERM` durante la publicación del archivo de políticas del navegador. Se amplió el margen máximo de espera a 1,26 s para bloqueos transitorios. Cada intento vuelve a comprobar el archivo y la autorización. La regresión cubre cinco bloqueos antes de un guardado correcto y siete intentos fallidos conservando el principal.
+- La prueba de orden de arranque cargaba servicios ajenos al caso y agotaba el plazo con Node 24. Ahora sustituye esos servicios. La prueba de cancelación de WhatsApp espera la señal de entrada al cargador simulado en lugar de sondear por tiempo. Las cuatro suites de regresión pasaron 54 pruebas.
+
+## Comprobaciones pendientes con cuenta o recursos reales
+
+| Recorrido pendiente | Recurso necesario |
+| --- | --- |
+| Acceso, restauración de sesión, chat con Terra y ajustes de la cuenta | Inicio de sesión manual en el Hub de desarrollo abierto para la auditoría. |
+| Proyectos y recursos con un proveedor real | Un proyecto de prueba y una cuenta de Drive o OneDrive habilitada para ese proyecto. |
+| Acciones de integraciones externas | Datos de prueba y permisos propios de cada integración. Incluye correo, WhatsApp, calendario y reuniones con participantes externos. |
+| Voz y Aula con dispositivos | Una sesión de prueba con el micrófono y la cámara seleccionados. |
+| Catálogo de HP con Terra y verificación posterior de la instalación | Acceso al portal, un paquete compatible confirmado y autorización para instalarlo en un entorno de prueba. |
+
+- Cuatro pruebas específicas de Linux quedaron omitidas en la suite de Windows. La integración nativa de Codex, quinta omisión de la compuerta, se ejecutó por separado con éxito.
+- La prueba visual de creación de proyectos con Playwright se detuvo en la conexión al inspector de Electron. El bloqueo persistió con el lanzador alternativo y con Node 24. Queda pendiente esa comprobación visual. Las 603 pruebas focalizadas y el smoke IPC sí completaron el recorrido con servicios de prueba.

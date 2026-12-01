@@ -70,9 +70,10 @@ export function buildModelTools(
   modelId?: string,
   activeSkill?: ActiveSkillContext | null,
   attachedSourcesOnly = false,
+  browserTurnSurface?: SendMessageStreamOptions['browserTurnSurface'],
 ): any[] {
-  const tools = buildTurnToolGroups(computerUseEnabled, activeSkill, attachedSourcesOnly);
-  return !attachedSourcesOnly && modelId && supportsCodeExecutionCombo(modelId)
+  const tools = buildTurnToolGroups(computerUseEnabled, activeSkill, attachedSourcesOnly, browserTurnSurface);
+  return !attachedSourcesOnly && !browserTurnSurface && modelId && supportsCodeExecutionCombo(modelId)
     ? [...tools, { codeExecution: {} }]
     : tools;
 }

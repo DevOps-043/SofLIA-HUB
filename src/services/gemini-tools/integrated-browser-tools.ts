@@ -56,6 +56,7 @@ export const INTEGRATED_BROWSER_TOOLS: GeminiToolGroup = {
       parameters: objectParams({
         ref: stringProp('Identificador exacto del campo "ref" devuelto por read_browser_dom o scroll_integrated_browser.'),
         reason: stringProp('Motivo breve y verificable del clic, en español, para la trazabilidad de la acción.'),
+        option: stringProp('En un control select nativo, elige una de las etiquetas exactas de options, sin enviar el formulario. Para un menú web, pulsa la referencia del control con role option.'),
         wait_for_download: booleanProp('Úsalo para un enlace que debe iniciar una descarga. Espera hasta ocho segundos y devuelve las transferencias nuevas candidatas junto con la página observada. Comprueba cuál corresponde al archivo solicitado antes de esperar o moverla.'),
       }, ['ref']),
     },

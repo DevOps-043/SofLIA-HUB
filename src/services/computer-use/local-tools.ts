@@ -18,7 +18,7 @@ const LOCAL_TOOL_HANDLERS: Record<string, (args: Record<string, any>, api: Compu
   execute_command: (args, api) => api.executeCommand(args.command),
   open_application: (args, api) => api.openApplication(args.path),
   open_url: (args, api) => api.openUrl(args.url),
-  get_system_info: (args, api) => args.graphics === true ? api.getSystemInfo(true) : api.getSystemInfo(),
+  get_system_info: (args, api) => args.drivers === true ? api.getSystemInfo('drivers') : args.graphics === true ? api.getSystemInfo(true) : api.getSystemInfo(),
   clipboard_read: (_args, api) => api.clipboardRead(),
   clipboard_write: (args, api) => api.clipboardWrite(args.text),
   take_screenshot: (_args, api) => api.takeScreenshot(),

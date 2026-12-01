@@ -11,6 +11,11 @@ export interface BrowserObservationOptions {
   findLink?: string;
 }
 
+export function normalizeBrowserOptionLabel(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 160 || /[\p{Cc}]/u.test(value)) return undefined;
+  return value.trim().replace(/\s+/g, ' ') || undefined;
+}
+
 export function normalizeBrowserLinkQuery(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 160) return undefined;
   const query = value.replace(/[\p{Cc}\s]+/gu, ' ').trim();

@@ -2,12 +2,40 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import { AGENT_WORLD_ID } from '../integrated-browser/agent-world';
 import { collectIntegratedBrowserDom, preferredDomBackend } from '../integrated-browser/page-observation';
+import { resolveBrowserElement } from '../integrated-browser/page-interaction';
 
 const { JSDOM } = createRequire(import.meta.url)('jsdom') as {
   JSDOM: new (html: string, options: { url: string; runScripts: string }) => { window: Window & typeof globalThis };
 };
 
 describe('percepción DOM del navegador integrado', () => {
+  it('prioriza las opciones del diálogo y permite elegir una etiqueta nativa única sin revelar valores', async () => {
+    const { window } = new JSDOM(`<button>Contenido de fondo</button><div role="dialog" aria-modal="true">
+      <button>No, gracias</button><div role="listbox"><div role="option">Windows 11 versión 25H2</div></div>
+      <select aria-label="Versión"><option value="privado">Elija una versión</option><option value="interno">Windows 11 versión 25H2</option>
+      <optgroup label="Anterior" disabled><option>23H2</option></optgroup></select></div>`, {
+      url: 'https://example.com/controladores', runScripts: 'outside-only',
+    });
+    const select = window.document.querySelector('select')!;
+    Object.defineProperty(window.HTMLElement.prototype, 'getBoundingClientRect', { value: () => new window.DOMRect(5, 5, 150, 30) });
+    Object.defineProperty(window.document, 'elementFromPoint', { value: () => select });
+    const contents = { executeJavaScript: async (script: string): Promise<unknown> => window.eval(script) } as unknown as Parameters<typeof collectIntegratedBrowserDom>[0];
+    const changed = vi.fn(); select.addEventListener('change', changed);
+    try {
+      const snapshot = await collectIntegratedBrowserDom(contents, { backend: 'script' });
+      expect(snapshot.controls.slice(0, 3).every(control => control.scope.startsWith('dialog:'))).toBe(true);
+      expect(snapshot.controls).toContainEqual(expect.objectContaining({ role: 'option', text: 'Windows 11 versión 25H2' }));
+      const control = snapshot.controls.find(item => item.tag === 'select')!;
+      expect(control.options).toEqual(['Elija una versión', 'Windows 11 versión 25H2']);
+      expect(JSON.stringify(snapshot)).not.toMatch(/privado|interno/);
+      await expect(resolveBrowserElement(contents, control.ref, '23H2')).resolves.toEqual({ ok: false, reason: 'opcion-no-disponible' });
+      await expect(resolveBrowserElement(contents, control.ref, 'Windows 11 versión 25H2')).resolves.toMatchObject({ ok: true });
+      await expect(resolveBrowserElement(contents, control.ref, 'Windows 11 versión 25H2')).resolves.toMatchObject({ ok: true });
+      expect(select.selectedIndex).toBe(1);
+      expect(changed).toHaveBeenCalledOnce();
+    } finally { window.close(); }
+  });
+
   it('revela un enlace renderizado por su ruta y mantiene su identidad al renovar el DOM', async () => {
     const { window } = new JSDOM('<a hidden href="/paquete.bin">Oculto</a><a id="archivo" href="/paquete.bin?key=privado"></a>', {
       url: 'https://example.com/notas', runScripts: 'outside-only',

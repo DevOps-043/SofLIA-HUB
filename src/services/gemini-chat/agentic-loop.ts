@@ -13,7 +13,7 @@ import {
   WORKSPACE_REPAIR_INSTRUCTION,
 } from './workspace-completion';
 import type { SendMessageStreamOptions, StreamResult, ToolCallInfo } from './types';
-import { TOOL_BUDGET_FINAL_INSTRUCTION, toolBudgetExhaustedMessage } from './tool-budget';
+import { TOOL_BUDGET_FINAL_INSTRUCTION, toolBudgetExhaustedMessage, withoutPartialAnswerHeading } from './tool-budget';
 
 /**
  * Recuperacion ante una llamada de herramienta mal formada, con la misma
@@ -39,22 +39,35 @@ export async function runAgenticLoop(params: {
   allToolCalls: ToolCallInfo[];
   allGeneratedImages: string[];
   failFastOnModelError?: boolean;
+  driverReview?: boolean;
 }): Promise<StreamResult> {
   const signal = params.options?.signal;
   // `abortSignal` viaja DENTRO del config, y el config por peticion no hereda
   // del de la sesion: mandarlo solo con la señal dejaria al turno sin tools ni
   // systemInstruction a media conversacion.
   const requestConfig = withAbortSignal(params.chatConfig, signal);
+  async function evaluate<T>(operation: () => Promise<T>, finalizing = false): Promise<T> {
+    const event = { id: crypto.randomUUID(), kind: 'phase', name: finalizing ? 'close' : 'evaluate' } as const;
+    params.options?.onActivity?.({ ...event, status: 'running' });
+    try {
+      const result = await operation();
+      params.options?.onActivity?.({ ...event, status: 'completed' });
+      return result;
+    } catch (error) {
+      params.options?.onActivity?.({ ...event, status: signal?.aborted ? 'interrupted' : 'failed' });
+      throw error;
+    }
+  }
 
   if (signal?.aborted) return stoppedStreamResult(params.allToolCalls, params.allGeneratedImages);
 
   let response: any;
   try {
-    response = await withGeminiModelCall(
+    response = await evaluate(() => withGeminiModelCall(
       'Gemini initial agentic message',
       () => params.chatSession.sendMessage({ message: params.messageContent, config: requestConfig }),
       { signal },
-    );
+    ));
   } catch (error: any) {
     if (isAbortError(error, signal)) return stoppedStreamResult(params.allToolCalls, params.allGeneratedImages);
     if (params.failFastOnModelError) throw error;
@@ -63,7 +76,7 @@ export async function runAgenticLoop(params: {
   // Una Skill con espacio de trabajo entrega varios archivos, no una respuesta:
   // con el tope de 10 el turno se quedaba a medias sobre una carpeta a medio
   // escribir y respondia como si hubiera terminado.
-  let maxIterations = params.options?.activeSkill?.workspaceId ? 20 : 10;
+  let maxIterations = params.driverReview ? 36 : params.options?.activeSkill?.workspaceId ? 20 : 10;
   let malformedRetries = 0;
 
   while (maxIterations >= 0) {
@@ -133,7 +146,7 @@ export async function runAgenticLoop(params: {
     if (signal?.aborted) return stoppedStreamResult(params.allToolCalls, params.allGeneratedImages);
     if (functionResponses.length === 0) return finalTextResult(parts, response, params);
     try {
-      response = await withGeminiModelCall(
+      response = await evaluate(() => withGeminiModelCall(
         'Gemini tool response message',
         // El SDK las empaqueta como `role: "user"`, que es lo que Gemini 3
         // acepta; el SDK legado usaba `role: "function"` y devolvia 400.
@@ -142,7 +155,7 @@ export async function runAgenticLoop(params: {
           config: maxIterations === 0 ? { ...requestConfig, tools: [], toolConfig: undefined } : requestConfig,
         }),
         { signal },
-      );
+      ), maxIterations === 0);
     } catch (error: any) {
       if (isAbortError(error, signal)) return stoppedStreamResult(params.allToolCalls, params.allGeneratedImages);
       if (params.failFastOnModelError) throw error;
@@ -242,13 +255,13 @@ function collectInlineImages(parts: any[], allGeneratedImages: string[]) {
 function finalTextResult(
   parts: any[],
   response: any,
-  params: { allToolCalls: ToolCallInfo[]; allGeneratedImages: string[] },
+  params: { allToolCalls: ToolCallInfo[]; allGeneratedImages: string[]; driverReview?: boolean },
 ): StreamResult {
   const fullText = sanitizeAssistantText(
-    parts.filter((part: any) => part.text).map((part: any) => part.text).join(''),
+    parts.filter((part: any) => part.text && part.thought !== true).map((part: any) => part.text).join(''),
   );
   return completedStreamResult(
-    resolveEmptyGeminiText(fullText, response, params.allGeneratedImages),
+    resolveEmptyGeminiText(params.driverReview ? withoutPartialAnswerHeading(fullText).trim() : fullText, response, params.allGeneratedImages),
     response,
     params.allToolCalls,
     params.allGeneratedImages,

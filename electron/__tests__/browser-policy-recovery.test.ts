@@ -27,6 +27,23 @@ async function fixture(kind: 'permissions' | 'privacy' | 'agent' = 'permissions'
   await change(); return { root, file, store, change, origin, permission, privacy, agent };
 }
 describe('recuperación restrictiva de ajustes', () => {
+  it.runIf(process.platform === 'win32')('publica el permiso cuando Windows libera el archivo tras varios bloqueos transitorios', async () => {
+    const f = await fixture();
+    const rename = fs.rename.bind(fs);
+    let bloqueos = 0;
+    vi.spyOn(fs, 'rename').mockImplementation(async (source, destination) => {
+      if (destination === f.file && bloqueos < 5) {
+        bloqueos += 1;
+        throw Object.assign(new Error('Archivo temporalmente ocupado'), { code: 'EPERM' });
+      }
+      await rename(source, destination);
+    });
+    await f.permission.set(f.origin, 'camera', 'granted');
+    expect(bloqueos).toBe(5);
+    expect(await f.permission.resolve(f.origin, 'camera')).toBe('granted');
+    expect((await fs.readdir(f.root)).some(name => name.endsWith('.tmp'))).toBe(false);
+  });
+
   it('un destino ajeno de cuarentena no se borra al fallar el link exclusivo', async () => {
     const f = await fixture(); await fs.writeFile(f.file, '{ daño');
     const before = await fs.readFile(f.file), backup = await fs.readFile(policyBackupPath(f.file));

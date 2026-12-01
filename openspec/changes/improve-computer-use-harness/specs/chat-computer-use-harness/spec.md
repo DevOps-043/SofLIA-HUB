@@ -1,7 +1,40 @@
 ## ADDED Requirements
 
+### Requirement: Interacción dentro del navegador integrado
+El chat SHALL resolver las acciones de la pestaña mediante el controlador del navegador. La consola de actividad SHALL reflejar los pasos del turno. El agente visual externo SHALL quedar disponible para acciones explícitas fuera de la pestaña.
+
+#### Scenario: Selector y diálogo en el catálogo de un fabricante
+- **WHEN** un catálogo solicita una versión del sistema o muestra un diálogo sobre el contenido
+- **THEN** el agente puede identificar sus controles y seleccionar la opción observada en la pestaña respetando las guardas del sitio. La interacción ordinaria no activa el orbe externo
+
+#### Scenario: Evidencia insuficiente sobre un paquete
+- **WHEN** no se puede probar la compatibilidad o la instalación de un controlador
+- **THEN** SofLIA conserva las comparaciones y las transferencias verificadas, identifica la comprobación pendiente y evita declarar una instalación completada
+
+#### Scenario: Instalación expresamente solicitada
+- **WHEN** el usuario pide revisar e instalar controladores actualizables
+- **THEN** SofLIA resuelve el catálogo y la descarga en la pestaña. Continúa en el escritorio sólo con un paquete compatible, una transferencia comprobada y la aprobación humana de la operación. Consulta el inventario actual para verificar el cambio de versión
+
+### Requirement: Revisión de controladores con evidencia local
+El harness SHALL reconocer las solicitudes de descarga con pronombres y preparar un inventario de Windows de sólo lectura cuando el usuario pida revisar controladores instalados. SHALL permitir cotejar el modelo, los identificadores y las versiones con fuentes oficiales y verificar cada descarga por su registro.
+
+#### Scenario: Revisar y descargar actualizaciones de controladores
+- **WHEN** el usuario pide revisar controladores actualizables y descargarlos
+- **THEN** el turno obtiene primero el inventario estructurado, conserva el modelo seleccionado y usa las herramientas web y del navegador para verificar compatibilidad y transferencia. Mantiene separados los dispositivos sin evidencia suficiente y los paquetes confirmados
+
+### Requirement: Actividad visible del turno
+El chat SHALL mostrar una actividad desplegable con las evaluaciones, las acciones emitidas y sus estados. La respuesta final SHALL quedar separada de los mensajes de avance del modelo.
+
+#### Scenario: Cierre de un turno con trabajo pendiente
+- **WHEN** el turno recibe texto de progreso y luego produce su respuesta final o agota las rondas
+- **THEN** el chat muestra los pasos y el estado en la actividad y presenta el resultado en prosa, sin rótulos técnicos de respuesta parcial. El historial de actividad almacena etiquetas y estados, sin argumentos, cargas de herramientas ni razonamiento privado
+
 ### Requirement: Permisos locales en el compositor
 El chat SHALL ofrecer **Aprobar por mí** y **Acceso completo** desde el menú `+`. Aprobar por mí SHALL evaluar las acciones de bajo riesgo en main y pedir revisión para el resto. Acceso completo SHALL requerir autorización explícita al activarlo y reutilizar ese permiso en las operaciones locales de Computer Use, Desktop Agent y el navegador integrado sin pedir revisión por acción.
+
+#### Scenario: Consultar los privilegios de la aplicación
+- **WHEN** el usuario abre el menú de permisos en Windows, macOS o Linux
+- **THEN** ve el modo de SofLIA y el nivel efectivo del proceso cuando puede verificarse. La comprobación es de sólo lectura y la elevación se mantiene bajo el control del sistema operativo
 
 #### Scenario: Iniciar una tarea de escritorio
 - **WHEN** el chat inicia una tarea de Desktop Agent con Acceso completo vigente

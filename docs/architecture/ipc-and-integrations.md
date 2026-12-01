@@ -639,6 +639,10 @@ del contenido no confiable de la página. Los canales `integrated-browser:elemen
 controlador determinista: actúan por la referencia del último snapshot, resuelven
 el elemento vivo antes de enviar entrada real y se rechazan sin pestaña visible o
 mientras Computer Use controla la vista.
+El argumento opcional `option` de `element-click` admite la etiqueta exacta de
+una opción observada en un selector nativo. Main rechaza opciones ambiguas,
+deshabilitadas y cubiertas, y conserva la revisión del sitio antes de actuar.
+El DOM prioriza los controles del diálogo y el resultado expone sus etiquetas.
 Una secuencia híbrida puede usar Computer Use desktop para una aplicación
 externa y volver a estos canales para la pestaña integrada; la superficie se
 declara por paso, no existe fallback silencioso y los efectos externos conservan

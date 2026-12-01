@@ -1836,16 +1836,13 @@ describe('IntegratedBrowserService', () => {
       ok: true, tag: 'a', role: 'link', name: 'Correo de Israel', type: '',
       href: 'https://mail.example/mensaje/1', disabled: false, editable: false, x: 120, y: 240, occluded: false,
     };
-    contents.executeJavaScript.mockResolvedValueOnce(target).mockResolvedValueOnce(target);
-    const guidance = { present: vi.fn(async () => undefined), wait: vi.fn(async () => undefined), clear: vi.fn(), clearPresentation: vi.fn(), capture: async <T>(operation: () => Promise<T>) => operation() };
-    service.visualGuidance = guidance;
+    contents.executeJavaScript.mockResolvedValueOnce(target);
     const outcome = await service.clickElement('dom-7');
 
     expect(outcome.target).toMatchObject({ ref: 'dom-7', name: 'Correo de Israel' });
     expect(outcome.warning).toBeNull();
     expect(contents.sendInputEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'mouseDown', x: 120, y: 240 }));
     expect(contents.sendInputEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'mouseUp', x: 120, y: 240 }));
-    expect(guidance.clearPresentation).toHaveBeenCalledWith(expect.objectContaining({ point: expect.any(Object) }));
 
     contents.executeJavaScript.mockResolvedValueOnce({ ok: false, reason: 'referencia-vencida' });
     await expect(service.clickElement('dom-7')).rejects.toThrow(/vuelve a leer el DOM/i);
@@ -1854,25 +1851,19 @@ describe('IntegratedBrowserService', () => {
     await expect(service.clickElement('dom-7')).rejects.toThrow('Otro elemento cubre el control');
     expect(contents.sendInputEvent).not.toHaveBeenCalled();
 
-    contents.executeJavaScript.mockResolvedValueOnce(target).mockResolvedValueOnce({ ...target, href: 'https://mail.example/mensaje/2' });
-    await expect(service.clickElement('dom-7')).rejects.toThrow('El control cambió');
-    expect(contents.sendInputEvent).not.toHaveBeenCalled();
     service.detachWindow();
   });
 
-  it('no escribe si el campo se deshabilita mientras SofLIA lo señala', async () => {
+  it('no escribe si el campo resuelto está deshabilitado', async () => {
     const service = new IntegratedBrowserService();
     service.attachWindow(new BrowserWindow());
     await service.open('https://example.com/form');
     service.setViewport({ x: 0, y: 0, width: 800, height: 600 });
     const contents = browserViewHarness.instances[0].webContents;
-    const target = { ok: true, tag: 'input', role: 'textbox', name: 'Nombre', type: 'text', href: '', disabled: false, editable: true, x: 120, y: 240, occluded: false };
-    contents.executeJavaScript.mockResolvedValueOnce(target).mockResolvedValueOnce({ ...target, disabled: true });
-    const guidance = { present: vi.fn(async () => undefined), wait: vi.fn(async () => undefined), clear: vi.fn(), clearPresentation: vi.fn(), capture: async <T>(operation: () => Promise<T>) => operation() };
-    service.visualGuidance = guidance;
-    await expect(service.typeInElement('dom-7', 'Texto', false)).rejects.toThrow('cambió');
+    const target = { ok: true, tag: 'input', role: 'textbox', name: 'Nombre', type: 'text', href: '', disabled: true, editable: true, x: 120, y: 240, occluded: false };
+    contents.executeJavaScript.mockResolvedValueOnce(target);
+    await expect(service.typeInElement('dom-7', 'Texto', false)).rejects.toThrow('deshabilitado');
     expect(contents.sendInputEvent).not.toHaveBeenCalled(); expect(contents.insertText).not.toHaveBeenCalled();
-    expect(guidance.clearPresentation).toHaveBeenCalledWith(expect.objectContaining({ point: expect.any(Object) }));
     service.detachWindow();
   });
 

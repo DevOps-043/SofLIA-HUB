@@ -1,5 +1,24 @@
 # Verificación del arnés de Computer Use
 
+## Catálogos con diálogo y separación de superficies
+
+- En las capturas, el portal de HP mostró un selector del sistema y una encuesta. El chat abrió un controlador visual de 90 pasos y terminó con una descarga confirmada y comprobaciones pendientes. El código ofrecía el actuador como fallback web y conectaba la guía externa incluso al clic DOM ordinario. La URL del portal devolvió HTTP 403 en la consulta de documentación.
+- En Electron 44.9.3 con perfil temporal, un catálogo servido por loopback expuso una opción web y las etiquetas de un selector nativo. El servicio rechazó una opción deshabilitada, seleccionó la opción exacta, comprobó el evento de cambio en el documento y devolvió su DOM actualizado sin activar control supervisado. Ese recorrido local tardó 142 ms. La medición excluye inferencia y tráfico a fabricantes.
+- El catálogo filtra el agente de escritorio para tareas web y el dispatcher aplica la misma frontera. Las tareas mixtas permiten una fase de escritorio o UIA explícita. La revisión incorpora la edición observada de Windows y prioriza comprobar un paquete OEM compatible antes de descargarlo. La orden de instalar habilita una fase posterior sujeta a aprobación humana. El inventario admite una segunda lectura para comprobar si cambió la versión.
+- Pasaron 427 pruebas focalizadas en ocho suites. Cubren el controlador de la pestaña, el rechazo de referencias obsoletas y opciones inválidas, la observación DOM con y sin CDP, la separación entre revisar, descargar e instalar, y la relectura del inventario. Falta validar el encargo real en el portal con Terra y comprobar la instalación de un paquete compatible.
+- La primera corrida de cobertura detectó un fallo intermitente en la prueba de reintento de extensiones. La prueba pasó al ejecutarse aislada. La segunda corrida aprobó 7829 pruebas, omitió cinco y detectó una expectativa de prompt obsoleta. Se actualizó la prueba y se retiró además la instrucción general que exigía un resultado del agente visual para cualquier cierre, incluso si el controlador de la pestaña ya había verificado la tarea. Tras esos ajustes pasaron 76 pruebas del prompt, enrutamiento y flujo OpenAI.
+- `npm run verify:pr` completó la corrida siguiente con 7830 pruebas aprobadas, cinco omitidas y cobertura de 2775 fuentes productivas. Las correcciones finales de redacción del prompt se verificaron también con las 76 pruebas focalizadas y el lint incremental.
+
+La auditoría general de la aplicación se sigue en el [informe funcional](auditoria-funcional.md).
+
+## Revisión de controladores y actividad del chat
+
+- La solicitud con «descárgalos» podía entrar al flujo ordinario porque el clasificador de acciones omitía el verbo con pronombre. Ese flujo usa 10 rondas y concatena texto de pasos intermedios. La herramienta de sistema anterior devolvía información general y, opcionalmente, datos gráficos. No recogía el modelo OEM y el inventario firmado de los dispositivos presentes.
+- La consulta nativa devolvió el modelo, la compilación y 60 registros acotados. Una comprobación independiente del token efectivo devolvió privilegios estándar. Las pruebas nativas fueron de sólo lectura y conservaron los archivos y los paquetes instalados.
+- Pasaron 120 pruebas focalizadas en nueve suites. Cubren la frase original y el seguimiento «Descárgalos», Terra con búsqueda y comprobación de descarga simuladas, la retirada del rótulo de cierre y el registro acotado de actividad. El IPC conserva el modo gráfico anterior y rechaza modos o instrucciones de elevación fuera del contrato.
+- `npm run verify:pr` pasó validación del arnés, documentación, OpenSpec, Python, TypeScript y lint. Tras corregir dos comprobaciones de etiquetas detectadas en la primera corrida completa, la repetición de Vitest aprobó 7820 pruebas y omitió 5. Falló la espera de `role="status"` en la prueba del informe visual de `PresentationWorkspacePanel.test.tsx`. El panel y su suite no tienen cambios contra la base del trabajo. La primera corrida pasó esa suite y `npm run test -- src/__tests__/components/PresentationWorkspacePanel.test.tsx` aprobó las 26 pruebas al repetirla. Se registra la intermitencia ajena al cambio y la compuerta completa queda con código 1.
+- La comparación con fuentes y la transferencia se ejercitan con respuestas simuladas. Falta una corrida del encargo con Terra y descargas de los fabricantes desde una ventana visible.
+
 ## Diagnóstico
 
 - La herramienta determinista rechazaba la navegación con el panel cerrado. La ruta visual podía competir con la carga de Inicio al montar el panel. La prueba con revisión de seguridad demorada reprodujo además el cambio de revisión provocado por el nuevo viewport.

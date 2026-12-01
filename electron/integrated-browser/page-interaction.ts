@@ -29,7 +29,8 @@ export type BrowserElementFailureReason =
   | 'referencia-vencida'
   | 'oculto'
   | 'fuera-de-vista'
-  | 'marco-aislado';
+  | 'marco-aislado'
+  | 'opcion-no-disponible';
 
 export type BrowserElementResolution =
   | { ok: true; target: BrowserElementTarget }
@@ -41,6 +42,7 @@ const RESOLUTION_REASONS: Record<BrowserElementFailureReason, string> = {
   oculto: 'El elemento existe pero no es visible en este momento.',
   'fuera-de-vista': 'El elemento no pudo colocarse dentro del area visible del navegador.',
   'marco-aislado': 'El elemento vive en un marco de otro origen y no se puede senalar su posicion real: pide al usuario que actue sobre el.',
+  'opcion-no-disponible': 'El selector o la opción exacta no están disponibles, son ambiguos o quedaron cubiertos. Vuelve a leer el diálogo.',
 };
 
 const VALID_REASONS = new Set<string>(Object.keys(RESOLUTION_REASONS));
@@ -59,11 +61,12 @@ export function describeResolutionFailure(reason: BrowserElementFailureReason): 
  * `backendNodeId` de Chromium, que sobrevive a los re-render que invalidan una
  * referencia guardada en JavaScript.
  */
-export async function resolveBrowserElement(contents: WebContents, ref: string): Promise<BrowserElementResolution> {
-  if (ref.startsWith(CDP_REF_PREFIX)) return resolveViaCdp(contents, ref);
+export async function resolveBrowserElement(contents: WebContents, ref: string, option?: string): Promise<BrowserElementResolution> {
+  const action = option === undefined ? MEASURE_FUNCTION : SELECT_OPTION_FUNCTION;
+  if (ref.startsWith(CDP_REF_PREFIX)) return resolveViaCdp(contents, ref, action, option);
   const raw = await runInAgentWorld(
     contents as unknown as AgentWorldTarget,
-    buildResolveScript(ref),
+    buildResolveScript(ref, action, option),
   ) as Record<string, unknown> | null;
   return normalizeResolution(raw, ref);
 }
@@ -105,7 +108,7 @@ function normalizeResolution(raw: Record<string, unknown> | null, ref: string): 
  * medicion que en el camino de JavaScript. El manejador se libera siempre: un
  * objeto retenido impide que Chromium recolecte el nodo.
  */
-async function resolveViaCdp(contents: WebContents, ref: string): Promise<BrowserElementResolution> {
+async function resolveViaCdp(contents: WebContents, ref: string, action: string, option?: string): Promise<BrowserElementResolution> {
   const backendNodeId = Number(ref.slice(CDP_REF_PREFIX.length));
   if (!Number.isSafeInteger(backendNodeId) || backendNodeId <= 0) {
     return { ok: false, reason: 'referencia-vencida' };
@@ -124,7 +127,8 @@ async function resolveViaCdp(contents: WebContents, ref: string): Promise<Browse
       try {
         const evaluated = await send('Runtime.callFunctionOn', {
           objectId,
-          functionDeclaration: MEASURE_FUNCTION,
+          functionDeclaration: action,
+          ...(option !== undefined ? { arguments: [{ value: option }] } : {}),
           returnByValue: true,
         }) as { result?: { value?: Record<string, unknown> }; exceptionDetails?: unknown };
         if (evaluated?.exceptionDetails) return { ok: false, reason: 'referencia-vencida' };
@@ -206,11 +210,32 @@ const MEASURE_FUNCTION = `function () {
   };
 }`;
 
-function buildResolveScript(ref: string): string {
+// El rótulo identifica una opción observada. Los valores del formulario
+// permanecen dentro de la página. La operación sólo cambia la selección.
+const SELECT_OPTION_FUNCTION = `function (label) {
+  const el = this;
+  const target = (${MEASURE_FUNCTION}).call(el);
+  if (!target.ok) return target;
+  const unavailable = { ok: false, reason: 'opcion-no-disponible' };
+  if (target.tag !== 'select' || el.multiple || target.disabled || target.occluded || el.matches(':disabled') || el.closest('[inert]')) return unavailable;
+  const key = text => text.trim().replace(/\\s+/g, ' ').toLowerCase();
+  const matches = Array.from(el.options).filter(option =>
+    !option.disabled && !option.hidden && !option.closest('optgroup[disabled],optgroup[hidden]') && key(option.label) === key(label));
+  if (matches.length !== 1) return unavailable;
+  if (el.selectedIndex === matches[0].index) return target;
+  const win = el.ownerDocument.defaultView;
+  const setter = Object.getOwnPropertyDescriptor(win.HTMLSelectElement.prototype, 'selectedIndex').set;
+  setter.call(el, matches[0].index);
+  el.dispatchEvent(new win.Event('input', { bubbles: true }));
+  el.dispatchEvent(new win.Event('change', { bubbles: true }));
+  return el.selectedOptions[0] === matches[0] ? target : unavailable;
+}`;
+
+function buildResolveScript(ref: string, action: string, option?: string): string {
   return `(() => {
   const registry = window[${JSON.stringify(BROWSER_REF_REGISTRY_KEY)}];
   if (!registry || typeof registry.get !== 'function') return { ok: false, reason: 'sin-registro' };
-  return (${MEASURE_FUNCTION}).call(registry.get(${JSON.stringify(ref)}));
+  return (${action}).call(registry.get(${JSON.stringify(ref)}), ${JSON.stringify(option ?? '')});
 })()`;
 }
 

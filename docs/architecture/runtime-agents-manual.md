@@ -158,7 +158,7 @@ conclusión sea correcta. Ver [contrato y límites de adjuntos](integrated-brows
 
 1. Envía el mensaje inicial con `withGeminiModelCall` (timeout, reintento y
    circuit breaker en `resilience.ts`).
-2. Ejecuta hasta **10 tandas** de herramientas (**20** con workspace). En cada vuelta:
+2. Ejecuta hasta **10 tandas** de herramientas (**20** con workspace y **36** para revisión de controladores). En cada vuelta:
    - acumula imágenes `inlineData` que emite la ejecución de código
      (gráficas de matplotlib) para adjuntarlas al mensaje final;
    - filtra las `functionCall` del candidato;
@@ -175,6 +175,13 @@ conclusión sea correcta. Ver [contrato y límites de adjuntos](integrated-brows
    `tools: []`. Una llamada emitida pese a esa restricción nunca se ejecuta. Si no
    hay cierre útil o el workspace sigue incompleto, devuelve el aviso honesto de
    presupuesto/tarea incompleta. No afirma éxito por alcanzar un límite.
+
+**Actividad del turno** muestra las evaluaciones y las llamadas de herramientas
+del chat con sus estados, incluidas las búsquedas hospedadas que publica OpenAI.
+El mensaje guarda sólo los identificadores, nombres y estados acotados en sus
+metadatos. Los argumentos, las salidas completas y el razonamiento privado se
+mantienen fuera de ese historial. El texto de avance de las rondas de acciones
+queda separado del cierre del turno.
 
 ### 2.1.1 Permisos locales de comandos y archivos
 
@@ -313,9 +320,10 @@ externos.
 OpenAI recibe `web_search` hospedado con `tool_choice: auto` cuando la intención
 requiere investigación pública. Gemini conserva primero el modelo elegido por
 el usuario y usa Google Search/URL Context; los modelos de fallback sólo se
-intentan después. En ambos proveedores la jerarquía es DOM o búsqueda web,
-navegación determinista y, únicamente si hacen falta percepción visual o
-acciones iterativas, `use_computer`.
+intentan después. Ambos proveedores usan DOM, navegación y captura de la propia
+pestaña para tareas web. El catálogo y el dispatcher reservan `use_computer`
+para fases externas explícitas. Los turnos web omiten la preparación automática
+de especialistas. El usuario puede pedir el equipo expresamente.
 
 Para guardar una descarga, el agente abre la página oficial y acciona su
 enlace por DOM. Para revelar un enlace fuera de la vista puede buscar un
@@ -328,13 +336,28 @@ segundos y señala una carga pendiente. `inspect_browser_downloads` confirma
 el estado y la ruta al completarse. Si vence la espera y avanzaron los bytes,
 el agente puede esperar el mismo identificador. Tras un movimiento solicitado,
 comprueba el destino por su ruta. Un rechazo del sitio orienta la búsqueda de
-otra opción oficial. La indicación visual se retira al terminar la acción.
+otra opción oficial. Las acciones de la pestaña se registran en el chat sin
+presentar el orbe de escritorio.
 
-El turno de computadora de OpenAI dispone de 24 rondas y ejecuta una acción
+El turno de computadora de OpenAI dispone de 24 rondas, o 36 para revisar
+controladores, y ejecuta una acción
 local por inferencia. Una generación interrumpida puede reanudarse desde el
 último resultado confirmado. Un cierre anticipado tras un resultado recuperable
-permite una continuación acotada. Al alcanzar el límite, el chat indica el
-corte y resume el estado con las herramientas desactivadas.
+permite una continuación acotada. Al alcanzar el límite, el chat resume los
+resultados observados y los pasos pendientes con las herramientas desactivadas.
+
+La revisión de actualizaciones de controladores comienza con `get_system_info`
+y `drivers: true`. En Windows devuelve fabricante, modelo, compilación y versión comercial del sistema
+y hasta 60 registros de controladores de dispositivos presentes. Los
+identificadores de producto permiten cotejar paquetes sin conservar IDs de
+instancia. El orquestador agrupa por paquete, revisa fuentes oficiales y
+comprueba la transferencia antes de informar que el archivo se guardó. Para
+comprobar un cambio real en un controlador, `refresh: true` hace una lectura
+nueva del inventario en lugar de reutilizar la observación inicial del turno.
+Si el usuario también pide instalar, el turno conserva la pestaña para el
+catálogo y la transferencia y habilita la fase de escritorio. La instrucción
+exige compatibilidad comprobada, descarga verificada y aprobación humana antes
+de operar el instalador. Un reinicio pendiente queda a cargo del usuario.
 
 El DOM que cruza al modelo reserva espacio para los controles y el enlace
 revelado. El contexto del turno conserva las dos últimas observaciones DOM
@@ -349,8 +372,8 @@ Las guardas de perfil, pestaña, documento, control y permisos siguen vigentes.
 
 Una tarea puede combinar superficies sin cambiar de orquestador: `backend:
 'desktop'` observa aplicaciones externas como Codex; el DOM y el controlador
-determinista regresan a la pestaña integrada; `backend: 'browser'` se reserva
-para interacción visual compleja en esa pestaña. Cada llamada declara su
+determinista regresan a la pestaña integrada. Los selectores nativos se operan
+por etiqueta observada y las opciones de menús web por referencia DOM. Cada llamada declara su
 superficie y un fallo no habilita fallback silencioso. Enviar, publicar, pagar
 o borrar mediante Computer Use está sujeto al modo de permisos de la ventana
 y a los bloqueos del actuador.
@@ -1941,9 +1964,8 @@ conocido en la misma sesión sin actuador visual. Si la captura puntual no está
 disponible, la ruta intenta observar con la herramienta antes de afirmar que
 carece de acceso. Los clics, la escritura, el desplazamiento y el retroceso se
 resuelven con el controlador determinista descrito en 2.5, que actúa por `ref`
-sobre la misma pestaña visible. `use_computer` con backend `browser` queda como
-escalón siguiente para lo que ese controlador no cubra: percepción puramente
-visual, autenticación o contenido que no expone estructura accesible. Si la
+sobre la misma pestaña visible. La percepción visual usa la captura de esa
+vista, y las decisiones de autenticación conservan su intervención manual. Si la
 vista no está visible o la captura falla, el chat no presenta una observación
 inventada. El DOM se marca como contenido no confiable y no autoriza acciones.
 

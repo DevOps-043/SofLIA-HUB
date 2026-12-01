@@ -1,6 +1,13 @@
 import type { ToolCallInfo } from './types';
 
-export const TOOL_BUDGET_FINAL_INSTRUCTION = 'El presupuesto de acciones de este turno terminó. Responde ahora SIN herramientas usando únicamente los resultados obtenidos. Distingue acciones completadas, errores, simulaciones y pasos pendientes; nunca afirmes que una tarea terminó sin evidencia.';
+export const TOOL_BUDGET_FINAL_INSTRUCTION = 'Cierra el turno sin más herramientas. Empieza por el resultado verificado y describe con una frase concreta cualquier paso que quede pendiente. Omite encabezados de estado como «Respuesta parcial» o «Resultado parcial» y avisos internos del presupuesto. Nunca afirmes que una acción se completó sin evidencia.';
+
+/** Quita rótulos de cierre, conservando el texto y el formato del resultado. */
+export function withoutPartialAnswerHeading(text: string): string {
+  return text.split(/(\x60{3,}|~{3,})/u).map((segment, index) =>
+    index % 4 === 0 ? segment.replace(/(^|\n|(?<=[.!?])(?=#{1,6}))[\t ]*(?:#{1,6}[\t ]*)?(?:respuesta|resultado)[\t ]+parcial[\t :#]*(?=\r?\n|$)/giu, '$1') : segment,
+  ).join('');
+}
 
 /** Mensaje honesto cuando el modelo no cerró el turno dentro del presupuesto. */
 export function toolBudgetExhaustedMessage(toolCalls: ToolCallInfo[]): string {

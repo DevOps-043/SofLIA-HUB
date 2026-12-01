@@ -2,7 +2,7 @@ import { requestUserConfirmation } from '../computer-use/confirmation';
 import { isFullComputerAccess } from '../computer-use/permissions';
 import { integratedBrowserService } from '../integrated-browser-service';
 import { inspectBrowserDownloads, observeNewBrowserDownloads, type BrowserDownloadAttempt } from './browser-download-tool';
-import { normalizeBrowserLinkQuery } from '../../shared/browser-navigation';
+import { normalizeBrowserLinkQuery, normalizeBrowserOptionLabel } from '../../shared/browser-navigation';
 import { sanitizeObservedUrl } from '../../shared/browser-observed-url';
 import { sleepWithSignal } from './resilience';
 import {
@@ -142,7 +142,11 @@ export async function executeIntegratedBrowserTool(
     if (visible) return visible;
     const ref = readRef(args.ref);
     if (!ref) return failure('Indica el identificador "ref" de un control devuelto por read_browser_dom.');
-    const review = await reviewBrowserClick(ref, args.reason);
+    const option = normalizeBrowserOptionLabel(args.option);
+    if (args.option !== undefined && (!option || args.wait_for_download === true)) {
+      return failure('Seleccionar requiere una opción exacta y se realiza por separado de la descarga.', 'interaction');
+    }
+    const review = await reviewBrowserClick(ref, args.reason, option);
     if ('error' in review) return review.error;
     let previousDownloads: ReadonlySet<string> | undefined;
     if (args.wait_for_download === true) {
@@ -151,7 +155,8 @@ export async function executeIntegratedBrowserTool(
       previousDownloads = new Set(baseline.downloads?.map(download => download.id));
     }
     signal?.throwIfAborted();
-    const result = review.requireFullAccess ? await api.clickElement(ref, true) : await api.clickElement(ref);
+    const result = option !== undefined ? await api.clickElement(ref, review.requireFullAccess, option)
+      : review.requireFullAccess ? await api.clickElement(ref, true) : await api.clickElement(ref);
     signal?.throwIfAborted();
     if (!result.success) return JSON.stringify({
       success: false,
@@ -163,7 +168,7 @@ export async function executeIntegratedBrowserTool(
     const downloadAttempt = previousDownloads && await observeNewBrowserDownloads(previousDownloads, signal);
     const observation = await readDomAfterAction(signal, previousDownloads ? undefined : review.href && review.sourcePage);
     signal?.throwIfAborted();
-    return serializeInteraction(result, observation, downloadAttempt && { ...downloadAttempt, sourcePage: review.sourcePage }, review.sourcePage);
+    return serializeInteraction(result, observation, downloadAttempt && { ...downloadAttempt, sourcePage: review.sourcePage }, review.sourcePage, option);
   }
 
   if (toolName === 'type_in_browser_element') {
@@ -329,15 +334,18 @@ async function requireVisibleBrowser(action: string): Promise<string | null> {
   return null;
 }
 
-async function reviewBrowserClick(ref: string, reason: unknown): Promise<{ error: string } | { requireFullAccess: boolean; sourcePage: string; href: string }> {
+async function reviewBrowserClick(ref: string, reason: unknown, option?: string): Promise<{ error: string } | { requireFullAccess: boolean; sourcePage: string; href: string }> {
   const cached = await integratedBrowserService.getDomObservation(false);
   if (!cached.success) return { error: failure(describeDomError(cached), 'dom') };
   const observation = cached.observation ? cached : await integratedBrowserService.getDomObservation();
   if (!observation.success || !observation.observation) return { error: failure(describeDomError(observation), 'dom') };
   const control = observation.observation?.dom.controls.find((candidate) => candidate.ref === ref);
   if (!control) return { error: failure('La referencia del control ya no está disponible. Vuelve a leer el DOM antes de actuar.', 'target') };
+  if (option !== undefined && (control.tag !== 'select' || !control.options?.some(label => normalizeBrowserOptionLabel(label)?.toLowerCase() === option.toLowerCase()))) {
+    return { error: failure('La etiqueta no aparece en las opciones observadas de ese selector. Lee el diálogo antes de continuar.', 'target') };
+  }
   const sourcePage = observation.observation.dom.url;
-  const label = [control.name, control.text, control.type].filter(Boolean).join(' ').trim();
+  const label = [control.name, control.text, control.type, option].filter(Boolean).join(' ').trim();
   if (!label || !DESTRUCTIVE_CONTROL_PATTERN.test(label)) return { requireFullAccess: false, sourcePage, href: sanitizeObservedUrl(control.href) };
   if (await isFullComputerAccess()) return { requireFullAccess: true, sourcePage, href: '' };
 
@@ -365,12 +373,14 @@ function serializeInteraction(
   observation: IntegratedBrowserObservationResponse,
   downloadAttempt?: BrowserDownloadAttempt & { sourcePage: string },
   sourcePage?: string,
+  selectedOption?: string,
 ): string {
   const dom = readObservationDom(observation);
   return JSON.stringify({
     success: true,
     source: 'integrated-browser-controller',
     acted: describeTarget(result.target),
+    selectedOption,
     warning: result.warning ?? undefined,
     observedAt: observation.observation?.capturedAt,
     tabId: observation.observation?.tabId,
@@ -462,9 +472,9 @@ function compactDom(dom: BrowserDomSnapshot) {
   // Reservar primero las referencias: perder todo el DOM inutiliza el siguiente clic.
   const matched = dom.controls.find(item => item.ref === dom.matchedLinkRef);
   const controls = matched ? [matched, ...dom.controls.filter(item => item !== matched)] : dom.controls;
-  for (const { ref, tag, role, name, text, type, href, disabled, checked, scope } of controls) {
+  for (const { ref, tag, role, name, text, type, href, disabled, checked, scope, options } of controls) {
     compact.controls.push({ ref, tag, role, name, text: text === name ? undefined : text,
-      type: type || undefined, href: href || undefined, disabled, checked, scope });
+      type: type || undefined, href: href || undefined, disabled, checked, scope, options });
     if (JSON.stringify(compact.controls).length <= MAX_COMPACT_CONTROLS_CHARS) continue;
     compact.controls.pop();
     break;

@@ -39,7 +39,7 @@ describe('cierre de Gemini en el límite', () => {
     expect(sendMessage).toHaveBeenCalledTimes(11);
     expect(dispatch.execute).toHaveBeenCalledTimes(10);
     expect(sendMessage.mock.calls[10][0].config.tools).toEqual([]);
-    expect(JSON.stringify(sendMessage.mock.calls[10][0].message)).toContain('SIN herramientas');
+    expect(JSON.stringify(sendMessage.mock.calls[10][0].message)).toContain('sin más herramientas');
     await expect(collectStreamText(result.stream)).resolves.toContain(insists ? 'No pude completar' : 'falta mover');
   });
 });

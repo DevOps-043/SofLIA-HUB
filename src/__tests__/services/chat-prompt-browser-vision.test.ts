@@ -6,7 +6,11 @@ describe('prompt principal: vision del navegador integrado', () => {
     expect(PRIMARY_CHAT_PROMPT).toContain('## Vision y navegador integrado');
     expect(PRIMARY_CHAT_PROMPT).toContain('inspecciona primero la captura y el DOM adjuntos');
     expect(PRIMARY_CHAT_PROMPT).toContain('capturar_vista_navegador para obtener un cuadro nuevo');
-    expect(PRIMARY_CHAT_PROMPT).toContain('misma pagina visible, sesion, cookies e inicios de sesion');
+    expect(PRIMARY_CHAT_PROMPT).toContain('El controlador integrado conserva la pestaña visible y la sesión del navegador');
+    expect(PRIMARY_CHAT_PROMPT).toContain('En la pestaña comprueba el estado observado');
+    expect(PRIMARY_CHAT_PROMPT).toContain('Fuera de la pestaña, si usas use_computer');
+    expect(PRIMARY_CHAT_PROMPT).toContain('usa los controles del navegador integrado y verifica el resultado en la pestaña');
+    expect(PRIMARY_CHAT_PROMPT).not.toMatch(/usa (?:use_computer con )?backend browser/);
     expect(PRIMARY_CHAT_PROMPT).toContain('no la presentes como una transmision continua de video');
     expect(PRIMARY_CHAT_PROMPT).toContain('el repositorio que me mando Ernesto');
     expect(PRIMARY_CHAT_PROMPT).toContain('no le pidas copiar otra vez lo que ya esta visible');

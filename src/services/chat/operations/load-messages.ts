@@ -49,5 +49,6 @@ function mapRemoteMessages(rows: Record<string, unknown>[]): ChatMessage[] {
     feedback: (message.metadata as { feedback?: ChatMessage['feedback'] })?.feedback,
     backgroundJobId: (message.metadata as { backgroundJobId?: string })?.backgroundJobId,
     revision: (message.metadata as { revision?: ChatMessage['revision'] })?.revision,
+    activity: (message.metadata as { activity?: ChatMessage['activity'] })?.activity,
   }));
 }

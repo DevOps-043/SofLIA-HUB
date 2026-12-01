@@ -16,6 +16,7 @@ it('muestra y cambia los permisos desde el menú + al confirmar la respuesta de 
   const available = vi.spyOn(permissions, 'hasComputerPermissions').mockReturnValue(true);
   const permissionMode = vi.spyOn(permissions, 'computerPermissionMode')
     .mockImplementation(async (mode: ComputerPermissionMode = 'review') => ({ success: true, mode }));
+  const privilegeLevel = vi.spyOn(permissions, 'computerPrivilegeLevel').mockResolvedValue('standard');
   try {
     render(<ComposerMenu />);
     fireEvent.click(screen.getByRole('button', { name: 'Más opciones' }));
@@ -25,8 +26,9 @@ it('muestra y cambia los permisos desde el menú + al confirmar la respuesta de 
     await waitFor(() => expect(ask).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.click(full);
     await waitFor(() => expect(full).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByText('Sesión con privilegios estándar')).toBeInTheDocument();
     expect(permissionMode).toHaveBeenCalledWith('full');
     fireEvent.click(ask);
     await waitFor(() => expect(ask).toHaveAttribute('aria-pressed', 'true'));
-  } finally { available.mockRestore(); permissionMode.mockRestore(); }
+  } finally { available.mockRestore(); permissionMode.mockRestore(); privilegeLevel.mockRestore(); }
 });

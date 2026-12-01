@@ -1,7 +1,5 @@
 import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
-import type { VisualGuidancePort } from '../orb-guidance/service';
-import type { GuidanceTarget } from '../../src/shared/orb-guidance';
 import { sensitiveSessionDisplayUrl } from './sensitive-session';
 import { registerBrowserHomeProtocol } from './home';
 import { BROWSER_HOME_TITLE, isBrowserHomeUrl } from '../../src/shared/browser-home';
@@ -2132,17 +2130,6 @@ export class IntegratedBrowserService extends EventEmitter {
     return { width: bounds.width, height: bounds.height };
   }
 
-  visualGuidance?: VisualGuidancePort;
-
-  /** Convierte un punto del viewport de entrada a DIP del escritorio anfitrión. */
-  getGuidanceTarget(point: { x: number; y: number }): GuidanceTarget | null {
-    const tab = this.getActiveTab();
-    if (!tab || !this.isTabVisible(tab)) return null;
-    const host = this.detachedWindows.get(tab.id) ?? this.parentWindow;
-    if (!host || host.isDestroyed()) return null;
-    const origin = host.getContentBounds(), view = this.requireTabView(tab).getBounds();
-    return { point: { x: origin.x + view.x + point.x, y: origin.y + view.y + point.y } };
-  }
 
   getWebContentsForAgent(): WebContents {
     const contents = this.getWebContents();
@@ -2506,17 +2493,21 @@ export class IntegratedBrowserService extends EventEmitter {
    * referencia se resuelve contra el elemento vivo, no contra coordenadas
    * guardadas, para que el scroll o un re-render no desvien el clic.
    */
-  async clickElement(rawRef: unknown): Promise<BrowserInteractionOutcome> {
-    return this.auditAgentOperation('click', () => this.clickElementInternal(rawRef));
+  async clickElement(rawRef: unknown, option?: string): Promise<BrowserInteractionOutcome> {
+    return this.auditAgentOperation('click', () => this.clickElementInternal(rawRef, option));
   }
-  private async clickElementInternal(rawRef: unknown): Promise<BrowserInteractionOutcome> {
+  private async clickElementInternal(rawRef: unknown, option?: string): Promise<BrowserInteractionOutcome> {
     const assertTarget = await this.authorizeAgentAccess('act');
-    const { contents, target } = await this.requireInteractiveTarget(rawRef);
+    assertTarget();
+    const { contents, target } = await this.requireInteractiveTarget(rawRef, option);
     assertTarget();
     if (target.disabled) throw new Error(`El control "${target.name || target.tag}" esta deshabilitado.`);
     if (target.occluded) throw new Error('Otro elemento cubre el control. Vuelve a leer la página para identificar qué lo bloquea.');
-    const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
-    await this.withGuidedBrowserTarget(target, point, assertTarget, () => sendBrowserClick(contents, point.x, point.y));
+    if (target.tag === 'select' && option === undefined) throw new Error('Indica en option una de las etiquetas del selector observadas en el DOM.');
+    if (option === undefined) {
+      const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
+      sendBrowserClick(contents, point.x, point.y);
+    }
     this.noteInteraction();
     return { target, warning: null };
   }
@@ -2537,20 +2528,19 @@ export class IntegratedBrowserService extends EventEmitter {
     assertTarget();
     if (!target.editable) throw new Error(`El elemento "${target.name || target.tag}" no es un campo editable.`);
     if (target.disabled) throw new Error(`El campo "${target.name || target.tag}" esta deshabilitado.`);
+    if (target.tag === 'select') throw new Error('El selector requiere una opción visible.');
     if (target.occluded) throw new Error('Otro elemento cubre el campo. Vuelve a leer la página para identificar qué lo bloquea.');
     const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
-    await this.withGuidedBrowserTarget(target, point, assertTarget, async () => {
-      sendBrowserClick(contents, point.x, point.y);
-      const selectionModifier = process.platform === 'darwin' ? 'meta' : 'control';
-      contents.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers: [selectionModifier] });
-      contents.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers: [selectionModifier] });
-      await contents.insertText(rawText);
-      assertTarget();
-      if (rawSubmit === true) {
-        contents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
-        contents.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
-      }
-    });
+    sendBrowserClick(contents, point.x, point.y);
+    const selectionModifier = process.platform === 'darwin' ? 'meta' : 'control';
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers: [selectionModifier] });
+    contents.sendInputEvent({ type: 'keyUp', keyCode: 'A', modifiers: [selectionModifier] });
+    await contents.insertText(rawText);
+    assertTarget();
+    if (rawSubmit === true) {
+      contents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+      contents.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
+    }
     this.noteInteraction();
     return { target, warning: null };
   }
@@ -2584,36 +2574,15 @@ export class IntegratedBrowserService extends EventEmitter {
     this.noteInteraction();
   }
 
-  private async withGuidedBrowserTarget(target: BrowserElementTarget, point: { x: number; y: number }, assertCurrent: () => void, act: () => void | Promise<void>): Promise<void> {
-    const guidance = this.visualGuidance;
-    const cue = guidance && this.getGuidanceTarget(point);
-    if (!guidance || !cue) { assertCurrent(); await act(); return; }
-    const assertGuidance = guidance.createGuard?.();
-    const signal = currentComputerAccess();
-    const assertDocument = this.createAgentTargetGuard(undefined, true);
-    const assertGuided = () => { assertCurrent(); assertDocument(); assertGuidance?.(); };
-    try {
-      await guidance.wait(signal);
-      await guidance.present({ target: cue, instruction: `Seleccionar ${target.name || target.tag}`, assertCurrent: assertGuided, signal });
-      assertGuided();
-      const current = await this.requireInteractiveTarget(target.ref);
-      assertGuided();
-      if (current.target.disabled || current.target.occluded || current.target.editable !== target.editable
-        || current.target.href !== target.href || current.target.name !== target.name || current.target.type !== target.type) {
-        throw new Error('El control cambió o está cubierto. Vuelve a localizarlo.');
-      }
-      const next = browserDomPoint(current.contents, current.target, this.getActiveTab()?.zoomFactor ?? 1);
-      if (next.x !== point.x || next.y !== point.y || JSON.stringify(this.getGuidanceTarget(next)) !== JSON.stringify(cue)) throw new Error('El control cambió de posición. Vuelve a localizarlo.');
-      await act();
-    } finally { guidance.clearPresentation?.(cue); }
-  }
 
-  private async requireInteractiveTarget(rawRef: unknown): Promise<{ contents: WebContents; target: BrowserElementTarget }> {
+  private async requireInteractiveTarget(rawRef: unknown, option?: string): Promise<{ contents: WebContents; target: BrowserElementTarget }> {
     if (typeof rawRef !== 'string' || !rawRef.trim() || rawRef.length > 60) {
       throw new Error('La referencia del elemento es invalida.');
     }
     const contents = this.requireVisibleContents();
-    const resolution = await resolveBrowserElement(contents, rawRef.trim());
+    const resolution = option === undefined
+      ? await resolveBrowserElement(contents, rawRef.trim())
+      : await resolveBrowserElement(contents, rawRef.trim(), option);
     if (!resolution.ok) throw new Error(describeResolutionFailure(resolution.reason));
     return { contents, target: resolution.target };
   }

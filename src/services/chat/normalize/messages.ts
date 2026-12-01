@@ -2,6 +2,7 @@ import {
   ACTIVE_MODEL_PLACEHOLDER,
   type ChatMessage,
 } from '../types';
+import { normalizeTurnActivity } from '../../../shared/chat-turn-activity';
 
 export function isPersistableMessage(raw: Partial<ChatMessage> & { id?: string | null }): boolean {
   const id = raw.id?.trim();
@@ -40,6 +41,8 @@ export function normalizeMessage(
     sources: sources && sources.length > 0 ? sources : undefined,
     images: images && images.length > 0 ? images : undefined,
     feedback: raw.feedback === 'like' || raw.feedback === 'dislike' ? raw.feedback : undefined,
+    activity: raw.role === 'model' ? normalizeTurnActivity(raw.activity)?.map(entry =>
+      entry.status === 'running' ? { ...entry, status: 'interrupted' } : entry) : undefined,
     backgroundJobId: typeof raw.backgroundJobId === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(raw.backgroundJobId) ? raw.backgroundJobId : undefined,
     revision,
   };
@@ -66,6 +69,7 @@ export function dedupeMessages(messages: ChatMessage[]): ChatMessage[] {
     const editedAt = (message.revision?.editedAt ?? 0) - (existing.revision?.editedAt ?? 0);
     const preferred = editedAt > 0 || (editedAt === 0 && getMessageScore(message) >= getMessageScore(existing)) ? message : existing;
     if (message.text === existing.text && !preferred.backgroundJobId) preferred.backgroundJobId = existing.backgroundJobId ?? message.backgroundJobId;
+    if (message.text === existing.text && !preferred.activity) preferred.activity = existing.activity ?? message.activity;
     if (preferred.revision && message.revision && existing.revision) {
       preferred.revision = { ...preferred.revision, supersedes: [...new Set([...existing.revision.supersedes, ...message.revision.supersedes])] };
     }

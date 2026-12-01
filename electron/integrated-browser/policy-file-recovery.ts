@@ -63,7 +63,7 @@ function decode(file: string, content: Buffer): Buffer {
   const result = Buffer.from(value.data, 'base64');
   if (result.length > LIMIT || result.toString('base64') !== value.data) throw failure(); return result;
 }
-const WINDOWS_RENAME_RETRY_MS = [20, 40, 80, 160] as const;
+const WINDOWS_RENAME_RETRY_MS = [20, 40, 80, 160, 320, 640] as const;
 async function atomic(file: string, content: Buffer, guard: () => void,
   validateCurrent: () => Promise<void>, exclusive = false): Promise<void> {
   const temporary = `${file}.${randomUUID()}.tmp`;

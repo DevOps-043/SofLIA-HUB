@@ -1,4 +1,5 @@
 import type { MediaEnvelope, MediaRef, MediaResolutionLevel } from '../../shared/multimodal-input';
+import type { ChatTurnActivity } from '../../shared/chat-turn-activity';
 
 export interface ConversationMessage {
   role: 'user' | 'model';
@@ -75,6 +76,10 @@ export interface SendMessageStreamOptions {
   /** Identidad SOFIA del publicador; puede diferir del propietario Lia de datos. */
   activityOwnerId?: string;
   onToolCall?: (toolCall: ToolCallInfo) => void;
+  onActivity?: (event: ChatTurnActivity) => void;
+  /** Inventario ya consultado para una revisión de controladores del turno. */
+  driverInventory?: Record<string, unknown>;
+  browserTurnSurface?: import('./browser-turn-policy').BrowserTurnSurface;
   /** Señal para cancelar la generación (botón Stop del usuario). */
   signal?: AbortSignal;
 }

@@ -11,7 +11,7 @@ import { validateCredentialSessionRequest } from '../src/shared/browser-credenti
 import { validateExtensionCatalogRequest } from '../src/shared/browser-extension-catalog';
 import { trustedAppCaller } from './ipc/caller-authorization';
 import { currentComputerAccess, fullComputerAccessFor, withComputerAccess } from './computer-use/permission-mode';
-import { normalizeBrowserLinkQuery } from '../src/shared/browser-navigation';
+import { normalizeBrowserLinkQuery, normalizeBrowserOptionLabel } from '../src/shared/browser-navigation';
 import { sanitizeObservedUrl } from '../src/shared/browser-observed-url';
 
 export function registerIntegratedBrowserHandlers(
@@ -263,7 +263,11 @@ export function registerIntegratedBrowserHandlers(
   handleAgent('integrated-browser:element-click', async (_event, input) => {
     const ref = readElementRef(input);
     assertInteractionPermission(input);
-    return { ...(await service.clickElement(ref)), state: service.getState() };
+    const rawOption = (input as { option?: unknown }).option;
+    const option = normalizeBrowserOptionLabel(rawOption);
+    if (rawOption !== undefined && !option) throw new Error('La etiqueta de la opción debe tener entre 1 y 160 caracteres.');
+    const result = option === undefined ? await service.clickElement(ref) : await service.clickElement(ref, option);
+    return { ...result, state: service.getState() };
   }, (result) => result as Record<string, unknown>);
   handleAgent('integrated-browser:element-type', async (_event, input) => {
     const value = readElementTypeInput(input);

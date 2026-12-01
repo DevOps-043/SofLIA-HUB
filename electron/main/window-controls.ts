@@ -28,7 +28,7 @@ export function createWindowControls(input: {
     getOrb: () => state.orbWin, getMain: () => state.win,
     showOrb: () => orbController.createOrbWindow(false), compact: orbController.setGuidanceMode,
     captureVisibility: orbController.setCaptureHidden,
-    desktop: services.desktopAgentService, browser: services.integratedBrowserService,
+    desktop: services.desktopAgentService,
   });
 
   const controls = {

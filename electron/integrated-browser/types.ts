@@ -151,6 +151,7 @@ export interface BrowserDomControl {
   href: string;
   disabled: boolean;
   checked: boolean | null;
+  options?: string[];
   rect: { x: number; y: number; width: number; height: number };
   scope: string;
 }

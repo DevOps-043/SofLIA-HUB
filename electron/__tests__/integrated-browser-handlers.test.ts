@@ -518,12 +518,14 @@ describe('handlers del navegador integrado', () => {
       const click = ipcMainHarness._getHandler('integrated-browser:element-click');
       const type = ipcMainHarness._getHandler('integrated-browser:element-type');
       const requireFull = { ref: 'dom-1', requireFullAccess: true };
-      expect(await click(event, requireFull)).toMatchObject({ success: true });
+      expect(await click(event, { ...requireFull, option: 25 })).toMatchObject({ success: false });
+      expect(await click(event, { ...requireFull, option: ' Windows 11 25H2 ' })).toMatchObject({ success: true });
       expect(await type(event, { ...requireFull, text: 'Contenido', submit: true })).toMatchObject({ success: true });
       await permission(event, 'review');
       expect(await click(event, requireFull)).toMatchObject({ success: false, error: 'Acceso completo dejó de estar activo.' });
       expect(await type(event, { ...requireFull, text: 'Contenido', submit: true })).toMatchObject({ success: false });
       expect(service.clickElement).toHaveBeenCalledOnce();
+      expect(service.clickElement).toHaveBeenCalledWith('dom-1', 'Windows 11 25H2');
       expect(service.typeInElement).toHaveBeenCalledOnce();
     } finally {
       await permission(event, 'review');

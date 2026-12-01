@@ -73,7 +73,7 @@ export async function collectIntegratedBrowserDom(
   const backend = options.backend ?? preferredDomBackend();
   if (backend === 'cdp') {
     const viaCdp = await captureCdpDomSnapshot(contents).catch(() => null);
-    if (viaCdp) return viaCdp;
+    if (viaCdp && !viaCdp.controls.some(control => control.tag === 'select')) return viaCdp;
   }
   return collectDomViaScript(contents);
 }
@@ -184,6 +184,7 @@ function normalizeControl(input: unknown): BrowserDomControl | null {
     href,
     disabled: value.disabled === true,
     checked: typeof value.checked === 'boolean' ? value.checked : null,
+    ...(Array.isArray(value.options) ? { options: value.options.slice(0, 24).map(option => clean(option, 160)).filter(Boolean) } : {}),
     rect: {
       x: finiteInt(rect.x), y: finiteInt(rect.y),
       width: finiteInt(rect.width), height: finiteInt(rect.height),
@@ -219,6 +220,7 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
   let textLength = 0;
   let textNodesScanned = 0;
   let elementsScanned = 0;
+  let overlayControls = 0;
   let outOfBudget = false;
   const budgetExhausted = () => {
     if (outOfBudget) return true;
@@ -278,12 +280,17 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
       identities.nodes.set(el, ref);
     }
     registry.set(ref, el);
+    const overlay = !!el.closest('dialog[open],[role="dialog"],[role="alertdialog"],[role="listbox"]');
+    if (overlay) overlayControls++;
+    const options = isHtmlTag(el, 'select') ? Array.from(el.options).slice(0, 48)
+      .filter(option => !option.disabled && !option.hidden && !option.closest('optgroup[disabled],optgroup[hidden]'))
+      .map(option => clean(option.label, 160)).filter(Boolean).slice(0, 24) : undefined;
     result.controls.push({
       ref, tag: el.tagName.toLowerCase(), role: el.getAttribute('role') || '', name: label(el, root),
       text: isField || type === 'password' ? '' : clean(el.textContent), type,
       href: isHtmlTag(el, 'a') ? el.href : '', disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
       checked: typeof el.checked === 'boolean' ? el.checked : null,
-      rect: measure(el).rect, scope,
+      rect: measure(el).rect, scope: overlay ? 'dialog:' + scope : scope, ...(options ? { options } : {}),
     });
     return ref;
   };
@@ -337,8 +344,9 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
       const isLandmark = !!landmarkRole && /^(main|navigation|banner|contentinfo|complementary|form|search|region)$/.test(landmarkRole) && result.landmarks.length < LIMITS.landmarks;
       const isFrame = tag === 'iframe' || tag === 'frame';
       const isImage = tag === 'img' && result.images.length < LIMITS.images;
-      const pendingControl = result.controls.length < LIMITS.controls && !seen.has(el)
-        && el.matches('a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="textbox"],[role="combobox"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"],[role="menuitem"],[tabindex]:not([tabindex="-1"]),[contenteditable="true"],[contenteditable=""]');
+      const pendingControl = !seen.has(el)
+        && el.matches('a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="textbox"],[role="combobox"],[role="option"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"],[role^="menuitem"],[tabindex]:not([tabindex="-1"]),[contenteditable="true"],[contenteditable=""]')
+        && (result.controls.length < LIMITS.controls || (overlayControls < 32 && el.closest('dialog[open],[role="dialog"],[role="alertdialog"],[role="listbox"]')));
       if (!isHeading && !isLandmark && !isFrame && !isImage && !pendingControl) continue;
       if (!visible(el)) continue;
       if (isImage) {
@@ -364,6 +372,8 @@ const DOM_SNAPSHOT_SCRIPT = `(findLink) => {
     if (elementsScanned >= LIMITS.scanned) result.truncated = true;
   };
   walk(document);
+  const priority = item => item.ref === result.matchedLinkRef ? 2 : item.scope.startsWith('dialog:') ? 1 : 0;
+  result.controls.sort((a, b) => priority(b) - priority(a));
   result.text = textParts.join(' ').slice(0, LIMITS.text);
   if (textLength >= LIMITS.text) result.truncated = true;
   // El registro permite que el controlador determinista vuelva a localizar el

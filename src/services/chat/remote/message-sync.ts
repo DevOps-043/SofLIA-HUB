@@ -24,6 +24,7 @@ export async function syncMessagesRemoteOutcome(
       feedback: message.feedback || null,
       backgroundJobId: message.backgroundJobId || null,
       ...(message.revision ? { revision: message.revision } : {}),
+      ...(message.activity ? { activity: message.activity } : {}),
     },
   }));
 

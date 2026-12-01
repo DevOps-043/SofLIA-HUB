@@ -15,6 +15,7 @@ import type { SendMessageStreamOptions, ToolCallInfo } from './types';
 import { executeGoogleWorkspaceTool } from './workspace-tools';
 import { executeIntegratedBrowserTool } from './integrated-browser-tools';
 import { isOpenAIModel } from '../../shared/model-providers';
+import { browserTurnAllowsInvocation } from './browser-turn-policy';
 
 /**
  * Despacho de herramientas del turno. Resuelve primero contra las
@@ -35,13 +36,22 @@ export async function executeGeminiToolCall(
   // toolInfo conserva los args originales (sin base64) para UI e historial;
   // el ejecutor recibe los args enriquecidos (p. ej. graficas para el Word).
   const toolInfo: ToolCallInfo = { name: toolName, args: toolArgs };
+  const activity = { id: crypto.randomUUID(), kind: 'tool', name: toolName === 'get_system_info' && toolArgs.drivers === true
+    ? 'driver_inventory' : toolName } as const;
+  const interrupted = () => options?.onActivity?.({ ...activity, status: 'interrupted' });
+  options?.onActivity?.({ ...activity, status: 'running' });
+  options?.signal?.addEventListener('abort', interrupted, { once: true });
   options?.onToolCall?.(toolInfo);
   try {
+    if (!browserTurnAllowsInvocation(options?.browserTurnSurface, toolName, toolArgs)) {
+      throw new Error('Usa el controlador de la pestaña para esta acción web. El agente de escritorio sólo atiende tareas externas explícitas.');
+    }
     if (options?.browserSourceMode === 'attached-fragments' && !resolveAttachedSourceToolGroups(options.activeSkill)
       .some((group) => group.functionDeclarations.some((tool) => tool.name === toolName))) {
       throw new Error('Este turno sólo usa los extractos adjuntos y el workspace de la Skill elegida. No autoriza nuevas fuentes ni acciones externas.');
     }
-    const resultStr = await executeKnownTool(
+    const resultStr = toolName === 'get_system_info' && toolArgs.drivers === true && toolArgs.refresh !== true && options?.driverInventory
+      ? JSON.stringify(options.driverInventory) : await executeKnownTool(
       toolName,
       enrichToolArgs(toolName, toolArgs, generatedImages),
       generatedImages,
@@ -54,17 +64,26 @@ export async function executeGeminiToolCall(
     // El resultado cruza aqui la frontera hacia el contexto del modelo: una
     // captura en base64 o un volcado enorme se reenviarian en cada iteracion.
     const payload = prepareToolResult(resultStr);
+    const response = JSON.parse(payload.text);
+    if (!options?.signal?.aborted) {
+      const inventoryStatus = response?.inventory?.status;
+      const status = response?.success === false || response?.ok === false || inventoryStatus === 'unavailable' || inventoryStatus === 'unsupported' ? 'failed'
+        : response?.downloadAttempt?.status === 'not-observed' || response?.downloadAttempt?.status === 'unavailable'
+          || response?.completed === false || response?.domUnavailable || inventoryStatus === 'partial' ? 'pending' : 'completed';
+      options?.onActivity?.({ ...activity, status });
+    }
     return {
-      functionResponse: { name: toolName, response: JSON.parse(payload.text) },
+      functionResponse: { name: toolName, response },
       ...(payload.images.length > 0 ? { images: payload.images } : {}),
       ...(payload.media.length > 0 ? { media: payload.media } : {}),
     };
   } catch (err: any) {
+    if (!options?.signal?.aborted) options?.onActivity?.({ ...activity, status: 'failed' });
     const errorResult = { success: false, error: err.message };
     toolInfo.result = JSON.stringify(errorResult);
     allToolCalls.push(toolInfo);
     return { functionResponse: { name: toolName, response: errorResult } };
-  }
+  } finally { options?.signal?.removeEventListener('abort', interrupted); }
 }
 
 /**

@@ -66,6 +66,31 @@ describe('herramientas deterministas del navegador integrado', () => {
     setConfirmationHandler(null);
   });
 
+  it('elige la opción observada mediante IPC y rechaza una etiqueta ausente antes de mutar', async () => {
+    const api = installBrowserApi();
+    const current = observation();
+    const select = { ...current.observation.dom.controls[0], tag: 'select', role: '', href: '', options: ['Windows 11 25H2'] };
+    api.getObservation.mockResolvedValue({ ...current, observation: { ...current.observation, dom: { ...current.observation.dom, controls: [select] } } });
+    const unavailable = JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1', option: '24H2' }));
+    expect(unavailable).toMatchObject({ success: false, errorStage: 'target' });
+    expect(api.clickElement).not.toHaveBeenCalled();
+    const selected = JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1', option: 'Windows 11 25H2' }));
+    expect(selected).toMatchObject({ success: true, selectedOption: 'Windows 11 25H2' });
+    expect(api.clickElement).toHaveBeenCalledExactlyOnceWith('dom-1', false, 'Windows 11 25H2');
+  });
+
+  it('el catálogo web excluye el orbe y sólo el turno mixto admite una acción externa explícita', async () => {
+    installBrowserApi();
+    const { browserTurnAllowsInvocation } = await import('../../services/gemini-chat/browser-turn-policy');
+    const names = buildModelTools(true, 'gpt-6.1-terra', undefined, false, 'integrated').flatMap(group => group.functionDeclarations.map((item: { name: string }) => item.name));
+    expect(names).toContain('click_browser_element');
+    expect(names).not.toContain('use_computer');
+    expect(names).not.toContain('show_visual_guidance');
+    expect(browserTurnAllowsInvocation('mixed', 'use_computer', { backend: 'browser' })).toBe(false);
+    expect(browserTurnAllowsInvocation('mixed', 'use_computer', { backend: 'desktop', start_url: 'https://example.com' })).toBe(false);
+    expect(browserTurnAllowsInvocation('mixed', 'use_computer', { backend: 'desktop' })).toBe(true);
+  });
+
   it('IBT-001: read_browser_dom devuelve DOM saneado sin captura base64', async () => {
     const api = installBrowserApi();
 

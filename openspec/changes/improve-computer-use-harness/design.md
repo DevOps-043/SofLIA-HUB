@@ -9,6 +9,11 @@
 
 ## Decisions
 
+- El catálogo y el dispatcher mantienen las acciones web del chat dentro de la pestaña. El orbe se conecta al agente de escritorio, y las acciones DOM no esperan una guía externa. Los turnos web ordinarios usan un solo orquestador. Los menús web se operan por referencia y los selectores nativos por etiqueta observada.
+
+- La revisión de controladores usa un inventario inicial de sólo lectura con un plazo acotado. El orquestador conserva el modelo elegido, coteja paquetes agrupados y verifica las descargas por registro. Las órdenes de descarga con pronombres entran al flujo de acciones. La orden de instalar habilita una fase externa posterior a la comprobación del paquete y su descarga. La operación requiere aprobación humana y una lectura nueva permite comprobar el resultado.
+- La actividad del chat registra fases, herramientas y estados por mensaje. Las entradas se proyectan a metadatos acotados y la respuesta final se compone aparte. En Acceso completo, el menú distingue la autorización de SofLIA del nivel efectivo del proceso del sistema operativo.
+
 - Codex documenta herramientas tipadas, progreso y aprobaciones con ciclo de vida explícito. Claude Code combina herramientas de Chrome con permisos por aplicación u origen. SofLIA conserva el navegador y los actuadores existentes, y usa sus APIs deterministas antes de delegar acciones visuales. [Codex App Server](https://openai.com/index/unlocking-the-codex-harness/) · [Claude Code con Chrome](https://code.claude.com/docs/en/chrome) · [Computer Use de Claude Code](https://code.claude.com/docs/en/computer-use)
 - «Aprobar por mí» en Codex usa un revisor automático. Para el conjunto local cubierto, SofLIA utiliza reglas en main con revisión humana de los casos que quedan fuera. [Revisión automática de Codex](https://developers.openai.com/api/docs/guides/agents-api/sessions/approvals)
 - El nivel de razonamiento del chat y la inferencia del actuador son llamadas distintas. La navegación y la comprobación de descargas se resuelven con datos del navegador. El actuador visual ejecuta directamente los encargos ordinarios y sólo prepara un equipo si se pide expresamente.

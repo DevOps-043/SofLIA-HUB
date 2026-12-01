@@ -48,8 +48,8 @@ export function exposeIntegratedBrowserApi(bridge: PreloadBridge, ipc: SafeIpc):
     retryDownload: (id: string) => safeInvoke('integrated-browser:downloads-retry', { id }),
     openDownload: (id: string) => safeInvoke('integrated-browser:downloads-open', { id }),
     revealDownload: (id: string) => safeInvoke('integrated-browser:downloads-reveal', { id }),
-    clickElement: (ref: string, requireFullAccess = false) =>
-      safeInvoke('integrated-browser:element-click', { ref, ...(requireFullAccess ? { requireFullAccess } : {}) }),
+    clickElement: (ref: string, requireFullAccess = false, option?: string) =>
+      safeInvoke('integrated-browser:element-click', { ref, ...(requireFullAccess ? { requireFullAccess } : {}), ...(option !== undefined ? { option } : {}) }),
     typeInElement: (ref: string, text: string, submit = false, requireFullAccess = false) =>
       safeInvoke('integrated-browser:element-type', { ref, text, submit, ...(requireFullAccess ? { requireFullAccess } : {}) }),
     scrollView: (direction: 'up' | 'down' | 'left' | 'right', amount?: number) =>

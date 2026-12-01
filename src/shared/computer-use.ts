@@ -31,7 +31,7 @@ export interface ComputerUseApi {
   listProcessSessions(): Promise<ComputerToolReply>;
   pollProcessSession(sessionId: string): Promise<ComputerToolReply>;
   killProcessSession(sessionId: string): Promise<ComputerToolReply>;
-  getSystemInfo(includeGraphics?: boolean): Promise<ComputerToolReply>;
+  getSystemInfo(mode?: boolean | 'drivers' | 'privileges'): Promise<ComputerToolReply>;
   clipboardRead(): Promise<ComputerToolReply>;
   clipboardWrite(text: string): Promise<ComputerToolReply>;
   takeScreenshot(): Promise<ComputerToolReply>;

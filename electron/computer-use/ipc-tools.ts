@@ -34,7 +34,7 @@ export const COMPUTER_IPC_TOOLS: readonly ComputerIpcTool[] = [
   define('list-process-sessions', 'list_process_sessions', schemas['list-process-sessions'], () => ({})),
   define('poll-process-session', 'poll_process_session', schemas['poll-process-session'], ([session_id]) => ({ session_id })),
   define('kill-process-session', 'kill_process_session', schemas['kill-process-session'], ([session_id]) => ({ session_id })),
-  define('get-system-info', 'get_system_info', schemas['get-system-info'], ([graphics]) => graphics ? { graphics: true } : ({})),
+  define('get-system-info', 'get_system_info', schemas['get-system-info'], ([mode]) => typeof mode === 'string' ? { [mode]: true } : mode ? { graphics: true } : {}),
   define('clipboard-read', 'clipboard_read', schemas['clipboard-read'], () => ({})),
   define('clipboard-write', 'clipboard_write', schemas['clipboard-write'], ([text]) => ({ text })),
   define('use-computer', 'use_computer', schemas['use-computer'], ([options]) => ({ ...options, action: options.action ?? 'screenshot' })),

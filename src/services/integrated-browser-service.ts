@@ -462,6 +462,7 @@ export interface BrowserDomControl {
   href: string;
   disabled: boolean;
   checked: boolean | null;
+  options?: string[];
   rect: { x: number; y: number; width: number; height: number };
   scope: string;
 }
@@ -690,7 +691,7 @@ export interface IntegratedBrowserApi {
   retryDownload(id: string): Promise<IntegratedBrowserDataResponse>;
   openDownload(id: string): Promise<IntegratedBrowserDataResponse>;
   revealDownload(id: string): Promise<IntegratedBrowserDataResponse>;
-  clickElement(ref: string, requireFullAccess?: boolean): Promise<IntegratedBrowserInteractionResponse>;
+  clickElement(ref: string, requireFullAccess?: boolean, option?: string): Promise<IntegratedBrowserInteractionResponse>;
   typeInElement(ref: string, text: string, submit?: boolean, requireFullAccess?: boolean): Promise<IntegratedBrowserInteractionResponse>;
   scrollView(direction: 'up' | 'down' | 'left' | 'right', amount?: number): Promise<IntegratedBrowserResponse>;
   createTab(url?: string, options?: BrowserNavigationOptions): Promise<IntegratedBrowserResponse>;
@@ -853,7 +854,8 @@ export const integratedBrowserService = {
   retryDownload: (id: string): Promise<IntegratedBrowserDataResponse> => requireApi().retryDownload(id),
   openDownload: (id: string): Promise<IntegratedBrowserDataResponse> => requireApi().openDownload(id),
   revealDownload: (id: string): Promise<IntegratedBrowserDataResponse> => requireApi().revealDownload(id),
-  clickElement: (ref: string): Promise<IntegratedBrowserInteractionResponse> => requireApi().clickElement(ref),
+  clickElement: (ref: string, requireFullAccess = false, option?: string): Promise<IntegratedBrowserInteractionResponse> =>
+    option === undefined && !requireFullAccess ? requireApi().clickElement(ref) : requireApi().clickElement(ref, requireFullAccess, option),
   typeInElement: (ref: string, text: string, submit?: boolean): Promise<IntegratedBrowserInteractionResponse> =>
     requireApi().typeInElement(ref, text, submit),
   scrollView: (direction: 'up' | 'down' | 'left' | 'right', amount?: number): Promise<IntegratedBrowserResponse> =>
