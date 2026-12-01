@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { app, dialog, type BrowserWindow } from 'electron';
@@ -34,7 +35,7 @@ export class BrowserCredentialTransfer {
       const parent = requireParent(context);
       const metadata = await this.vault.list();
       context.assertCurrent();
-      const warning = await dialog.showMessageBox(parent, {
+      const warning = await reviewInApp(parent, {
         type: 'warning',
         title: 'Exportar contraseñas',
         message: 'El archivo contendrá contraseñas en texto legible.',
@@ -82,11 +83,11 @@ export class BrowserCredentialTransfer {
       const summary = prepared.summary;
       const counts = `${summary.newCount} nuevas; ${summary.conflictCount} conflictos; ${summary.duplicateCount} repetidas; ${summary.invalidCount} inválidas.`;
       if (!summary.newCount && !summary.conflictCount) {
-        await dialog.showMessageBox(parent, { type: 'info', title: 'Revisión de contraseñas', message: 'No hay credenciales nuevas ni conflictos por importar.', detail: counts, buttons: ['Cerrar'], defaultId: 0, cancelId: 0, noLink: true });
+        await reviewInApp(parent, { type: 'info', title: 'Revisión de contraseñas', message: 'No hay credenciales nuevas ni conflictos por importar.', detail: counts, buttons: ['Cerrar'], defaultId: 0, cancelId: 0, noLink: true });
         context.assertCurrent();
         return { cancelled: false, imported: 0, updated: 0, skipped: summary.total };
       }
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'question',
         title: 'Revisar importación de contraseñas',
         message: '¿Qué credenciales quieres importar?',

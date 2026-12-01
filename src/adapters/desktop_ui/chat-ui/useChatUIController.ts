@@ -4,6 +4,7 @@ import { assertBrowserShortcutTurn, type PreparedBrowserShortcut } from './brows
 import type { BrowserAgentShortcut } from '../../../shared/browser-agent-shortcuts';
 import type { UIEvent } from 'react';
 import { setConfirmationHandler } from '../../../services/computer-use-service';
+import { onComputerPermissionModeChange } from '../../../services/computer-use/permissions';
 import { useAuth } from '../../../contexts/AuthContext';
 import { usePresentationWorkspaceContext } from '../../../contexts/presentation-workspace-context';
 import type { ChatUIProps } from './types';
@@ -97,6 +98,10 @@ export function useChatUIController(props: ChatUIProps) {
   const setConfirmationModal = state.confirmation.setModal;
   const pendingConfirmation = useRef<((decision: ConfirmationDecision) => void) | null>(null);
   const confirmationSequence = useRef(0);
+
+  useEffect(() => onComputerPermissionModeChange((mode) => {
+    if (mode === 'full') pendingConfirmation.current?.(false);
+  }), []);
 
   useEffect(() => {
     setConfirmationHandler((toolName, description, options) => new Promise<ConfirmationDecision>((resolve) => {

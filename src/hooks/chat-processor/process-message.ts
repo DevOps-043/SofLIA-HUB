@@ -11,6 +11,7 @@ import type { ActiveSkillState } from '../../services/skills/active-skill';
 import type { ThinkingOption } from '../useModelSelector';
 import { createAiPlaceholder, createUserMessage, PLACEHOLDER_TEXT } from './message-utils';
 import { browserFragmentSources, browserSourcesContext } from '../../shared/browser-tab-context';
+import { MAX_TURN_ACTIVITY, type ChatTurnActivity } from '../../shared/chat-turn-activity';
 
 interface ProcessChatMessageInput {
   onAvatarActivity?: (activity: AvatarActivity) => void;
@@ -87,6 +88,10 @@ export async function processChatMessage(input: ProcessChatMessageInput) {
     if (isCurrent()) input.onAvatarActivity?.({ phase, expression, version: ++avatarActivitySequence });
   };
   activity('thinking');
+  let fullText = '';
+  const operations = new Map<string, ChatTurnActivity>();
+  const turnActivity = (finished = false) => operations.size ? [...operations.values()].slice(-MAX_TURN_ACTIVITY).map(item =>
+    finished && item.status === 'running' ? { ...item, status: 'interrupted' as const } : item) : undefined;
 
   // El placeholder "..." DEBE resolverse siempre (éxito, vacío, error, stop o
   // timeout). Si no, un turno que termina sin texto deja un "..." pegado que
@@ -96,7 +101,7 @@ export async function processChatMessage(input: ProcessChatMessageInput) {
   const settle = (patch: Partial<ChatMessage>) => {
     settled = true;
     if (!isCurrent()) return;
-    updateAiMessage(updatedMessages, aiMessageId, patch, onMessagesChange);
+    updateAiMessage(updatedMessages, aiMessageId, { ...patch, activity: turnActivity(true) }, onMessagesChange);
   };
 
   log(`inicio (modelo=${input.preferredPrimaryModel}, historial=${currentHistory.length})`);
@@ -113,8 +118,7 @@ export async function processChatMessage(input: ProcessChatMessageInput) {
       return;
     }
 
-    const cleanHistory = updatedMessages
-      .filter((message) => message.id !== aiMessageId)
+    const cleanHistory = (isRegeneration ? currentHistory.slice(0, -1) : currentHistory)
       .map((message) => ({ role: message.role, text: message.text }));
     // El armado de contexto (IRIS/memoria) va por IPC/red: se acota con timeout
     // y degrada a sin-contexto para que un servicio colgado no congele el turno.
@@ -143,6 +147,11 @@ export async function processChatMessage(input: ProcessChatMessageInput) {
       userId: input.sofiaUserId,
       activityOwnerId: input.activityOwnerId,
       onToolCall: (toolCall) => { log(`herramienta: ${toolCall.name}`); if (isCurrent()) { input.setActiveToolCall(toolCall); activity('executing'); } },
+      onActivity: (event) => {
+        if (!isCurrent() || settled) return;
+        operations.set(event.id, event);
+        updateAiMessage(updatedMessages, aiMessageId, { text: fullText || PLACEHOLDER_TEXT, activity: turnActivity() }, onMessagesChange);
+      },
       signal: input.signal,
     });
     log('modelo respondió → leyendo stream');
@@ -159,7 +168,6 @@ export async function processChatMessage(input: ProcessChatMessageInput) {
     }
 
     if (browserSources.length) aiPlaceholder.sources = browserSources;
-    let fullText = '';
     let lastPublication = Number.NEGATIVE_INFINITY;
     for await (const chunk of result.stream) {
       if (input.signal?.aborted) break;
@@ -169,7 +177,7 @@ export async function processChatMessage(input: ProcessChatMessageInput) {
       fullText += chunk;
       const now = performance.now();
       if (now - lastPublication >= STREAM_PUBLICATION_INTERVAL_MS) {
-        updateAiMessage(updatedMessages, aiMessageId, { text: fullText || PLACEHOLDER_TEXT }, onMessagesChange);
+        updateAiMessage(updatedMessages, aiMessageId, { text: fullText || PLACEHOLDER_TEXT, activity: turnActivity() }, onMessagesChange);
         lastPublication = now;
       }
     }
@@ -182,7 +190,7 @@ export async function processChatMessage(input: ProcessChatMessageInput) {
     }
     if (!isCurrent()) return;
     // Vaciar el texto acumulado antes de esperar fuentes o persistencia.
-    updateAiMessage(updatedMessages, aiMessageId, { text: fullText || PLACEHOLDER_TEXT }, onMessagesChange);
+    updateAiMessage(updatedMessages, aiMessageId, { text: fullText || PLACEHOLDER_TEXT, activity: turnActivity() }, onMessagesChange);
 
     // Registra el turno para que SofLIA aprenda (resumen + skills autonomos).
     recordChatTurn(input.sofiaUserId, text, fullText, input.memorySessionScope);

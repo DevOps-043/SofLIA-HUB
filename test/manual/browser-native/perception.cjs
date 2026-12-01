@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { createHash } = require('node:crypto');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, WebContentsView } = require('electron');
 const [sandbox, expectedVersion, phase] = process.argv.slice(2);
 assert.ok(path.isAbsolute(sandbox || '') && path.basename(sandbox).startsWith('pulse-browser-smoke-'));
 assert.equal(phase, 'perception'); assert.equal(process.versions.electron, expectedVersion);
@@ -15,15 +15,29 @@ app.commandLine.appendSwitch('disable-component-update');
 const load = name => require(path.join(sandbox, 'compiled/integrated-browser', name + '.js'));
 const { BrowserPerceptionState } = load('perception-state');
 const { collectIntegratedBrowserDom } = load('page-observation');
+const { resolveBrowserElement, sendBrowserClick } = load('page-interaction');
+const { browserDomPoint } = load('tab-zoom');
 const report = { status: 'running', phase, electron: process.versions.electron, checks: [], artifacts: [], frames: [], captureErrors: [], limitations: [],
   scope: 'Módulos productivos con Electron/DOM reales; el servicio completo y sus permisos se verifican por separado.' };
-let server, window;
+let server, window, readingView;
 const check = label => { report.checks.push(label); console.log('[Smoke] OK: ' + label); };
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 void app.whenReady().then(async () => {
-  server = http.createServer((_request, response) => {
-    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
+  server = http.createServer((request, response) => {
+    if (request.url === '/archivo') {
+      assert.equal(request.headers.referer, `${origin}/publicacion`);
+      response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="prueba.txt"' });
+      response.end('Transferencia de prueba.');
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'" });
+    if (request.url === '/publicacion') { response.end('<!doctype html><a href="/archivo">Descargar prueba</a>'); return; }
+    if (request.url === '/marco') { response.end('<!doctype html><a href="/publicacion" target="_top">Ver publicación</a>'); return; }
+    if (request.url === '/inicio') {
+      response.end('<!doctype html><iframe style="position:absolute;top:120px;left:90px" src="/marco"></iframe>');
+      return;
+    }
     response.end('<!doctype html><html lang="es"><title>Percepción de prueba</title><style>body{background:white;color:black;font-size:24px}</style><h1>Página de prueba</h1><p>Contenido local ficticio</p><button>Continuar</button></html>');
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -110,10 +124,48 @@ void app.whenReady().then(async () => {
   await new Promise(resolve => setTimeout(resolve, 60)); assert.equal(timerCalls, 1);
   await new Promise(resolve => setTimeout(resolve, 60)); assert.equal(timerCalls, 1);
   check('timer por evento se cancela al pausar y no se convierte en polling');
-  state.reset(); report.maximumConcurrentCaptures = maximum; report.status = 'passed';
+  state.reset(); report.maximumConcurrentCaptures = maximum;
+
+  readingView = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  window.contentView.addChildView(readingView);
+  readingView.setBounds({ x: 180, y: 70, width: 550, height: 480 });
+  window.showInactive();
+  const agentContents = readingView.webContents;
+  const clickLink = async (label) => {
+    const dom = await collectIntegratedBrowserDom(agentContents, { backend: 'script' });
+    const ref = dom.controls.find(control => control.text === label)?.ref;
+    assert.ok(ref, `El enlace ${label} debe aparecer en el DOM.`);
+    const result = await resolveBrowserElement(agentContents, ref);
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.equal(result.target.occluded, false);
+    const point = browserDomPoint(agentContents, result.target, 1);
+    sendBrowserClick(agentContents, point.x, point.y);
+  };
+  await agentContents.loadURL(`${origin}/inicio`);
+  const navigated = new Promise(resolve => agentContents.once('did-finish-load', resolve));
+  await clickLink('Ver publicación');
+  await navigated;
+  assert.equal(agentContents.getURL(), `${origin}/publicacion`);
+  check('clic físico por referencia de un marco alcanza el destino en un WebContentsView desplazado');
+
+  const savedPath = path.join(sandbox, 'prueba.txt');
+  const download = new Promise((resolve, reject) => {
+    agentContents.session.once('will-download', (_event, item) => {
+      item.setSavePath(savedPath);
+      item.once('done', (_done, status) => status === 'completed' ? resolve() : reject(new Error(`Descarga ${status}.`)));
+    });
+  });
+  await clickLink('Descargar prueba');
+  await download;
+  assert.equal(fs.readFileSync(savedPath, 'utf8'), 'Transferencia de prueba.');
+  check('clic físico inicia una descarga nativa con Referer y deja el contenido esperado en disco');
+
+  report.status = 'passed';
+  agentContents.close();
   window.destroy(); server.close(); fs.writeFileSync(path.join(sandbox, 'perception.json'), JSON.stringify(report, null, 2)); app.exit(0);
 }).catch(error => {
   report.status = 'failed'; report.failure = String(error.message).slice(0, 240);
   fs.writeFileSync(path.join(sandbox, 'perception.json'), JSON.stringify(report, null, 2));
+  if (readingView && !readingView.webContents.isDestroyed()) readingView.webContents.close();
   if (window && !window.isDestroyed()) window.destroy(); server?.close(); console.error('[Smoke] Falló percepción: ' + report.failure); app.exit(1);
 });

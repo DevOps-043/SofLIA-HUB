@@ -47,8 +47,8 @@ Los controles muestran **Detener captura de voz** incluso
 durante una solicitud pendiente. Preferencias reversibles sin captura y
 reproducción local no agregan diálogos de autorización.
 
-Hay una operación de revisión/activación por coordinador y un diálogo nativo
-exclusivo con cancelar por defecto y plazo de 120 segundos. Una respuesta
+Hay una operación de revisión/activación por coordinador y una franja de revisión
+en la ventana principal con cancelar por defecto y plazo de 120 segundos. Una respuesta
 tardía no activa captura. Los comandos `start_wake`, `start_dictation` y
 `mic_probe` pasan una guardia main también al llamar directamente al servicio
 o a su método de notificaciones. Wake/dictado comprueban parámetros del

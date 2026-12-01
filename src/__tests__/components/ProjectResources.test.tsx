@@ -128,7 +128,7 @@ describe('Recursos unificados del proyecto', () => {
   it('un fallo de una fuente conserva los archivos de las otras y añadir usa el destino del proyecto', async () => {
     api.listDocuments.mockResolvedValue({ success: false, error: 'No se pudo consultar Drive' });
     render(<ProjectFiles {...props} kind="files" />); await screen.findByText('No se pudo consultar Drive');
-    expect(screen.getByRole('button', { name: 'Vista previa de nota.txt' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Vista previa de nota.txt' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Añadir archivo' }));
     await waitFor(() => expect(api.uploadLocationFiles).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: w, projectId: p, operationId: expect.any(String) })));
   });

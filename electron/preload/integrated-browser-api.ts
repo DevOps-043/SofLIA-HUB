@@ -1,5 +1,5 @@
 import type { PreloadBridge, SafeIpc } from './types';
-import type { BrowserNavigationOptions, BrowserViewport } from '../../src/shared/browser-navigation';
+import type { BrowserNavigationOptions, BrowserObservationOptions, BrowserViewport } from '../../src/shared/browser-navigation';
 import type { BrowserSyncControlRequest } from '../integrated-browser/platform-types';
 
 function navigationPayload(payload: Record<string, unknown>, options?: BrowserNavigationOptions): Record<string, unknown> {
@@ -27,10 +27,14 @@ export function exposeIntegratedBrowserApi(bridge: PreloadBridge, ipc: SafeIpc):
     sampleFrames: (count: number, intervalMs: number, requestId?: string) =>
       safeInvoke('integrated-browser:sample-frames', { count, intervalMs, ...(requestId ? { requestId } : {}) }),
     cancelFrameSampling: (requestId: string) => safeInvoke('integrated-browser:cancel-frame-sampling', requestId),
-    getObservation: (forceFresh = false) => safeInvoke('integrated-browser:get-observation', { forceFresh }),
+    getObservation: (forceFresh = false, options?: BrowserObservationOptions) => safeInvoke('integrated-browser:get-observation', {
+      forceFresh, domOnly: options?.domOnly, findLink: options?.findLink,
+    }),
     setObservationEnabled: (enabled: boolean) => safeInvoke('integrated-browser:set-observation-enabled', { enabled }),
     open: (url?: string, options?: BrowserNavigationOptions) => safeInvoke('integrated-browser:open', navigationPayload(url === undefined ? {} : { url }, options)),
     navigate: (target: string, options?: BrowserNavigationOptions) => safeInvoke('integrated-browser:navigate', navigationPayload({ target }, options)),
+    navigateForChat: (requestId: string, target: string) => safeInvoke('integrated-browser:chat-navigate', requestId, target),
+    cancelChatNavigation: (requestId: string) => safeInvoke('integrated-browser:chat-cancel-navigation', requestId),
     findInPage: (query: string, forward = true) => safeInvoke('integrated-browser:page-find', { query, forward }),
     stopFindInPage: () => safeInvoke('integrated-browser:page-find-stop'),
     setZoom: (action: 'in' | 'out' | 'reset') => safeInvoke('integrated-browser:page-zoom', { action }),
@@ -44,9 +48,10 @@ export function exposeIntegratedBrowserApi(bridge: PreloadBridge, ipc: SafeIpc):
     retryDownload: (id: string) => safeInvoke('integrated-browser:downloads-retry', { id }),
     openDownload: (id: string) => safeInvoke('integrated-browser:downloads-open', { id }),
     revealDownload: (id: string) => safeInvoke('integrated-browser:downloads-reveal', { id }),
-    clickElement: (ref: string) => safeInvoke('integrated-browser:element-click', { ref }),
-    typeInElement: (ref: string, text: string, submit = false) =>
-      safeInvoke('integrated-browser:element-type', { ref, text, submit }),
+    clickElement: (ref: string, requireFullAccess = false, option?: string) =>
+      safeInvoke('integrated-browser:element-click', { ref, ...(requireFullAccess ? { requireFullAccess } : {}), ...(option !== undefined ? { option } : {}) }),
+    typeInElement: (ref: string, text: string, submit = false, requireFullAccess = false) =>
+      safeInvoke('integrated-browser:element-type', { ref, text, submit, ...(requireFullAccess ? { requireFullAccess } : {}) }),
     scrollView: (direction: 'up' | 'down' | 'left' | 'right', amount?: number) =>
       safeInvoke('integrated-browser:scroll', { direction, amount }),
     createTab: (url?: string, options?: BrowserNavigationOptions) => safeInvoke('integrated-browser:tab-create', navigationPayload(url === undefined ? {} : { url }, options)),

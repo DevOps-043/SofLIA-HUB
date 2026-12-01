@@ -27,7 +27,7 @@ cifrada y revisa la versión compatible o vuelve a emparejar el equipo.
 
 El host nuevo empieza apagado y con token nuevo. El panel permite seleccionar
 y copiar su token desde un campo de contraseña de sólo lectura. El registro y
-la habilitación conservan confirmación nativa. La migración no puede convertir
+la habilitación solicitan revisión dentro de SofLIA. La migración no puede convertir
 un token histórico en prueba de propiedad ni recuperar el llavero de otro SO.
 
 ## Sesión y persistencia

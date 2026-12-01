@@ -1,6 +1,6 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { getAuthState, onAuthStateChange } from '../main/auth-state';
-import { nativeConfirmation, trustedAppCaller, trustedAppWindow } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller, trustedAppWindow } from '../ipc/caller-authorization';
 import type { PythonRuntimeService, VoicePassiveConfig } from '../python-runtime-service';
 import { captureSignature, parseVoiceConfig, publicVoiceConfig, publicVoiceStatus } from './contract';
 import { VoiceConsentStore } from './consent-store';
@@ -17,7 +17,7 @@ export class LocalVoiceSession {
   private grant: Grant | null = null;
   private probe: { epoch: number; device: unknown; signal: AbortSignal } | null = null;
   private pending: Pending | null = null;
-  private readonly confirm = nativeConfirmation('Autorizar voz local');
+  private readonly confirm = inAppConfirmation('Autorizar voz local');
   private readonly unsubscribe: () => void;
   constructor(readonly runtime: PythonRuntimeService, private readonly getMain: () => BrowserWindow | null,
     private readonly getOrb: () => BrowserWindow | null, private readonly clearPendingWake: () => void = () => {},
@@ -97,7 +97,8 @@ export class LocalVoiceSession {
           + `Micrófono: ${device == null ? 'Predeterminado del sistema' : JSON.stringify(device)}\nModelo: ${JSON.stringify(config.modelPath ?? 'Modelo local instalado')}\nPalabras: ${JSON.stringify(config.wakeWords)}\n`
           + (mode === 'probe' ? 'Esta prueba no concede escucha permanente.'
             : 'Recordaremos tu autorización para esta cuenta y configuración en este equipo. Puedes revocarla deteniendo la captura o desactivando la voz en Ajustes. Cerrar sesión detiene la captura.');
-        if (!await this.confirm(call.parent!, detail, call.assert, signal)) throw new Error('approval_cancelled');
+        const parent = this.getMain();
+        if (!parent || !await this.confirm(parent, detail, call.assert, signal)) throw new Error('approval_cancelled');
         confirmed = true;
       }
       call.assert(); if (signal.aborted) throw new Error('approval_cancelled');

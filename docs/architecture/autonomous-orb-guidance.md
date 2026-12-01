@@ -50,11 +50,10 @@ antes de actuar. En Windows, el worker existente compara el handle y bounds de
 la ventana durante la indicación. El clic semántico vuelve a localizar el elemento
 antes de aplicar la entrada física.
 
-El [driver del navegador](../../electron/integrated-browser/cu-driver.ts) transforma
-su viewport al escritorio usando la ventana anfitriona y el WebContentsView.
-Conserva guardas de página/perfil y revalida geometría después de esperar. Las
-operaciones DOM deterministas comprueban también estado editable, habilitado y
-oclusión después de la indicación. No se mueve el puntero para desplazar el orbe.
+El [driver del navegador](../../electron/integrated-browser/cu-driver.ts) envía
+las acciones a su propia vista. Las operaciones DOM comprueban el documento,
+el estado del control y la oclusión antes de actuar. El acompañamiento con el
+orbe corresponde a las acciones de escritorio.
 
 Pausar impide iniciar la siguiente acción. Una coordenada retenida durante la
 pausa se rechaza al reanudar, obligando al motor a observar de nuevo. Detener,

@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { formatBytes } from '../utils/file-utils';
+import { readWindowsDriverInventory } from './windows-driver-inventory';
+import { readComputerPrivilegeLevel } from './process-privileges';
 
 const requireCjs = createRequire(import.meta.url);
 const si = requireCjs('systeminformation');
@@ -40,7 +42,12 @@ export async function handleKillProcess(pid: number): Promise<{ success: boolean
   }
 }
 
-export async function handleGetSystemInfo(): Promise<Record<string, any>> {
+export async function handleGetSystemInfo(mode: boolean | 'drivers' | 'privileges' = false): Promise<Record<string, any>> {
+  if (mode === 'privileges') return { success: true, privilegeLevel: await readComputerPrivilegeLevel() };
+  if (mode === 'drivers') {
+    const inventory = await readWindowsDriverInventory();
+    return { success: true, platform: os.platform(), arch: os.arch(), release: os.release(), inventory };
+  }
   try {
     const cpus = os.cpus();
     const totalMem = os.totalmem();
@@ -77,8 +84,18 @@ export async function handleGetSystemInfo(): Promise<Record<string, any>> {
       cpu: { model: cpus[0]?.model || 'Unknown', cores: cpus.length },
       memory: { total: formatBytes(totalMem), free: formatBytes(freeMem), used: formatBytes(totalMem - freeMem), usagePercent: Math.round(((totalMem - freeMem) / totalMem) * 100) },
       uptime: `${Math.floor(os.uptime() / 3600)}h ${Math.floor((os.uptime() % 3600) / 60)}m`,
+      ...(mode ? await readGraphicsControllers() : {}),
     };
   } catch (err: any) {
     return { success: false, error: err.message };
   }
+}
+
+async function readGraphicsControllers() {
+  try {
+    const devices = await si.graphics();
+    const graphics = (devices.controllers as Array<{ vendor: string; model: string; driverVersion?: string }>)
+      .slice(0, 16).map(({ vendor, model, driverVersion }) => ({ vendor, model, driverVersion }));
+    return { graphics, graphicsStatus: graphics.length ? 'detected' : 'unavailable' };
+  } catch { return { graphics: [], graphicsStatus: 'unavailable' }; }
 }

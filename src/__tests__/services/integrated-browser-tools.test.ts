@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeIntegratedBrowserTool } from '../../services/gemini-chat/integrated-browser-tools';
 import { buildModelTools } from '../../services/gemini-chat/model-config';
 import { setConfirmationHandler } from '../../services/computer-use/confirmation';
+import * as permissions from '../../services/computer-use/permissions';
+import { prepareToolResult } from '../../services/gemini-chat/tool-result-payload';
 
 function observation() {
   return {
@@ -35,6 +37,10 @@ function installBrowserApi() {
     getObservation: vi.fn(async (): Promise<Record<string, unknown>> => observation()),
     readActiveDocument: vi.fn(async () => ({ success: true, document: { tabId: 'tab-1', url: 'https://docs.google.com/document/d/1/edit', title: 'SofLIA Speakers', language: 'es', text: 'Contenido documental verificado', truncated: false } })),
     navigate: vi.fn(async () => ({ success: true, state: { isVisible: true } })),
+    navigateForChat: vi.fn<(requestId: string, target: string) => Promise<Record<string, unknown>>>().mockImplementation(async () => observation()),
+    cancelChatNavigation: vi.fn<(requestId: string) => Promise<{ success: boolean }>>().mockResolvedValue({ success: true }),
+    listDownloads: vi.fn(async () => ({ success: true, downloads: [] as Array<Record<string, unknown>> })),
+    onDownloadsChanged: vi.fn<(notify: (downloads: Array<Record<string, unknown>>) => void) => () => void>().mockImplementation(() => vi.fn()),
     clickElement: vi.fn(async () => ({
       success: true,
       state: { isVisible: true },
@@ -60,12 +66,37 @@ describe('herramientas deterministas del navegador integrado', () => {
     setConfirmationHandler(null);
   });
 
+  it('elige la opción observada mediante IPC y rechaza una etiqueta ausente antes de mutar', async () => {
+    const api = installBrowserApi();
+    const current = observation();
+    const select = { ...current.observation.dom.controls[0], tag: 'select', role: '', href: '', options: ['Windows 11 25H2'] };
+    api.getObservation.mockResolvedValue({ ...current, observation: { ...current.observation, dom: { ...current.observation.dom, controls: [select] } } });
+    const unavailable = JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1', option: '24H2' }));
+    expect(unavailable).toMatchObject({ success: false, errorStage: 'target' });
+    expect(api.clickElement).not.toHaveBeenCalled();
+    const selected = JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1', option: 'Windows 11 25H2' }));
+    expect(selected).toMatchObject({ success: true, selectedOption: 'Windows 11 25H2' });
+    expect(api.clickElement).toHaveBeenCalledExactlyOnceWith('dom-1', false, 'Windows 11 25H2');
+  });
+
+  it('el catálogo web excluye el orbe y sólo el turno mixto admite una acción externa explícita', async () => {
+    installBrowserApi();
+    const { browserTurnAllowsInvocation } = await import('../../services/gemini-chat/browser-turn-policy');
+    const names = buildModelTools(true, 'gpt-6.1-terra', undefined, false, 'integrated').flatMap(group => group.functionDeclarations.map((item: { name: string }) => item.name));
+    expect(names).toContain('click_browser_element');
+    expect(names).not.toContain('use_computer');
+    expect(names).not.toContain('show_visual_guidance');
+    expect(browserTurnAllowsInvocation('mixed', 'use_computer', { backend: 'browser' })).toBe(false);
+    expect(browserTurnAllowsInvocation('mixed', 'use_computer', { backend: 'desktop', start_url: 'https://example.com' })).toBe(false);
+    expect(browserTurnAllowsInvocation('mixed', 'use_computer', { backend: 'desktop' })).toBe(true);
+  });
+
   it('IBT-001: read_browser_dom devuelve DOM saneado sin captura base64', async () => {
     const api = installBrowserApi();
 
     const result = JSON.parse(await executeIntegratedBrowserTool('read_browser_dom', { refresh: true }));
 
-    expect(api.getObservation).toHaveBeenCalledWith(true);
+    expect(api.getObservation).toHaveBeenCalledWith(true, { domOnly: true });
     expect(result).toMatchObject({
       success: true,
       source: 'integrated-browser-dom',
@@ -74,6 +105,48 @@ describe('herramientas deterministas del navegador integrado', () => {
       untrustedContent: true,
     });
     expect(JSON.stringify(result)).not.toContain('c2VjcmV0by12aXN1YWw');
+  });
+
+  it('conserva el destino cargado si falla leer su DOM y distingue un fallo de carga', async () => {
+    const api = installBrowserApi();
+    api.navigateForChat.mockResolvedValueOnce({ success: true, state: { isVisible: true, url: 'https://example.com/pagina?id=privado' },
+      observation: null, observationError: 'La lectura DOM se interrumpió.' });
+    const args = { target: 'https://example.com/pagina' };
+    const loaded = JSON.parse(await executeIntegratedBrowserTool('navigate_integrated_browser', args));
+    expect(loaded).toMatchObject({ success: true, navigated: true, url: args.target, errorStage: 'dom', domUnavailable: 'La lectura DOM se interrumpió.' });
+    api.navigateForChat.mockResolvedValueOnce({ success: false, error: 'El sitio no terminó de cargar.' });
+    expect(JSON.parse(await executeIntegratedBrowserTool('navigate_integrated_browser', args)))
+      .toEqual({ success: false, errorStage: 'navigation', error: 'El sitio no terminó de cargar.' });
+  });
+
+  it('revela por fragmento y conserva la referencia encontrada para el siguiente paso', async () => {
+    const api = installBrowserApi();
+    const current = observation();
+    api.getObservation.mockResolvedValueOnce({ ...current, observation: { ...current.observation,
+      dom: { ...current.observation.dom, matchedLinkRef: 'dom-1' } } });
+    const result = JSON.parse(await executeIntegratedBrowserTool('scroll_integrated_browser', { find_link: ' Código ' }));
+    expect(api.getObservation).toHaveBeenCalledWith(true, { domOnly: true, findLink: 'Código' });
+    expect(api.clickElement).not.toHaveBeenCalled();
+    expect(api.scrollView).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ success: true, dom: { matchedLinkRef: 'dom-1' } });
+  });
+
+  it('conserva el DOM útil en el payload real del modelo cuando la página es grande', async () => {
+    const api = installBrowserApi();
+    const current = observation();
+    const { dom } = current.observation;
+    dom.text = 'Contenido abundante "citado". '.repeat(800);
+    const link = { ...dom.controls[0], ref: 'dom-descarga', href: 'https://example.com/archivo.zip' };
+    dom.controls = [...Array.from({ length: 120 }, (_, index) => ({ ...dom.controls[0], ref: `dom-${index}`,
+      name: `Enlace ${index}`, text: 'a'.repeat(220), href: `https://example.com/${'ruta/'.repeat(40)}${index}` })), link];
+    api.getObservation.mockResolvedValueOnce({ ...current, observation: { ...current.observation,
+      dom: { ...dom, matchedLinkRef: link.ref } } });
+
+    const observed = await executeIntegratedBrowserTool('scroll_integrated_browser', { find_link: 'archivo.zip' });
+    const modelResult = JSON.parse(prepareToolResult(observed).text);
+    expect(modelResult.dom).toMatchObject({ title: 'Repositorio', matchedLinkRef: link.ref, truncated: true });
+    expect(modelResult.dom.controls).toContainEqual(expect.objectContaining({ ref: link.ref, href: link.href }));
+    expect(modelResult.dom.controls.length).toBeGreaterThan(1);
   });
 
   it('IBT-012: read_active_document devuelve el documento activo con identidad y paginación', async () => {
@@ -106,8 +179,8 @@ describe('herramientas deterministas del navegador integrado', () => {
       target: 'https://github.com/example/repo',
     }));
 
-    expect(api.navigate).toHaveBeenCalledWith('https://github.com/example/repo');
-    expect(api.getObservation).toHaveBeenCalledWith(true);
+    expect(api.navigateForChat).toHaveBeenCalledWith(expect.any(String), 'https://github.com/example/repo');
+    expect(api.getObservation).not.toHaveBeenCalled();
     expect(desktopSpy).not.toHaveBeenCalled();
     expect(result.success).toBe(true);
     Reflect.deleteProperty(window, 'desktopAgent');
@@ -155,7 +228,7 @@ describe('herramientas deterministas del navegador integrado', () => {
     Reflect.deleteProperty(window, 'desktopAgent');
   });
 
-  it('IBT-006: una navegación oculta falla cerrada sin cambiar la página', async () => {
+  it('IBT-006: una navegación en frío usa el mismo navegador sin exigir estado visible', async () => {
     const api = installBrowserApi();
     api.getState.mockResolvedValueOnce({ success: true, state: { isVisible: false } });
 
@@ -163,9 +236,85 @@ describe('herramientas deterministas del navegador integrado', () => {
       target: 'https://example.com',
     }));
 
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
+    expect(api.getState).not.toHaveBeenCalled();
     expect(api.navigate).not.toHaveBeenCalled();
     expect(api.getObservation).not.toHaveBeenCalled();
+  });
+
+  it('cancela una apertura en curso usando el identificador de la llamada', async () => {
+    const api = installBrowserApi();
+    const controller = new AbortController();
+    let answer!: (result: Record<string, unknown>) => void;
+    api.navigateForChat.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+    const operation = executeIntegratedBrowserTool('navigate_integrated_browser', { target: 'https://example.com' }, controller.signal);
+    controller.abort();
+    const [[requestId]] = api.navigateForChat.mock.calls;
+    expect(api.cancelChatNavigation).toHaveBeenCalledWith(requestId);
+    answer(observation());
+    await expect(operation).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('espera la transferencia identificada y sólo confirma la ruta que publicó el navegador', async () => {
+    const api = installBrowserApi();
+    const id = '1eb01ba1-65e4-4762-80f2-fa30f9000fd9';
+    const record = { id, filename: 'prueba.txt', state: 'progressing', receivedBytes: 1 };
+    api.listDownloads.mockResolvedValue({ success: true, downloads: [record] });
+    const incomplete = JSON.parse(await executeIntegratedBrowserTool('inspect_browser_downloads', { download_id: id }));
+    expect(incomplete).toMatchObject({ completed: false, download: { state: 'progressing' } });
+    const wait = executeIntegratedBrowserTool('inspect_browser_downloads', { download_id: id, wait: true });
+    await vi.waitFor(() => expect(api.onDownloadsChanged).toHaveBeenCalledOnce());
+    const [[notify]] = api.onDownloadsChanged.mock.calls;
+    notify([{ ...record, state: 'completed', savedPath: 'C:\\Descargas\\prueba.txt' }]);
+    expect(JSON.parse(await wait)).toMatchObject({ completed: true, download: { savedPath: 'C:\\Descargas\\prueba.txt' } });
+    expect(api.onDownloadsChanged.mock.results[0].value).toHaveBeenCalledOnce();
+  });
+
+  it('distingue el fin de la espera del fin de una transferencia que sigue avanzando', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const id = '1eb01ba1-65e4-4762-80f2-fa30f9000fd9';
+      const record = { id, filename: 'prueba.txt', state: 'progressing', receivedBytes: 1 };
+      api.listDownloads.mockResolvedValueOnce({ success: true, downloads: [record] })
+        .mockResolvedValueOnce({ success: true, downloads: [{ ...record, receivedBytes: 10 }] });
+      const operation = executeIntegratedBrowserTool('inspect_browser_downloads', { download_id: id, wait: true });
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(JSON.parse(await operation)).toMatchObject({ completed: false, waitTimedOut: true, madeProgress: true, download: { id, receivedBytes: 10 } });
+      expect(api.onDownloadsChanged.mock.results[0].value).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('un clic de descarga espera el registro nuevo y conserva el resultado aunque cambie el DOM', async () => {
+    const api = installBrowserApi();
+    const previous = { id: 'anterior', filename: 'anterior.zip', state: 'completed' };
+    const transfer = { id: 'nueva', filename: 'paquete.exe', state: 'progressing' };
+    api.listDownloads.mockResolvedValue({ success: true, downloads: [previous] });
+    api.getObservation.mockResolvedValueOnce(observation()).mockRejectedValueOnce(new Error('El documento cambió.'));
+    const operation = executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1', wait_for_download: true });
+    await vi.waitFor(() => expect(api.onDownloadsChanged).toHaveBeenCalledOnce());
+    const [[notify]] = api.onDownloadsChanged.mock.calls;
+    notify([previous, transfer]);
+    expect(JSON.parse(await operation)).toMatchObject({ success: true, acted: { ref: 'dom-1' }, domUnavailable: expect.any(String),
+      downloadAttempt: { status: 'observed', candidates: [transfer], sourcePage: 'https://github.com/example/repo' } });
+    expect(api.clickElement).toHaveBeenCalledOnce();
+    expect(api.onDownloadsChanged.mock.results[0].value).toHaveBeenCalledOnce();
+  });
+
+  it('si el sitio devuelve una página de error, conserva su DOM y el clic no se repite', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const outcome = observation();
+      outcome.observation.dom.title = 'Download Not Complete';
+      api.getObservation.mockResolvedValueOnce(observation()).mockResolvedValueOnce(outcome);
+      const operation = executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1', wait_for_download: true });
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(JSON.parse(await operation)).toMatchObject({ success: true, dom: { title: 'Download Not Complete' },
+        downloadAttempt: { status: 'not-observed' } });
+      expect(api.clickElement).toHaveBeenCalledOnce();
+      expect(api.onDownloadsChanged.mock.results[0].value).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
   });
 
   it('IBT-007: el clic determinista actúa por referencia y devuelve el DOM posterior', async () => {
@@ -179,7 +328,7 @@ describe('herramientas deterministas del navegador integrado', () => {
     }));
 
     expect(api.clickElement).toHaveBeenCalledWith('dom-1');
-    expect(api.getObservation).toHaveBeenLastCalledWith(true);
+    expect(api.getObservation).toHaveBeenLastCalledWith(true, { domOnly: true });
     expect(desktopSpy).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       success: true,
@@ -189,6 +338,38 @@ describe('herramientas deterministas del navegador integrado', () => {
       untrustedContent: true,
     });
     Reflect.deleteProperty(window, 'desktopAgent');
+  });
+
+  it('espera al documento de destino y no entrega las referencias de la página anterior', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const source = observation();
+      const loading = { success: true, state: { isVisible: true, isLoading: true } };
+      const destination = observation();
+      destination.observation.dom.url = 'https://github.com/example/descargas';
+      destination.observation.dom.title = 'Descargas';
+      api.getObservation.mockResolvedValueOnce(source).mockResolvedValueOnce(source)
+        .mockResolvedValueOnce(loading).mockResolvedValueOnce(destination);
+      api.getState.mockResolvedValueOnce(source).mockResolvedValueOnce(loading).mockResolvedValueOnce(destination);
+
+      const operation = executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1' });
+      await vi.advanceTimersByTimeAsync(750);
+      expect(JSON.parse(await operation)).toMatchObject({ success: true, destinationChanged: true, dom: { title: 'Descargas' } });
+      expect(api.clickElement).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('renueva el DOM para revisar un clic y lo bloquea si la referencia ya no existe', async () => {
+    const api = installBrowserApi();
+    api.getObservation.mockResolvedValueOnce({ success: true, observation: null });
+    const found = JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1' }));
+    expect(found.success).toBe(true);
+    expect(api.getObservation.mock.calls.slice(0, 2)).toEqual([[false, { domOnly: true }], [true, { domOnly: true }]]);
+    api.clickElement.mockClear();
+    const missing = JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-9' }));
+    expect(missing).toMatchObject({ success: false });
+    expect(api.clickElement).not.toHaveBeenCalled();
   });
 
   it('IBT-008: un control irreversible exige confirmación y se cancela sin actuar', async () => {
@@ -248,6 +429,23 @@ describe('herramientas deterministas del navegador integrado', () => {
     expect(confirm).toHaveBeenCalledWith('type_in_browser_element', expect.stringContaining('Resumen ejecutivo'));
     expect(api.typeInElement).not.toHaveBeenCalled();
     expect(result).toMatchObject({ success: false, error: 'Acción cancelada por el usuario.' });
+  });
+
+  it('Acceso completo ejecuta clic y envío sin una revisión adicional del chat', async () => {
+    const api = installBrowserApi();
+    const observed = observation();
+    observed.observation.dom.controls[0].name = 'Eliminar definitivamente';
+    api.getObservation.mockResolvedValueOnce(observed);
+    const review = vi.fn(async () => false);
+    setConfirmationHandler(review);
+    const fullAccess = vi.spyOn(permissions, 'isFullComputerAccess').mockResolvedValue(true);
+    try {
+      expect(JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1' })).success).toBe(true);
+      expect(JSON.parse(await executeIntegratedBrowserTool('type_in_browser_element', { ref: 'dom-2', text: 'Resumen', submit: true })).success).toBe(true);
+      expect(api.clickElement).toHaveBeenCalledWith('dom-1', true);
+      expect(api.typeInElement).toHaveBeenCalledWith('dom-2', 'Resumen', true, true);
+      expect(review).not.toHaveBeenCalled();
+    } finally { fullAccess.mockRestore(); }
   });
 
   it('IBT-010: sin pestaña visible el controlador no actúa', async () => {

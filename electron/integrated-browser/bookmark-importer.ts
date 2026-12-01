@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { dialog, type BrowserWindow } from 'electron';
@@ -58,14 +59,14 @@ export class BrowserBookmarkImporter {
       const summary = prepared.summary;
       const counts = `${summary.newCount} nuevos; ${summary.duplicateCount} duplicados; ${summary.conflictCount} con cambios de título, carpeta o etiquetas; ${summary.invalidCount} inválidos.`;
       if (!summary.newCount && !summary.conflictCount) {
-        await dialog.showMessageBox(parent, {
+        await reviewInApp(parent, {
           type: 'info', title: 'Revisión de marcadores', message: 'No hay marcadores nuevos ni cambios por importar.',
           detail: counts, buttons: ['Cerrar'], defaultId: 0, cancelId: 0, noLink: true,
         });
         assertCurrent();
         return { cancelled: false, imported: 0, updated: 0, skipped: summary.total, duplicates: summary.duplicateCount, invalid: summary.invalidCount };
       }
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'question', title: 'Revisar importación de marcadores',
         message: '¿Qué marcadores quieres importar?',
         detail: `${counts}\n\nImportar sólo nuevos conserva todos tus marcadores actuales. Actualizar conflictos reemplaza únicamente título, carpeta y etiquetas de las URLs que ya existen. Las entradas inválidas y las repeticiones del archivo se omiten. No se importan historial ni contraseñas.`,

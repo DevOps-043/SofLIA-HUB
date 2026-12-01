@@ -23,7 +23,7 @@ export function openaiSnapshot(value: unknown, maxBytes = OPENAI_RUNTIME_LIMITS.
 }
 export function objectValue(value: unknown): value is JsonObject { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 
-const BODY_FIELDS = new Set(['model', 'instructions', 'input', 'max_output_tokens', 'stream', 'tools', 'tool_choice', 'reasoning', 'store']);
+const BODY_FIELDS = new Set(['model', 'instructions', 'input', 'max_output_tokens', 'stream', 'tools', 'tool_choice', 'parallel_tool_calls', 'reasoning', 'store']);
 /** El contenido JSON sigue sujeto a validación semántica del proveedor; no concede capacidades locales. */
 export function validateOpenAIRequest(value: unknown): NativeOpenAIRequest {
   const body = openaiSnapshot(value);
@@ -34,6 +34,7 @@ export function validateOpenAIRequest(value: unknown): NativeOpenAIRequest {
   if (body.max_output_tokens !== undefined && (!Number.isInteger(body.max_output_tokens) || typeof body.max_output_tokens !== 'number' || body.max_output_tokens < 1 || body.max_output_tokens > 32768)) throw new Error('Presupuesto de salida no válido.');
   if (body.stream !== undefined && body.stream !== null && typeof body.stream !== 'boolean' || body.store !== undefined && body.store !== null && typeof body.store !== 'boolean') throw new Error('Opciones no válidas.');
   if (body.tool_choice !== undefined && !isJsonStringChoice(body.tool_choice, ['auto', 'none', 'required'])) throw new Error('Selección de herramientas no válida.');
+  if (body.parallel_tool_calls !== undefined && typeof body.parallel_tool_calls !== 'boolean') throw new Error('Modo de ejecución de herramientas no válido.');
   if (body.reasoning !== undefined && body.reasoning !== null && (!objectValue(body.reasoning) || Object.keys(body.reasoning).some(key => key !== 'effort') || !isJsonStringChoice(body.reasoning.effort, ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']))) throw new Error('Esfuerzo de razonamiento no válido.');
   if (body.tools !== undefined) {
     if (!Array.isArray(body.tools) || body.tools.length > 256) throw new Error('Herramientas no válidas.');

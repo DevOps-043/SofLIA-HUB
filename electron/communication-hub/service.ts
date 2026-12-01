@@ -85,11 +85,12 @@ export class CommunicationHubService extends EventEmitter {
   }
 
   /** Administración del transporte físico: nunca aceptar un actor del renderer. */
-  async authorizeDeviceAction(provider: ChannelProvider, detail?: string): Promise<void> {
+  async authorizeDeviceAction(provider: ChannelProvider, review?: string | (() => string | undefined)): Promise<void> {
     const op = communicationOperation(); if (!op) throw new Error('Falta contexto nativo de comunicación.');
     requireCommunicationOrganization();
     const principal = await this.resolvePrincipalForActor(op.actor, provider);
     if (!authorizeHubAdminAction(principal, 'administracion-dispositivo').allowed) throw new Error('Se requiere administración de comunicaciones.');
+    const detail = typeof review === 'function' ? review() : review;
     if (detail) await this.confirmForPrincipal(principal, `Administración del dispositivo compartido (${provider}):\n${detail}`);
     op.assert();
   }
@@ -171,7 +172,9 @@ export class CommunicationHubService extends EventEmitter {
     this.recordAudit(principal, 'channels:update-org-connection', admin.allowed, { reason: admin.reason, metadata: { provider: update.provider } });
     if (!admin.allowed) return { success: false, error: admin.reason };
 
-    await this.confirmForPrincipal(principal, `Cambiar conexión ${update.provider}: ${communicationConnectionPreview(update)}`);
+    if (update.provider !== 'whatsapp' || update.action !== 'connect') {
+      await this.confirmForPrincipal(principal, `Cambiar conexión ${update.provider}: ${communicationConnectionPreview(update)}`);
+    }
     assertCommunicationOperation();
     if (update.provider === 'telegram') {
       return communicationStatus(await withoutCommunicationOperation(() => this.deps.telegramService.updateConfig(update.updates || {}))) as Record<string, unknown>;

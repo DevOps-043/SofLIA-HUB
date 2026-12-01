@@ -1,7 +1,6 @@
 import { app, screen, type BrowserWindow } from 'electron';
 import { getAuthState } from '../main/auth-state';
 import type { DesktopAgentService } from '../desktop-agent-service';
-import type { IntegratedBrowserService } from '../integrated-browser';
 import { physicalRectToDipRect, screenToDipPoint } from '../desktop-agent/screenshot-coordinates';
 import { locateServiceElement } from '../desktop-agent/service-action-runtime';
 import { OrbGuidanceService } from './service';
@@ -11,7 +10,6 @@ import { registerGuidanceHandlers } from './handlers';
 export function initializeOrbGuidance(options: OrbSurfaceOptions & {
   getMain: () => BrowserWindow | null;
   desktop: DesktopAgentService;
-  browser: IntegratedBrowserService;
 }): OrbGuidanceService {
   const surfaces = new GuidanceSurfaces(options);
   let observation: Promise<unknown> = Promise.resolve();
@@ -36,7 +34,6 @@ export function initializeOrbGuidance(options: OrbSurfaceOptions & {
     },
   });
   options.desktop.visualGuidance = service;
-  options.browser.visualGuidance = service;
   const publish = () => {
     const state = service.getState();
     for (const window of [options.getMain(), options.getOrb()]) {

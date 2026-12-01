@@ -9,6 +9,9 @@ El panel MUST leer contexto automáticamente al enviar, sin una franja de contro
 #### Scenario: Referencia a la vista
 - **WHEN** el usuario pregunta por lo que está viendo
 - **THEN** el turno recibe contexto de la superficie visible o un error verificable, sin fingir haber leído.
+#### Scenario: Inicio del navegador sin documento web
+- **WHEN** el usuario envía un mensaje desde Inicio de SofLIA o una pestaña en blanco
+- **THEN** el chat envía el mensaje sin adjuntar contexto web ni solicitar una captura.
 #### Scenario: URL estable con consulta o fragmento
 - **WHEN** la URL activa permanece estable y la observación elimina la consulta o el fragmento por privacidad
 - **THEN** el turno recibe el contexto con la URL saneada.

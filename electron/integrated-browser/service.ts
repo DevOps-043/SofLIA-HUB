@@ -1,13 +1,12 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
-import type { VisualGuidancePort } from '../orb-guidance/service';
-import type { GuidanceTarget } from '../../src/shared/orb-guidance';
 import { sensitiveSessionDisplayUrl } from './sensitive-session';
 import { registerBrowserHomeProtocol } from './home';
 import { BROWSER_HOME_TITLE, isBrowserHomeUrl } from '../../src/shared/browser-home';
 import { prepareEcosystemSession, ecosystemSessionOrigins, rememberEcosystemSignOut, responseIndicatesEcosystemSignOut } from './ecosystem-session-runtime';
 import { EcosystemSessionError } from './ecosystem-session';
 import { ecosystemOrigin } from '../../src/shared/browser-ecosystem';
-import type { BrowserNavigationOptions } from '../../src/shared/browser-navigation';
+import type { BrowserNavigationOptions, BrowserObservationOptions } from '../../src/shared/browser-navigation';
 import type { BrowserViewport } from '../../src/shared/browser-navigation';
 import { applyBrowserTabZoom, browserDomPoint, invalidateBrowserTabZoom, supportsIsolatedBrowserZoom } from './tab-zoom';
 import { BrowserCredentialUnlock } from './credential-unlock';
@@ -89,7 +88,7 @@ import {
 import { runInAgentWorldOn } from './agent-world';
 import { IntegratedBrowserBootstrap } from './browser-bootstrap';
 import { collectIntegratedBrowserDom } from './page-observation';
-import { describeResolutionFailure, resolveBrowserElement, type BrowserElementTarget } from './page-interaction';
+import { describeResolutionFailure, resolveBrowserElement, sendBrowserClick, type BrowserElementTarget } from './page-interaction';
 import { IntegratedBrowserPermissionGovernance } from './permission-governance';
 import { BrowserSitePermissionStore, normalizeOrigin } from './site-permissions';
 import { POLICY_RECOVERY_LABELS, validatePolicyRecoveryRequest } from '../../src/shared/browser-policy-recovery';
@@ -112,8 +111,10 @@ import type { BrowserSyncControlRequest } from './platform-types';
 import { BrowserAgentPolicyStore, normalizeAgentOrigin } from './agent-policy-store';
 import { BrowserAgentAuditStore, BrowserAuditError, type BrowserAuditOperation } from './agent-audit-store';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { currentComputerAccess } from '../computer-use/permission-mode';
 import { browserCertificateDecision } from './certificate-policy';
 import { assertCuNotAborted, CuContextChangedError } from '../desktop-agent/gemini-cu/execution-guard';
+import { waitForCuResponse } from '../desktop-agent/gemini-cu/cancellable-wait';
 import { BrowserPrivacyStore, normalizePrivacyOrigin } from './privacy-store';
 import { BrowserTrackingRuleEngine, createTrackingRuleList, mitigateFingerprintingRequestHeaders, mitigateFingerprintingResponseHeaders, stripTrackingParameters } from './tracking-protection';
 import { BrowserEnterprisePolicyStore } from './enterprise-policy-store';
@@ -185,6 +186,8 @@ type ViewportWaiter = {
   timer: ReturnType<typeof setTimeout>;
 };
 
+type NewTabOptions = BrowserNavigationOptions & { httpReferrer?: Electron.Referrer };
+
 type BrowserTabRuntime = {
   sensitive?: boolean;
   id: string;
@@ -255,13 +258,13 @@ export class IntegratedBrowserService extends EventEmitter {
     return this.isSensitiveContents(contents) ? sensitiveSessionDisplayUrl(contents.getURL()) : contents.getURL();
   }
 
-  private async assertDocumentNotSensitive(tabId?: string): Promise<void> {
+  private async assertDocumentNotSensitive(tabId?: string, guardVisualRevision = true): Promise<void> {
     this.assertKnownDocumentNotSensitive(tabId);
     if (!this.capabilities.agentGovernance) return;
     const tab = tabId ? this.tabs.get(tabId) : this.getActiveTab();
     const contents = tab?.view?.webContents;
     if (!tab || !contents) throw new Error('La página no está disponible para revisión de seguridad.');
-    const guard = this.createAgentAccessGuard(tabId);
+    const guard = this.createAgentAccessGuard(tabId, undefined, true, guardVisualRevision);
     const reason = await inspectBrowserSensitivePage(contents);
     guard();
     if (reason) {
@@ -289,7 +292,7 @@ export class IntegratedBrowserService extends EventEmitter {
           ...bookmarks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 200).map(entry => ({ ...entry, source: 'bookmark' as const }))];
       },
       confirm: async action => {
-        const result = await dialog.showMessageBox(this.requireParentWindow(), {
+        const result = await reviewInApp(this.requireParentWindow(), {
           type: 'warning', title: 'Memoria semántica del navegador',
           message: action === 'enable' ? '¿Permitir búsquedas semánticas con Google Gemini?' : '¿Desactivar y borrar el índice semántico local?',
           detail: action === 'enable'
@@ -319,7 +322,7 @@ export class IntegratedBrowserService extends EventEmitter {
       if (this.shortcutReviewPending) throw new Error('Ya hay una eliminación de atajo pendiente.');
       this.shortcutReviewPending = true;
       try {
-        const result = await dialog.showMessageBox(this.requireParentWindow(), {
+        const result = await reviewInApp(this.requireParentWindow(), {
           type: 'warning', title: 'Eliminar atajo', message: '¿Eliminar este atajo del perfil?',
           detail: 'También elimina todas las copias locales de recuperación de atajos de este perfil. No elimina conversaciones ni datos de las páginas. La eliminación local no garantiza borrado forense.',
           buttons: ['Cancelar', 'Eliminar'], defaultId: 0, cancelId: 0, noLink: true,
@@ -370,7 +373,7 @@ export class IntegratedBrowserService extends EventEmitter {
     const guard = () => { profile(); if (this.agentControlling || control !== this.agentControlRevision || Date.now() >= expires) throw new BrowserAuditError('Toma el control y revisa la bitácora de nuevo.'); };
     guard(); this.auditReviewPending = true;
     try {
-      const result = await dialog.showMessageBox(this.requireParentWindow(), {
+      const result = await reviewInApp(this.requireParentWindow(), {
         type: 'warning', title: 'Bitácora del agente', message: action === 'clear' ? '¿Borrar la bitácora de este perfil?' : `¿Conservar la bitácora durante ${days} días?`,
         detail: 'Se eliminará evidencia local y se retirarán sus copias de recuperación anteriores. Esto no deshace las acciones del agente ni elimina datos de los sitios.',
         buttons: ['Cancelar', 'Confirmar'], defaultId: 0, cancelId: 0, noLink: true,
@@ -857,7 +860,7 @@ export class IntegratedBrowserService extends EventEmitter {
     this.profileSelectionPending = true;
     const expiresAt = Date.now() + 5 * 60_000;
     try {
-      const confirmation = await dialog.showMessageBox(this.requireParentWindow(), {
+      const confirmation = await reviewInApp(this.requireParentWindow(), {
         type: 'warning', title: 'Cambiar perfil de navegación',
         message: 'Se cerrarán las pestañas del perfil actual.',
         detail: this.profileKind === 'authenticated'
@@ -1166,7 +1169,7 @@ export class IntegratedBrowserService extends EventEmitter {
     const currentUrl = contents.getURL();
     if (rawUrl !== undefined) {
       await this.loadTarget(rawUrl, undefined, options.waitForLoad);
-    } else if (!currentUrl || currentUrl === 'about:blank') {
+    } else if (!this.agentControlling && (!currentUrl || currentUrl === 'about:blank')) {
       if (!this.enterpriseUrlAllowed(INTEGRATED_BROWSER_HOME)) throw new Error('El sitio está bloqueado por tu organización.');
       await this.loadTarget(INTEGRATED_BROWSER_HOME, undefined, options.waitForLoad);
     }
@@ -1183,6 +1186,23 @@ export class IntegratedBrowserService extends EventEmitter {
     this.ensureView();
     await this.loadTarget(rawTarget, assertCurrent, options.waitForLoad);
     return this.getState();
+  }
+
+  async navigateForChat(target: string, signal: AbortSignal) {
+    await this.openForAgent(target, undefined, signal);
+    const controlRevision = this.agentControlRevision;
+    const assertTarget = this.captureNavigationGuard();
+    try {
+      assertCuNotAborted(signal);
+      const state = this.getState();
+      const result = await waitForCuResponse(() => this.getObservation(true, signal, { domOnly: true }), signal).catch((error: unknown) => ({
+        observation: null,
+        observationError: safeErrorMessage(error instanceof Error ? error.message : ''),
+      }));
+      assertCuNotAborted(signal);
+      assertTarget();
+      return { ...result, state };
+    } finally { if (this.agentControlRevision === controlRevision) this.releaseAgentControl(); }
   }
 
   listDownloads() { this.assertCapability('downloads'); return this.downloadManager.list(); }
@@ -1281,7 +1301,7 @@ export class IntegratedBrowserService extends EventEmitter {
         : input.store === 'shortcuts' ? this.shortcutStore : input.store === 'semantic' ? this.semanticMemory
         : input.store === 'history' ? this.historyStore : input.store === 'audit' ? this.auditStore : this.agentPolicyStore;
       const review = await store.prepareRecovery(guard); guard();
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'warning', title: 'Recuperación de ajustes del navegador',
         message: input.store === 'semantic' ? '¿Recuperar el almacén de memoria semántica vacío y desactivado?' : `¿Recuperar ${review.count} ${['shortcuts', 'history', 'audit'].includes(input.store) ? 'entradas' : 'sitios'} de ${POLICY_RECOVERY_LABELS[input.store]}?`,
         detail: input.store === 'history' || input.store === 'audit'
@@ -1316,7 +1336,7 @@ export class IntegratedBrowserService extends EventEmitter {
     this.bookmarkRecoveryPending = true;
     try {
       const prepared = await this.bookmarkStore.prepareRecovery(); guard();
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'warning', title: 'Recuperar marcadores', message: `¿Restaurar ${prepared.count} marcadores del respaldo local?`,
         detail: 'El archivo principal falta o está dañado. El respaldo puede no incluir tus últimos cambios. Se conservarán el respaldo y una copia del principal dañado, si existe. No se recuperan contraseñas ni historial.',
         buttons: ['Cancelar', 'Restaurar respaldo'], defaultId: 0, cancelId: 0, noLink: true,
@@ -1433,7 +1453,7 @@ export class IntegratedBrowserService extends EventEmitter {
     return { state: this.getState(), ...result };
   }
 
-  async createTab(rawUrl?: unknown, activate = true, restored?: BrowserSessionTab, options: BrowserNavigationOptions = {}): Promise<IntegratedBrowserState> {
+  async createTab(rawUrl?: unknown, activate = true, restored?: BrowserSessionTab, options: NewTabOptions = {}): Promise<IntegratedBrowserState> {
     const assertCurrent = this.captureProfileGuard(true);
     await this.ephemeralCleanup;
     assertCurrent();
@@ -1461,7 +1481,7 @@ export class IntegratedBrowserService extends EventEmitter {
     if (!this.primaryTabId) this.primaryTabId = tab.id;
     if (activate) this.activateTabInternal(tab.id);
     this.applyViewLayout();
-    await this.loadTabTarget(tab, target, options.waitForLoad);
+    await this.loadTabTarget(tab, target, options.waitForLoad, undefined, options.httpReferrer);
     assertCurrent();
     this.enforceLiveTabBudget();
     return this.getState();
@@ -2047,13 +2067,14 @@ export class IntegratedBrowserService extends EventEmitter {
     host.focus();
     this.setAgentControlling(true);
     const controlRevision = this.agentControlRevision;
+    const tabRevision = this.activeTabRevision;
     const viewportAbort = new AbortController();
     const abortViewport = () => viewportAbort.abort();
     signal?.addEventListener('abort', abortViewport, { once: true });
     const assertOpening = () => {
       assertCuNotAborted(signal);
       assertProfile();
-      if (this.agentControlRevision !== controlRevision || this.getActiveTab() !== active) throw new CuContextChangedError();
+      if (this.agentControlRevision !== controlRevision || this.activeTabRevision !== tabRevision || this.getActiveTab() !== active) throw new CuContextChangedError();
     };
     try {
       assertOpening();
@@ -2065,9 +2086,9 @@ export class IntegratedBrowserService extends EventEmitter {
         assertOpening();
         parent.webContents.send('integrated-browser:open-requested', { url: typeof rawUrl === 'string' ? rawUrl : this.getState().url });
         return rawUrl !== undefined
-          ? this.loadTarget(rawUrl, assertOpening)
+          ? this.loadTarget(rawUrl, assertOpening, true, { signal })
           : (!contents.getURL() || contents.getURL() === 'about:blank')
-            ? this.loadTarget(INTEGRATED_BROWSER_HOME, assertOpening)
+            ? this.loadTarget(INTEGRATED_BROWSER_HOME, assertOpening, true, { signal })
             : undefined;
       }).catch(error => { abortViewport(); throw error; });
       // No liberar control mientras una navegación nativa ya emitida sigue pendiente.
@@ -2109,17 +2130,6 @@ export class IntegratedBrowserService extends EventEmitter {
     return { width: bounds.width, height: bounds.height };
   }
 
-  visualGuidance?: VisualGuidancePort;
-
-  /** Convierte un punto del viewport de entrada a DIP del escritorio anfitrión. */
-  getGuidanceTarget(point: { x: number; y: number }): GuidanceTarget | null {
-    const tab = this.getActiveTab();
-    if (!tab || !this.isTabVisible(tab)) return null;
-    const host = this.detachedWindows.get(tab.id) ?? this.parentWindow;
-    if (!host || host.isDestroyed()) return null;
-    const origin = host.getContentBounds(), view = this.requireTabView(tab).getBounds();
-    return { point: { x: origin.x + view.x + point.x, y: origin.y + view.y + point.y } };
-  }
 
   getWebContentsForAgent(): WebContents {
     const contents = this.getWebContents();
@@ -2410,10 +2420,12 @@ export class IntegratedBrowserService extends EventEmitter {
     return this.perception.status(passiveObservationIntervalMs(active?.view?.webContents.getURL() ?? active?.url ?? ''));
   }
 
-  async getObservation(forceFresh = false, signal?: AbortSignal): Promise<{ observation: BrowserObservationSnapshot | null; observationStatus: BrowserObservationStatus }> {
-    return this.auditAgentOperation('dom', () => this.getObservationInternal(forceFresh, signal));
+  async getObservation(forceFresh = false, signal?: AbortSignal, options: BrowserObservationOptions = {}) {
+    return this.auditAgentOperation(options.findLink ? 'scroll' : 'dom', () => options.domOnly
+      ? this.getDomObservationInternal(forceFresh, signal, options.findLink)
+      : this.getObservationInternal(forceFresh, signal));
   }
-  private async getObservationInternal(forceFresh = false, signal?: AbortSignal): Promise<{ observation: BrowserObservationSnapshot | null; observationStatus: BrowserObservationStatus }> {
+  private async getObservationInternal(forceFresh: boolean, signal?: AbortSignal): Promise<{ observation: BrowserObservationSnapshot | null; observationStatus: BrowserObservationStatus }> {
     assertCuNotAborted(signal);
     if (!this.perception.enabled) return { observation: null, observationStatus: this.getObservationStatus() };
     const cycleCurrent = this.perception.guardCycle();
@@ -2421,9 +2433,47 @@ export class IntegratedBrowserService extends EventEmitter {
     if (!cycleCurrent()) return { observation: null, observationStatus: this.getObservationStatus() };
     const active = this.getActiveTab();
     const target = active && this.perceptionTarget(active);
-    const observation = forceFresh ? await this.refreshObservation(true, assertTarget) : target ? this.perception.observation(target) : null;
+    const observation = forceFresh ? await this.refreshObservation(assertTarget) : target ? this.perception.observation(target) : null;
     assertTarget();
     return { observation, observationStatus: this.getObservationStatus() };
+  }
+
+  private async getDomObservationInternal(forceFresh: boolean, signal?: AbortSignal, findLink?: string): Promise<{ observation: BrowserObservationSnapshot | null; observationStatus: BrowserObservationStatus; observationError?: string }> {
+    assertCuNotAborted(signal);
+    if (!this.perception.enabled) return { observation: null, observationStatus: this.getObservationStatus() };
+    const cycleCurrent = this.perception.guardCycle();
+    const assertTarget = await this.authorizeAgentAccess('observe-dom', undefined, signal, false);
+    if (!cycleCurrent()) return { observation: null, observationStatus: this.getObservationStatus() };
+    const active = this.getActiveTab();
+    const target = active && this.perceptionTarget(active, false);
+    if (!active || !target || !this.isTabVisible(active) || this.usesShellHome(active)) {
+      return { observation: null, observationStatus: this.getObservationStatus(), observationError: 'La pestaña visible aún no tiene un documento web para leer.' };
+    }
+    let assertRead = assertTarget;
+    if (findLink) {
+      this.requireVisibleContents();
+      const assertAction = await this.authorizeAgentAccess('act', undefined, signal, false);
+      assertRead = () => { assertTarget(); assertAction(); this.requireVisibleContents(); };
+      assertRead();
+      if (!cycleCurrent()) return { observation: null, observationStatus: this.getObservationStatus() };
+      this.perception.invalidate(active.id);
+    }
+    let observation: BrowserObservationSnapshot | null = null;
+    let observationError: string | undefined;
+    try {
+      if (forceFresh || findLink) {
+        observation = await this.refreshDomObservation(active, target, assertRead, findLink);
+      } else {
+        const cached = this.perception.domObservation(target) ?? this.perception.observation(this.perceptionTarget(active)!);
+        if (cached) observation = { ...cached, screenshot: undefined };
+      }
+    } catch (error) {
+      observationError = safeErrorMessage(error instanceof Error ? error.message : 'No se pudo leer el DOM de la página.');
+    }
+    assertRead();
+    if (!cycleCurrent() || !this.isPerceptionTargetCurrent(target)) observation = null;
+    if (forceFresh && !observation) observationError ??= 'La lectura del DOM perdió vigencia. Vuelve a leer la pestaña activa.';
+    return { observation, observationStatus: this.getObservationStatus(), observationError };
   }
 
   async setObservationEnabled(enabled: boolean): Promise<{ observation: BrowserObservationSnapshot | null; observationStatus: BrowserObservationStatus }> {
@@ -2443,20 +2493,23 @@ export class IntegratedBrowserService extends EventEmitter {
    * referencia se resuelve contra el elemento vivo, no contra coordenadas
    * guardadas, para que el scroll o un re-render no desvien el clic.
    */
-  async clickElement(rawRef: unknown): Promise<BrowserInteractionOutcome> {
-    return this.auditAgentOperation('click', () => this.clickElementInternal(rawRef));
+  async clickElement(rawRef: unknown, option?: string): Promise<BrowserInteractionOutcome> {
+    return this.auditAgentOperation('click', () => this.clickElementInternal(rawRef, option));
   }
-  private async clickElementInternal(rawRef: unknown): Promise<BrowserInteractionOutcome> {
+  private async clickElementInternal(rawRef: unknown, option?: string): Promise<BrowserInteractionOutcome> {
     const assertTarget = await this.authorizeAgentAccess('act');
-    const { contents, target } = await this.requireInteractiveTarget(rawRef);
+    assertTarget();
+    const { contents, target } = await this.requireInteractiveTarget(rawRef, option);
     assertTarget();
     if (target.disabled) throw new Error(`El control "${target.name || target.tag}" esta deshabilitado.`);
-    const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
-    const assertGuided = await this.prepareGuidedBrowserTarget(target, point, assertTarget);
-    assertGuided();
-    sendBrowserClick(contents, point.x, point.y);
+    if (target.occluded) throw new Error('Otro elemento cubre el control. Vuelve a leer la página para identificar qué lo bloquea.');
+    if (target.tag === 'select' && option === undefined) throw new Error('Indica en option una de las etiquetas del selector observadas en el DOM.');
+    if (option === undefined) {
+      const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
+      sendBrowserClick(contents, point.x, point.y);
+    }
     this.noteInteraction();
-    return { target, warning: target.occluded ? 'Otro elemento cubria el punto de impacto; verifica el resultado antes de continuar.' : null };
+    return { target, warning: null };
   }
 
   /**
@@ -2475,9 +2528,9 @@ export class IntegratedBrowserService extends EventEmitter {
     assertTarget();
     if (!target.editable) throw new Error(`El elemento "${target.name || target.tag}" no es un campo editable.`);
     if (target.disabled) throw new Error(`El campo "${target.name || target.tag}" esta deshabilitado.`);
+    if (target.tag === 'select') throw new Error('El selector requiere una opción visible.');
+    if (target.occluded) throw new Error('Otro elemento cubre el campo. Vuelve a leer la página para identificar qué lo bloquea.');
     const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
-    const assertGuided = await this.prepareGuidedBrowserTarget(target, point, assertTarget);
-    assertGuided();
     sendBrowserClick(contents, point.x, point.y);
     const selectionModifier = process.platform === 'darwin' ? 'meta' : 'control';
     contents.sendInputEvent({ type: 'keyDown', keyCode: 'A', modifiers: [selectionModifier] });
@@ -2521,31 +2574,15 @@ export class IntegratedBrowserService extends EventEmitter {
     this.noteInteraction();
   }
 
-  private async prepareGuidedBrowserTarget(target: BrowserElementTarget, point: { x: number; y: number }, assertCurrent: () => void): Promise<() => void> {
-    if (!this.visualGuidance) return () => undefined;
-    const assertGuidance = this.visualGuidance.createGuard?.();
-    const assertDocument = this.createAgentTargetGuard(undefined, true);
-    const cue = this.getGuidanceTarget(point);
-    if (!cue) return () => undefined;
-    await this.visualGuidance.wait();
-    await this.visualGuidance.present({ target: cue, instruction: `Seleccionar ${target.name || target.tag}` });
-    assertCurrent(); assertDocument();
-    assertGuidance?.();
-    const current = await this.requireInteractiveTarget(target.ref);
-    assertCurrent(); assertDocument();
-    assertGuidance?.();
-    if (current.target.disabled || current.target.occluded || current.target.editable !== target.editable) throw new Error('El control cambió o está cubierto. Vuelve a localizarlo.');
-    const next = browserDomPoint(current.contents, current.target, this.getActiveTab()?.zoomFactor ?? 1);
-    if (next.x !== point.x || next.y !== point.y || JSON.stringify(this.getGuidanceTarget(next)) !== JSON.stringify(cue)) throw new Error('El control cambió de posición. Vuelve a localizarlo.');
-    return () => { assertCurrent(); assertDocument(); assertGuidance?.(); };
-  }
 
-  private async requireInteractiveTarget(rawRef: unknown): Promise<{ contents: WebContents; target: BrowserElementTarget }> {
+  private async requireInteractiveTarget(rawRef: unknown, option?: string): Promise<{ contents: WebContents; target: BrowserElementTarget }> {
     if (typeof rawRef !== 'string' || !rawRef.trim() || rawRef.length > 60) {
       throw new Error('La referencia del elemento es invalida.');
     }
     const contents = this.requireVisibleContents();
-    const resolution = await resolveBrowserElement(contents, rawRef.trim());
+    const resolution = option === undefined
+      ? await resolveBrowserElement(contents, rawRef.trim())
+      : await resolveBrowserElement(contents, rawRef.trim(), option);
     if (!resolution.ok) throw new Error(describeResolutionFailure(resolution.reason));
     return { contents, target: resolution.target };
   }
@@ -2727,7 +2764,7 @@ export class IntegratedBrowserService extends EventEmitter {
       await this.syncCredentialObservers();
       context.assertCurrent();
       if (enabled) {
-        const result = await dialog.showMessageBox(context.parent, {
+        const result = await reviewInApp(context.parent, {
           type: 'question', title: 'Activar sugerencias de guardado',
           message: '¿Sugerir guardar las cuentas que envíes desde formularios?',
           detail: 'Se leerán usuario y contraseña sólo al enviar un formulario compatible. Cada guardado requiere tu confirmación. No se envían al agente ni se sincronizan.',
@@ -2853,7 +2890,7 @@ export class IntegratedBrowserService extends EventEmitter {
     this.credentialRecoveryPending = true;
     try {
       const prepared = await this.credentialVault.prepareRecovery(); assertCurrent();
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'warning', title: 'Restaurar bóveda desde respaldo', message: `¿Recuperar ${prepared.count} credenciales del respaldo local cifrado?`,
         detail: 'Sólo se recupera si el principal falta o está dañado; una bóveda válida o de versión futura no se reemplaza. El respaldo puede contener contraseñas anteriores; verifica cada cuenta. Se conservarán el respaldo y una copia cifrada del principal dañado. El guardado sugerido quedará desactivado. No se mostrarán ni enviarán contraseñas.',
         buttons: ['Cancelar', 'Restaurar bóveda'], defaultId: 0, cancelId: 0, noLink: true,
@@ -3272,7 +3309,7 @@ export class IntegratedBrowserService extends EventEmitter {
         // abrio recibe `null` y pierde la relacion `opener`. Queda registrado
         // porque hay flujos que dependen de ese vinculo.
         console.info(`[Navegador][Ventana] Apertura con destino convertida en pestaña: ${describeBlockedUrl(url)}`);
-        void this.createTab(url, true, undefined, { sensitive: tab.sensitive }).catch((error) => this.recordError(error, tab.id));
+        void this.createTab(url, true, undefined, { sensitive: tab.sensitive, httpReferrer: details.referrer }).catch((error) => this.recordError(error, tab.id));
       } else this.recordError(new Error('El sitio intento abrir un protocolo no permitido.'));
       return { action: 'deny' };
     });
@@ -3497,19 +3534,20 @@ export class IntegratedBrowserService extends EventEmitter {
     });
   }
 
-  private async loadTarget(rawTarget: unknown, assertCallerCurrent?: () => void, waitForLoad = true): Promise<void> {
+  private async loadTarget(rawTarget: unknown, assertCallerCurrent?: () => void, waitForLoad = true, agentOpening?: { signal?: AbortSignal }): Promise<void> {
     const target = normalizeBrowserTarget(rawTarget);
     const view = this.ensureView();
     const tab = this.getActiveTab()!;
     const assertCurrent = this.captureNavigationGuard();
     const requestRevision = ++this.navigationRequestRevision;
-    const documentRevision = tab.visualRevision;
+    // Un viewport recién publicado invalida coordenadas, pero no la revisión del destino.
+    const documentToken = tab.documentToken;
     const previousUrl = view.webContents.getURL();
     const safety = await checkBrowserNavigation(target, { allowRemote: this.profileKind === 'authenticated' });
     assertCurrent();
     assertCallerCurrent?.();
     if (requestRevision !== this.navigationRequestRevision || tab.view !== view || view.webContents.isDestroyed()
-      || tab.visualRevision !== documentRevision || view.webContents.getURL() !== previousUrl) {
+      || tab.documentToken !== documentToken || view.webContents.getURL() !== previousUrl) {
       throw new Error('La navegación fue reemplazada durante la revisión de seguridad.');
     }
     if (!this.enterpriseUrlAllowed(target)) {
@@ -3520,11 +3558,11 @@ export class IntegratedBrowserService extends EventEmitter {
     this.setNavigationSafety(tab, target, safety);
     this.emitState();
     this.assertNavigationAllowed(safety);
-    await this.loadTabTarget(tab, target, waitForLoad);
+    await this.loadTabTarget(tab, target, waitForLoad, agentOpening);
   }
 
   /** La UI acusa el inicio; los agentes conservan la espera del documento. */
-  private async loadTabTarget(tab: BrowserTabRuntime, target: string, waitForLoad = true): Promise<void> {
+  private async loadTabTarget(tab: BrowserTabRuntime, target: string, waitForLoad = true, agentOpening?: { signal?: AbortSignal }, httpReferrer?: Electron.Referrer): Promise<void> {
     const contents = this.requireTabView(tab).webContents;
     const generation = this.sessionGeneration;
     const parent = this.parentWindow;
@@ -3539,7 +3577,12 @@ export class IntegratedBrowserService extends EventEmitter {
     tab.awaitingNavigationStart = target;
     if (tab.appliedVisible !== null) this.applyTabVisibility(tab, this.requireTabView(tab), tab.appliedVisible);
     this.emitState();
-    const loading = contents.loadURL(target).then(() => {
+    // Solo el evento nativo aporta esta referencia. Chromium vuelve a aplicar
+    // la política original, incluidas las solicitudes sin Referer.
+    const navigation = httpReferrer?.url && httpReferrer.policy !== 'no-referrer'
+      ? contents.loadURL(target, { httpReferrer })
+      : contents.loadURL(target);
+    const loading = navigation.then(() => {
       if (current() && tab.loading) { tab.loading = false; this.snapshotTab(tab); this.emitState(); }
     }).catch((error: unknown) => {
       // Un destino nuevo o un perfil reemplazado no recibe errores de esta carga.
@@ -3548,8 +3591,36 @@ export class IntegratedBrowserService extends EventEmitter {
     }).finally(() => {
       if (tab.loadSequence === sequence) tab.awaitingNavigationStart = null;
     });
-    if (waitForLoad) await loading;
-    else void loading.catch(() => { /* El fallo vigente ya se publicó en estado. */ });
+    if (!waitForLoad) {
+      void loading.catch(() => { /* El fallo vigente ya se publicó en estado. */ });
+      return;
+    }
+    if (!agentOpening) { await loading; return; }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onProcessGone: (() => void) | undefined;
+    const stopCurrentLoad = () => {
+      if (!current()) return;
+      try { contents.stop(); } catch { /* La pestaña puede estar cerrándose. */ }
+      tab.loading = false;
+      this.emitState();
+    };
+    try {
+      agentOpening.signal?.addEventListener('abort', stopCurrentLoad, { once: true });
+      if (agentOpening.signal?.aborted) stopCurrentLoad();
+      await Promise.race([loading, new Promise<never>((_resolve, reject) => {
+        onProcessGone = () => reject(new Error('La pestaña se cerró inesperadamente durante la navegación.'));
+        contents.once('render-process-gone', onProcessGone);
+        timer = setTimeout(() => {
+          reject(new Error('El sitio no terminó de cargar dentro del plazo de navegación.'));
+          stopCurrentLoad();
+        }, AGENT_NAVIGATION_LOAD_TIMEOUT_MS);
+      })]);
+      if (!current()) throw new Error('La navegación fue reemplazada antes de terminar.');
+    } finally {
+      clearTimeout(timer);
+      if (onProcessGone) contents.removeListener('render-process-gone', onProcessGone);
+      agentOpening.signal?.removeEventListener('abort', stopCurrentLoad);
+    }
   }
 
   private assertNavigationAllowed(verdict: BrowserNavigationSafetyVerdict): void {
@@ -3655,12 +3726,14 @@ export class IntegratedBrowserService extends EventEmitter {
     });
   }
 
-  private createAgentAccessGuard(tabId?: string, signal?: AbortSignal, document = true): () => void {
+  private createAgentAccessGuard(tabId?: string, signal?: AbortSignal, document = true, guardVisualRevision = true): () => void {
     const tab = tabId ? this.tabs.get(tabId) : this.getActiveTab();
     const contents = tab?.view?.webContents;
     const startedUrl = contents?.getURL() ?? tab?.url;
     const scopeId = this.scopeId;
     const revision = tab?.visualRevision;
+    const documentToken = tab?.documentToken;
+    const loadSequence = tab?.loadSequence;
     const generation = this.sessionGeneration;
     const parent = this.parentWindow;
     const activeRevision = this.activeTabRevision;
@@ -3673,15 +3746,18 @@ export class IntegratedBrowserService extends EventEmitter {
         || !parent || parent.isDestroyed() || this.parentWindow !== parent
         || !tab || !contents || this.tabs.get(tab.id) !== tab || tab.view?.webContents !== contents
         || contents.isDestroyed() || this.agentPolicyRevision !== policyRevision || this.agentControlRevision !== controlRevision
-        || (document && ((contents.getURL() ?? tab.url) !== startedUrl || tab.visualRevision !== revision))
+        || (document && ((contents.getURL() ?? tab.url) !== startedUrl || tab.documentToken !== documentToken
+          || tab.loadSequence !== loadSequence || (guardVisualRevision && tab.visualRevision !== revision)))
         || (!tabId && (this.activeTabId !== tab.id || this.activeTabRevision !== activeRevision))) throw new CuContextChangedError();
     };
     assertTarget();
     return assertTarget;
   }
 
-  private async authorizeAgentAccess(capability: BrowserAgentCapability, tabId?: string, signal?: AbortSignal): Promise<() => void> {
-    const assertTarget = this.createAgentAccessGuard(tabId, signal);
+  private async authorizeAgentAccess(capability: BrowserAgentCapability, tabId?: string, signal?: AbortSignal, guardVisualRevision = true): Promise<() => void> {
+    const fullAccess = currentComputerAccess();
+    const accessSignal = fullAccess && signal ? AbortSignal.any([fullAccess, signal]) : fullAccess ?? signal;
+    const assertTarget = this.createAgentAccessGuard(tabId, accessSignal, true, guardVisualRevision);
     const tab = tabId ? this.tabs.get(tabId) : this.getActiveTab();
     const startedUrl = tab?.view?.webContents.getURL() ?? tab?.url;
     const policyAudit = (allowed: boolean, confirmation: 'none' | 'accepted' | 'rejected' = 'none') => {
@@ -3692,14 +3768,15 @@ export class IntegratedBrowserService extends EventEmitter {
     assertTarget();
     if (this.enterprisePolicy?.agentAllowed === false) { policyAudit(false); throw new Error('SofLIA está bloqueada por tu organización en el navegador.'); }
     if (!this.capabilities.agentGovernance) { this.assertKnownDocumentNotSensitive(tabId); return assertTarget; }
-    await this.assertDocumentNotSensitive(tabId); assertTarget();
+    await this.assertDocumentNotSensitive(tabId, guardVisualRevision); assertTarget();
     let origin: string;
     try { origin = normalizeAgentOrigin(startedUrl ?? ''); }
     catch { throw new Error('SofLIA sólo puede acceder a páginas web seguras del navegador.'); }
     const evaluation = await this.agentPolicyStore.evaluate(origin, capability);
     assertTarget();
     if (evaluation === 'block') { policyAudit(false); throw new Error('SofLIA no tiene permiso para acceder a este sitio.'); }
-    if (evaluation === 'allow') { await this.assertDocumentNotSensitive(tabId); assertTarget(); policyAudit(true); return assertTarget; }
+    if (fullAccess && evaluation === 'managed-ask') { policyAudit(false); throw new Error('La política de tu organización requiere una autorización por sitio.'); }
+    if (evaluation === 'allow' || fullAccess) { await this.assertDocumentNotSensitive(tabId, guardVisualRevision); assertTarget(); policyAudit(true); return assertTarget; }
     const decision = await this.promptAgentPolicy({
       id: randomUUID(),
       origin,
@@ -3715,7 +3792,7 @@ export class IntegratedBrowserService extends EventEmitter {
       if (decision === 'block') this.agentPolicyRevision += 1;
     }
     if (decision !== 'allow-once' && decision !== 'allow-always') throw new Error('El acceso del agente fue bloqueado por el usuario.');
-    await this.assertDocumentNotSensitive(tabId);
+    await this.assertDocumentNotSensitive(tabId, guardVisualRevision);
     assertTarget();
     return assertTarget;
   }
@@ -3868,7 +3945,7 @@ export class IntegratedBrowserService extends EventEmitter {
           'rollback-state': 'Se restaurarán exactamente los tres archivos locales anteriores a una recuperación incompleta: configuración, checkpoints y conflictos. El daño original puede seguir presente. Se conserva un archivo cifrado de la operación y no se contacta al servidor ni se modifican claves o dispositivos. No deshace cambios remotos.',
           resolve: 'La elección puede sustituir datos locales o remotos de la categoría indicada. Se comprobará que las versiones revisadas no cambiaron. Guarda tu trabajo antes de continuar.',
         };
-        const result = await this.withSyncDialog(() => dialog.showMessageBox(parent, { type: 'warning', title: 'Sincronización del navegador', message: '¿Confirmas esta operación?',
+        const result = await this.withSyncDialog(() => reviewInApp(parent, { type: 'warning', title: 'Sincronización del navegador', message: '¿Confirmas esta operación?',
           detail: `${descriptions[action]}${detail ? `\n\n${detail}` : ''}`, buttons: ['Cancelar', 'Continuar'], defaultId: 0, cancelId: 0, noLink: true }));
         context.guard(); return result.response === 1;
       },
@@ -3944,7 +4021,7 @@ export class IntegratedBrowserService extends EventEmitter {
       profileRoot: browserProfileRoot(this.scopeId), guard,
       confirm: async (action, label) => {
         guard();
-        const result = await this.withSyncDialog(() => dialog.showMessageBox(parent, {
+        const result = await this.withSyncDialog(() => reviewInApp(parent, {
           type: 'warning', title: action === 'register' ? 'Registrar dispositivo' : 'Revocar dispositivo',
           message: action === 'register' ? '¿Registrar este dispositivo en tu cuenta Lia?' : `¿Revocar ${label}?`,
           detail: action === 'register' ? 'Se enviará un identificador aleatorio, sin nombre del equipo, MAC ni contenido navegado. Esto todavía no activa la sincronización de marcadores o pestañas.'
@@ -4432,7 +4509,7 @@ export class IntegratedBrowserService extends EventEmitter {
         };
       }
       if (isAllowedBrowserUrl(details.url) && this.enterpriseUrlAllowed(details.url)) {
-        void this.createTab(details.url, true, undefined, { sensitive }).catch(() => this.recordError(new Error("No se pudo abrir la ventana de la sesión.")));
+        void this.createTab(details.url, true, undefined, { sensitive, httpReferrer: details.referrer }).catch(() => this.recordError(new Error("No se pudo abrir la ventana de la sesión.")));
       } else this.recordError(new Error('El sitio intento abrir un protocolo no permitido.'));
       return { action: 'deny' };
     });
@@ -5099,11 +5176,12 @@ export class IntegratedBrowserService extends EventEmitter {
 
   private invalidateObservation(tabId?: string): void { this.perception.invalidate(tabId); }
 
-  private perceptionTarget(tab: BrowserTabRuntime): BrowserPerceptionTarget | null {
+  private perceptionTarget(tab: BrowserTabRuntime, guardVisualRevision = true): BrowserPerceptionTarget | null {
     const contents = tab.view?.webContents;
     if (!contents || contents.isDestroyed()) return null;
     return { tabId: tab.id, url: contents.getURL(), contents, documentToken: tab.documentToken,
-      loadSequence: tab.loadSequence, visualRevision: tab.visualRevision, sessionGeneration: this.sessionGeneration,
+      loadSequence: tab.loadSequence, visualRevision: tab.visualRevision, documentOnly: guardVisualRevision ? undefined : true,
+      sessionGeneration: this.sessionGeneration,
       policyRevision: this.agentPolicyRevision, controlRevision: this.agentControlRevision };
   }
 
@@ -5115,7 +5193,7 @@ export class IntegratedBrowserService extends EventEmitter {
       && !!tab && this.getActiveTab() === tab && this.isTabVisible(tab)
       && !!contents && contents === target.contents && !contents.isDestroyed()
       && contents.getURL() === target.url && tab.documentToken === target.documentToken
-      && tab.loadSequence === target.loadSequence && tab.visualRevision === target.visualRevision;
+      && tab.loadSequence === target.loadSequence && (target.documentOnly || tab.visualRevision === target.visualRevision);
   }
 
   private async refreshVisualCapture(force = false, authorization?: () => void): Promise<BrowserVisualCapture | null> {
@@ -5150,36 +5228,47 @@ export class IntegratedBrowserService extends EventEmitter {
       authorization?.();
       if (image.isEmpty()) throw new Error('La captura de percepción está vacía.');
       return { tabId: tab.id, url: target.url, capturedAt: new Date().toISOString(),
-        screenshot: encodePassiveCapture(image), revision: target.visualRevision };
+        screenshot: encodePassiveCapture(image), revision: tab.visualRevision };
     });
   }
 
-  private async refreshObservation(force = false, authorization?: () => void): Promise<BrowserObservationSnapshot | null> {
+  private async refreshDomObservation(tab: BrowserTabRuntime, target: BrowserPerceptionTarget, authorize: () => void, findLink?: string): Promise<BrowserObservationSnapshot | null> {
+    const lease = this.perception.acquire(target);
+    const contents = tab.view!.webContents;
+    return this.perception.captureDom(lease, async () => {
+      await this.assertDocumentNotSensitive(tab.id, false);
+      if (!lease.isCurrent()) return null;
+      authorize();
+      const dom = await collectIntegratedBrowserDom(contents, findLink ? { findLink } : undefined);
+      if (!lease.isCurrent()) return null;
+      await this.assertDocumentNotSensitive(tab.id, false);
+      if (!lease.isCurrent()) return null;
+      authorize();
+      return { capturedAt: new Date().toISOString(), tabId: tab.id, dom };
+    });
+  }
+
+  private async refreshObservation(authorize: () => void): Promise<BrowserObservationSnapshot | null> {
     if (!this.perception.enabled) return null;
     const tab = this.getActiveTab();
     if (!tab || !this.isTabVisible(tab) || !tab.view || tab.view.webContents.isDestroyed() || this.usesShellHome(tab)) return null;
     const target = this.perceptionTarget(tab)!;
     const lease = this.perception.acquire(target);
-    if (!authorization && !await this.canAgentAccessWithoutPrompt(target.url, 'observe-dom')) {
-      if (lease.isCurrent()) this.perception.invalidate(tab.id);
-      return null;
-    }
-    if (!lease.isCurrent()) return null;
     try { await this.assertDocumentNotSensitive(tab.id); }
     catch { if (lease.isCurrent()) this.perception.invalidate(tab.id); return null; }
     if (!lease.isCurrent()) return null;
-    authorization?.();
+    authorize();
     const host = this.getTabHost(tab);
-    if (!host || !this.isWindowUsable(host) || (tab.loading && !force)) return this.perception.observation(target);
+    if (!host || !this.isWindowUsable(host)) return this.perception.observation(target);
     const contents = tab.view.webContents;
     return this.perception.captureObservation(lease, async () => {
       const [visualCapture, dom] = await Promise.all([
-        this.getFreshVisualCapture(tab.id, target.url, authorization), collectIntegratedBrowserDom(contents),
+        this.getFreshVisualCapture(tab.id, target.url, authorize), collectIntegratedBrowserDom(contents),
       ]);
       if (!lease.isCurrent()) return null;
       await this.assertDocumentNotSensitive(tab.id);
       if (!lease.isCurrent()) return null;
-      authorization?.();
+      authorize();
       if (!visualCapture) throw new Error('La captura de percepción está vacía.');
       return { capturedAt: visualCapture.capturedAt, tabId: tab.id, screenshot: visualCapture.screenshot, dom };
     });
@@ -5265,12 +5354,6 @@ function encodeBrowserCapture(
     })
     : image;
   return `data:image/jpeg;base64,${encodedImage.toJPEG(quality).toString('base64')}`;
-}
-
-function sendBrowserClick(contents: WebContents, x: number, y: number): void {
-  contents.sendInputEvent({ type: 'mouseMove', x, y });
-  contents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, x, y });
-  contents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, x, y });
 }
 
 function isMeaningfulBrowserInput(input: unknown): boolean {
@@ -5379,6 +5462,7 @@ function removeHeader(headers: Record<string, unknown>, name: string): void {
   if (key) delete headers[key];
 }
 
+const AGENT_NAVIGATION_LOAD_TIMEOUT_MS = 25_000;
 const PERMISSION_PROMPT_TIMEOUT_MS = 120_000;
 
 /**
@@ -5487,7 +5571,7 @@ function isSupersededNavigation(error: unknown): boolean {
 }
 
 function safeErrorMessage(message: string): string {
-  const normalized = message.replace(/[\r\n\t]+/g, ' ').trim();
+  const normalized = message.replace(/https?:\/\/[^\s'"<>]+/gi, sanitizeStateUrl).replace(/[\r\n\t]+/g, ' ').trim();
   return (normalized || 'No se pudo cargar la pagina.').slice(0, 240);
 }
 

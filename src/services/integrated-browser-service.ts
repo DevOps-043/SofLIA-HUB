@@ -1,5 +1,5 @@
 import type { BrowserShortcutRequest, BrowserShortcutResponse } from '../shared/browser-agent-shortcuts';
-import type { BrowserNavigationOptions } from '../shared/browser-navigation';
+import type { BrowserNavigationOptions, BrowserObservationOptions } from '../shared/browser-navigation';
 import { isBrowserUiCommandRequest, type BrowserUiCommandRequest } from '../shared/browser-keyboard-shortcuts';
 import type { BrowserPolicyRecoveryRequest, BrowserPolicyRecoveryResponse } from '../shared/browser-policy-recovery';
 import type { BrowserExtensionCatalogRequest, BrowserExtensionCatalogEntry } from '../shared/browser-extension-catalog';
@@ -294,6 +294,7 @@ export interface BrowserDownloadRecord {
   canResume: boolean;
   startedAt: string;
   completedAt: string | null;
+  savedPath?: string;
   error: string | null;
 }
 
@@ -461,6 +462,7 @@ export interface BrowserDomControl {
   href: string;
   disabled: boolean;
   checked: boolean | null;
+  options?: string[];
   rect: { x: number; y: number; width: number; height: number };
   scope: string;
 }
@@ -490,6 +492,7 @@ export interface BrowserDomSnapshot {
   frames: Array<{ title: string; url: string; accessible: boolean }>;
   viewport: { width: number; height: number; scrollX: number; scrollY: number; documentWidth: number; documentHeight: number };
   truncated: boolean;
+  matchedLinkRef?: string | null;
 }
 
 export interface BrowserObservationSnapshot {
@@ -497,7 +500,7 @@ export interface BrowserObservationSnapshot {
   sequence: number;
   capturedAt: string;
   tabId: string;
-  screenshot: string;
+  screenshot?: string;
   dom: BrowserDomSnapshot;
 }
 
@@ -531,6 +534,7 @@ export interface IntegratedBrowserInteractionResponse extends IntegratedBrowserR
 export interface IntegratedBrowserObservationResponse extends IntegratedBrowserResponse {
   observation?: BrowserObservationSnapshot | null;
   observationStatus?: BrowserObservationStatus;
+  observationError?: string;
 }
 
 export interface BrowserSelectionActionRequest {
@@ -668,10 +672,12 @@ export interface IntegratedBrowserApi {
   getPlayerState(): Promise<BrowserPlayerStateResponse>;
   sampleFrames(count: number, intervalMs: number, requestId?: string): Promise<BrowserFrameSampleResponse>;
   cancelFrameSampling(requestId: string): Promise<{ success: boolean; cancelled?: boolean; error?: string }>;
-  getObservation(forceFresh?: boolean): Promise<IntegratedBrowserObservationResponse>;
+  getObservation(forceFresh?: boolean, options?: BrowserObservationOptions): Promise<IntegratedBrowserObservationResponse>;
   setObservationEnabled(enabled: boolean): Promise<IntegratedBrowserObservationResponse>;
   open(url?: string, options?: BrowserNavigationOptions): Promise<IntegratedBrowserResponse>;
   navigate(target: string, options?: BrowserNavigationOptions): Promise<IntegratedBrowserResponse>;
+  navigateForChat?(requestId: string, target: string): Promise<IntegratedBrowserObservationResponse>;
+  cancelChatNavigation?(requestId: string): Promise<{ success: boolean; cancelled?: boolean }>;
   findInPage(query: string, forward?: boolean): Promise<IntegratedBrowserResponse>;
   stopFindInPage(): Promise<IntegratedBrowserResponse>;
   setZoom(action: 'in' | 'out' | 'reset'): Promise<IntegratedBrowserResponse>;
@@ -685,8 +691,8 @@ export interface IntegratedBrowserApi {
   retryDownload(id: string): Promise<IntegratedBrowserDataResponse>;
   openDownload(id: string): Promise<IntegratedBrowserDataResponse>;
   revealDownload(id: string): Promise<IntegratedBrowserDataResponse>;
-  clickElement(ref: string): Promise<IntegratedBrowserInteractionResponse>;
-  typeInElement(ref: string, text: string, submit?: boolean): Promise<IntegratedBrowserInteractionResponse>;
+  clickElement(ref: string, requireFullAccess?: boolean, option?: string): Promise<IntegratedBrowserInteractionResponse>;
+  typeInElement(ref: string, text: string, submit?: boolean, requireFullAccess?: boolean): Promise<IntegratedBrowserInteractionResponse>;
   scrollView(direction: 'up' | 'down' | 'left' | 'right', amount?: number): Promise<IntegratedBrowserResponse>;
   createTab(url?: string, options?: BrowserNavigationOptions): Promise<IntegratedBrowserResponse>;
   closeTab(tabId: string): Promise<IntegratedBrowserResponse>;
@@ -819,10 +825,22 @@ export const integratedBrowserService = {
     requireApi().sampleFrames(count, intervalMs, requestId),
   cancelFrameSampling: (requestId: string) => requireApi().cancelFrameSampling(requestId),
   getObservation: (forceFresh = false): Promise<IntegratedBrowserObservationResponse> => requireApi().getObservation(forceFresh),
+  getDomObservation: (forceFresh = true, findLink?: string): Promise<IntegratedBrowserObservationResponse> =>
+    requireApi().getObservation(forceFresh, findLink ? { domOnly: true, findLink } : { domOnly: true }),
   setObservationEnabled: (enabled: boolean): Promise<IntegratedBrowserObservationResponse> => requireApi().setObservationEnabled(enabled),
   // waitForLoad:false acusa inicio; errores posteriores llegan por state-changed.
   open: (url?: string, options?: BrowserNavigationOptions): Promise<IntegratedBrowserResponse> => options ? requireApi().open(url, options) : requireApi().open(url),
   navigate: (target: string, options?: BrowserNavigationOptions): Promise<IntegratedBrowserResponse> => options ? requireApi().navigate(target, options) : requireApi().navigate(target),
+  navigateForChat: async (target: string, signal?: AbortSignal): Promise<IntegratedBrowserObservationResponse> => {
+    const api = requireApi();
+    if (!api.navigateForChat) return { success: false, error: 'La navegación del chat requiere actualizar la aplicación.' };
+    signal?.throwIfAborted();
+    const requestId = crypto.randomUUID();
+    const cancel = () => { void api.cancelChatNavigation?.(requestId).catch(() => undefined); };
+    signal?.addEventListener('abort', cancel, { once: true });
+    try { return await api.navigateForChat(requestId, target); }
+    finally { signal?.removeEventListener('abort', cancel); }
+  },
   findInPage: (query: string, forward = true): Promise<IntegratedBrowserResponse> => requireApi().findInPage(query, forward),
   stopFindInPage: (): Promise<IntegratedBrowserResponse> => requireApi().stopFindInPage(),
   setZoom: (action: 'in' | 'out' | 'reset'): Promise<IntegratedBrowserResponse> => requireApi().setZoom(action),
@@ -836,7 +854,8 @@ export const integratedBrowserService = {
   retryDownload: (id: string): Promise<IntegratedBrowserDataResponse> => requireApi().retryDownload(id),
   openDownload: (id: string): Promise<IntegratedBrowserDataResponse> => requireApi().openDownload(id),
   revealDownload: (id: string): Promise<IntegratedBrowserDataResponse> => requireApi().revealDownload(id),
-  clickElement: (ref: string): Promise<IntegratedBrowserInteractionResponse> => requireApi().clickElement(ref),
+  clickElement: (ref: string, requireFullAccess = false, option?: string): Promise<IntegratedBrowserInteractionResponse> =>
+    option === undefined && !requireFullAccess ? requireApi().clickElement(ref) : requireApi().clickElement(ref, requireFullAccess, option),
   typeInElement: (ref: string, text: string, submit?: boolean): Promise<IntegratedBrowserInteractionResponse> =>
     requireApi().typeInElement(ref, text, submit),
   scrollView: (direction: 'up' | 'down' | 'left' | 'right', amount?: number): Promise<IntegratedBrowserResponse> =>

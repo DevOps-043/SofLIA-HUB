@@ -13,6 +13,7 @@ app.whenReady().then(async () => {
   assert.equal(process.versions.electron, process.argv.at(-1));
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !details.url.startsWith('file:') }));
   globalThis.fetch = () => { throw new Error('Red bloqueada en el smoke IPC.'); };
+  const reviewApi = require('./electron/ipc/in-app-review');
   const { setAuthState } = require('./electron/main/auth-state');
   const { registerProjectHubHandlers } = require('./electron/project-hub-handlers');
   setAuthState({ authenticated: true, userId: 'usuario-ficticio' });
@@ -22,7 +23,7 @@ app.whenReady().then(async () => {
   ipcMain.handle = (channel, handler) => handle(channel, async (...args) => {
     const result = await handler(...args); observed?.({ channel, result }); return result;
   });
-  dialog.showMessageBox = async (_parent, options) => {
+  reviewApi.reviewInApp = async (_parent, options) => {
     assert.equal(options.defaultId, 0); assert.equal(options.cancelId, 0); detail = options.detail;
     return { response: accept ? 1 : 0, checkboxChecked: false };
   };

@@ -16,7 +16,6 @@ export function MultiAgentPanel(props: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [contextAttempt, setContextAttempt] = useState(0);
   const epoch = useRef(0);
@@ -98,7 +97,7 @@ export function MultiAgentPanel(props: {
       <button disabled={!state || busy || active || props.source.trim().length < 10 || !props.title.trim() || (provider === 'codex' && !state.codex.configured)}
         onClick={() => void act(async isCurrent => {
           const next = await agentResult(agentRuntimeBridge().start({ title: props.title, source: props.source, provider }));
-          if (isCurrent()) { setSelected(next.id); setConfirmed(false); }
+          if (isCurrent()) setSelected(next.id);
         })} className="rounded bg-accent px-3 py-2 text-white disabled:opacity-40">Analizar en equipo</button>
       {run?.status === 'running' && <button onClick={() => void act(() => agentResult(agentRuntimeBridge().cancel({ runId: run.id })))} disabled={busy}>Detener</button>}
     </div>
@@ -112,7 +111,7 @@ export function MultiAgentPanel(props: {
       })}>Guardar clave</button>
       <button disabled={!state || busy || active} onClick={() => void act(() => agentResult(agentRuntimeBridge().setCodexKey({ apiKey: '' })))}>Retirar clave</button>
     </details>}
-    {!!state?.runs.length && <label className="block text-sm">Historial <select aria-label="Historial de análisis" value={run?.id ?? ''} className="bg-transparent border rounded p-1 max-w-full" onChange={event => { setSelected(event.target.value); setConfirmed(false); }}>
+    {!!state?.runs.length && <label className="block text-sm">Historial <select aria-label="Historial de análisis" value={run?.id ?? ''} className="bg-transparent border rounded p-1 max-w-full" onChange={event => setSelected(event.target.value)}>
       {state.runs.map(item => <option key={item.id} value={item.id}>{item.title} — {statusLabels[item.status]}</option>)}
     </select></label>}
     {run && <div className="space-y-3">
@@ -125,18 +124,16 @@ export function MultiAgentPanel(props: {
       </details>)}
       {(['interrupted', 'failed', 'cancelled'].includes(run.status) || (run.status === 'review' && expired)) && <button disabled={busy || active} onClick={() => void act(async isCurrent => {
         const next = await agentResult(agentRuntimeBridge().recover({ runId: run.id }));
-        if (isCurrent()) { setSelected(next.id); setConfirmed(false); }
+        if (isCurrent()) setSelected(next.id);
       })}>Recuperar análisis</button>}
       {run.status === 'review' && run.digest && <div className="space-y-2">
-        <label className="block text-sm"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> Revisé esta minuta y autorizo crear un borrador en Meeting Ops.</label>
-        <button disabled={busy || !confirmed || expired} onClick={() => void act(async isCurrent => {
+        <button disabled={busy || expired} onClick={() => void act(async isCurrent => {
           const published = await agentResult(agentRuntimeBridge().publish({ runId: run.id, digest: run.digest! }));
           if (isCurrent()) {
-            setConfirmed(false);
             if (published.status === 'published') props.onPublished();
           }
         })} className="rounded bg-accent px-3 py-2 text-white disabled:opacity-40">Crear borrador revisable</button>
-        <p className="text-xs opacity-70">El borrador conserva la revisión y las aprobaciones de Meeting Ops. Esta confirmación vence a los 10 minutos.</p>
+        <p className="text-xs opacity-70">El borrador conserva la revisión y las aprobaciones de Meeting Ops. El control está disponible durante 10 minutos.</p>
       </div>}
     </div>}
   </section>;

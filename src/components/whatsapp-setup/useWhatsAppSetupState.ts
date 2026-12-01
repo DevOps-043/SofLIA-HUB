@@ -241,52 +241,31 @@ export function useWhatsAppSetupState({ actor, apiKey, historyEnabled = true, is
     setError(null);
   }, [actor, masterNumberInput, current, run]);
 
-  const handleToggleContactPermission = useCallback(async (
-    number: string,
-    permission: WhatsAppAccessPermission,
-    enabled: boolean,
+  const handleSavePermissions = useCallback(async (
+    number: string | null,
+    permissions: WhatsAppAccessPermission[],
   ) => {
     if (!window.whatsApp || !current()) return;
-    const currentPermissions = new Set(status.contactPermissions?.[number] || []);
-    if (enabled) currentPermissions.add(permission);
-    else currentPermissions.delete(permission);
-    const nextPermissions = Array.from(currentPermissions);
     const result = await run(() => getWhatsAppApi().setAccessConfig({
       actor,
-      contactPermissions: { [number]: nextPermissions.length > 0 ? nextPermissions : null },
+      ...(number === null
+        ? { masterPermissions: permissions }
+        : { contactPermissions: { [number]: permissions.length ? permissions : null } }),
     }));
     if (!result || !current()) return;
     if (!result.success) {
-      setError(result.error || 'Error al actualizar permisos');
+      setError(result.error || 'No se pudieron guardar los permisos.');
       return;
     }
     setStatus((previous) => {
+      if (number === null) return { ...previous, masterPermissions: permissions };
       const contactPermissions = { ...previous.contactPermissions };
-      if (nextPermissions.length > 0) contactPermissions[number] = nextPermissions;
+      if (permissions.length > 0) contactPermissions[number] = permissions;
       else delete contactPermissions[number];
       return { ...previous, contactPermissions };
     });
     setError(null);
-  }, [actor, status.contactPermissions, current, run]);
-
-  const handleToggleMasterPermission = useCallback(async (
-    permission: WhatsAppAccessPermission,
-    enabled: boolean,
-  ) => {
-    if (!window.whatsApp || !current()) return;
-    const currentPermissions = new Set(status.masterPermissions || []);
-    if (enabled) currentPermissions.add(permission);
-    else currentPermissions.delete(permission);
-    const masterPermissions = Array.from(currentPermissions);
-    const result = await run(() => getWhatsAppApi().setAccessConfig({ actor, masterPermissions }));
-    if (!result || !current()) return;
-    if (!result.success) {
-      setError(result.error || 'Error al actualizar permisos maestros');
-      return;
-    }
-    setStatus((previous) => ({ ...previous, masterPermissions }));
-    setError(null);
-  }, [actor, status.masterPermissions, current, run]);
+  }, [actor, current, run]);
 
   const handleAddGroup = useCallback(async () => {
     if (!window.whatsApp || !groupInput.trim() || !current()) return;
@@ -319,7 +298,7 @@ export function useWhatsAppSetupState({ actor, apiKey, historyEnabled = true, is
   return {
     connecting, error, groupInput, handleAddGroup, handleAddNumber, handleConnect,
     handleDisconnect, handleRemoveGroup, handleRemoveNumber, handleSavePersonalization,
-    handleSaveMasterNumber, handleToggleContactPermission, handleToggleMasterPermission,
+    handleSaveMasterNumber, handleSavePermissions,
     handleUpdateGroupConfig, handleUpdateWhitelistEnabled,
     historyEvents, historyLoading, historyStats, refreshHistory,
     isAvailable: Boolean(window.whatsApp), isGroupPolicyDropdownOpen, masterNumberInput, numberInput,

@@ -18,6 +18,18 @@ describe('Panel WhatsApp y resultados confirmados', () => {
   it('desconexión cancelada conserva estado', async () => { const { result } = await fixture(); api.disconnect.mockResolvedValueOnce({ success: false, error: 'Cancelado' }); await act(() => result.current.handleDisconnect()); expect(result.current.status.connected).toBe(true); expect(result.current.error).toBe('Cancelado'); });
   it('números cancelados conservan lista e input', async () => { const { result } = await fixture(); act(() => result.current.setNumberInput('5216666666666')); api.setAllowedNumbers.mockResolvedValueOnce({ success: false }); await act(() => result.current.handleAddNumber()); expect(result.current.status.allowedNumbers).toEqual(['5215555555555']); expect(result.current.numberInput).toBe('5216666666666'); });
   it('grupo cancelado conserva input y lista', async () => { const { result } = await fixture(); act(() => result.current.setGroupInput('123456@g.us')); api.setGroupConfig.mockResolvedValueOnce({ success: false }); await act(() => result.current.handleAddGroup()); expect(result.current.status.allowedGroups).toEqual([]); expect(result.current.groupInput).toBe('123456@g.us'); });
+  it('guarda los permisos juntos y sólo actualiza el estado después de una respuesta exitosa', async () => {
+    const { result } = await fixture();
+    const number = '5215555555555';
+    const permissions = ['screen_view', 'files_read'] as const;
+    api.setAccessConfig.mockResolvedValueOnce({ success: false, error: 'Cambio cancelado' });
+    await act(() => result.current.handleSavePermissions(number, [...permissions]));
+    expect(api.setAccessConfig).toHaveBeenCalledExactlyOnceWith({ actor, contactPermissions: { [number]: [...permissions] } });
+    expect(result.current.status.contactPermissions[number]).toEqual(['files_read']);
+
+    await act(() => result.current.handleSavePermissions(number, [...permissions]));
+    expect(result.current.status.contactPermissions[number]).toEqual(permissions);
+  });
   it('segundo paso fallido conserva primer cambio confirmado sin inventar el segundo', async () => { const { result } = await fixture(); api.setAccessConfig.mockResolvedValueOnce({ success: false, error: 'Cancelado permisos' }); await act(() => result.current.handleRemoveNumber('5215555555555')); expect(result.current.status.allowedNumbers).toEqual([]); expect(result.current.status.whitelistEnabled).toBe(false); expect(result.current.status.contactPersonalizations).toEqual({}); expect(result.current.status.contactPermissions['5215555555555']).toEqual(['files_read']); expect(result.current.error).toContain('Cancelado'); });
   it('un error de transporte no deja conectando', async () => { const { result } = await fixture(); api.setApiKey.mockRejectedValueOnce(new Error('fallo privado')); await act(() => result.current.handleConnect()); expect(result.current.connecting).toBe(false); expect(result.current.error).not.toContain('privado'); expect(api.connect).not.toHaveBeenCalled(); });
   it('cierre descarta respuesta de carga tardía', async () => {

@@ -55,7 +55,8 @@ const COMPUTED_STYLES = ['display', 'visibility', 'opacity'] as const;
 
 const CONTROL_TAGS = new Set(['a', 'button', 'input', 'textarea', 'select', 'summary']);
 const CONTROL_ROLES = new Set([
-  'button', 'link', 'textbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab', 'menuitem',
+  'button', 'link', 'textbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab', 'option',
+  'menuitem', 'menuitemcheckbox', 'menuitemradio',
 ]);
 const LANDMARK_TAGS: Record<string, string> = {
   main: 'main', nav: 'navigation', header: 'banner', footer: 'contentinfo', aside: 'complementary', form: 'form',

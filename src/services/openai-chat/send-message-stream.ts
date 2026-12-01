@@ -18,7 +18,7 @@ import type {
   StreamResult,
   ToolCallInfo,
 } from '../gemini-chat/types';
-import { TOOL_BUDGET_FINAL_INSTRUCTION, toolBudgetExhaustedMessage } from '../gemini-chat/tool-budget';
+import { TOOL_BUDGET_FINAL_INSTRUCTION, toolBudgetExhaustedMessage, withoutPartialAnswerHeading } from '../gemini-chat/tool-budget';
 import { SOFLIA_MAX_MODEL_ID, recordSofliaMaxTokens } from '../model-quota';
 import { getOpenAI } from './client';
 import { buildHostedTools } from './hosted-tools';
@@ -36,6 +36,9 @@ const MAX_TOOL_ITERATIONS = 10;
  * usuario recibia un "he ejecutado las acciones" sobre una carpeta incompleta.
  */
 const MAX_TOOL_ITERATIONS_WITH_WORKSPACE = 20;
+const MAX_TOOL_ITERATIONS_WITH_COMPUTER = 24;
+const MAX_TOOL_ITERATIONS_WITH_DRIVER_REVIEW = 36;
+const COMPUTER_RECOVERY_INSTRUCTION = 'El último resultado del navegador dejó un paso recuperable. Vuelve a leer la pestaña si cambió la página o un diálogo cubre el objetivo. Usa los controles visibles del diálogo y las etiquetas observadas para seleccionar. Consulta el registro si la transferencia sigue pendiente. Evita repetir el clic de descarga. Continúa con los otros paquetes verificables si falta evidencia para uno. Si falta permiso o información esencial, explica el bloqueo.';
 const MAX_OUTPUT_TOKENS = 16384;
 /** Un documento HTML completo no cabe en 16k tokens de salida. */
 const MAX_OUTPUT_TOKENS_WITH_WORKSPACE = 32768;
@@ -81,6 +84,8 @@ export interface OpenAIStreamParams {
   options?: SendMessageStreamOptions;
   useToolLoop: boolean;
   computerUseEnabled: boolean;
+  computerActionTurn?: boolean;
+  driverReview?: boolean;
   useWebSearch: boolean;
   /** Esfuerzo de razonamiento forzado por una politica explicita del turno. */
   reasoningEffort?: string;
@@ -116,7 +121,10 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
 
   const tools = buildTools(params, effort);
   const conWorkspace = Boolean(params.options?.activeSkill?.workspaceId);
-  const maxIterations = conWorkspace ? MAX_TOOL_ITERATIONS_WITH_WORKSPACE : MAX_TOOL_ITERATIONS;
+  const bufferIteration = conWorkspace || params.computerActionTurn || Boolean(options?.onActivity && params.useToolLoop);
+  const maxIterations = params.driverReview ? MAX_TOOL_ITERATIONS_WITH_DRIVER_REVIEW
+    : params.computerActionTurn ? MAX_TOOL_ITERATIONS_WITH_COMPUTER
+    : conWorkspace ? MAX_TOOL_ITERATIONS_WITH_WORKSPACE : MAX_TOOL_ITERATIONS;
   const maxOutputTokens = conWorkspace ? MAX_OUTPUT_TOKENS_WITH_WORKSPACE : MAX_OUTPUT_TOKENS;
   const audio = await prepareAudioEvidence(options?.media ?? [], signal);
   const visual = projectVisualEvidence(options?.images ?? [], audio.remaining);
@@ -133,6 +141,11 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
 
   const stream = (async function* (): AsyncIterable<string> {
     let emittedText = false;
+    let retriedWithoutAction = false;
+    const browserRecoveries = new Set<string>();
+    let retriedIncompleteResponse = false;
+    let triedDriverComparison = false;
+    let searchedWeb = false;
     if (params.prefixNotice) {
       emittedText = true;
       yield `${params.prefixNotice}\n\n`;
@@ -141,15 +154,23 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
       for (let iteration = 0; iteration <= maxIterations; iteration += 1) {
         if (signal?.aborted) return;
         const finalizing = iteration === maxIterations;
-        if (finalizing) input.push({ role: 'user', content: TOOL_BUDGET_FINAL_INSTRUCTION });
+        const phase = { id: crypto.randomUUID(), kind: 'phase', name: finalizing ? 'close' : 'evaluate' } as const;
+        const reportPhase = params.useToolLoop || params.useWebSearch;
+        if (reportPhase) options?.onActivity?.({ ...phase, status: 'running' });
+        if (finalizing) {
+          input.push({ role: 'user', content: TOOL_BUDGET_FINAL_INSTRUCTION });
+          if (params.computerActionTurn) console.info('[OpenAIChat] Límite de rondas de computadora alcanzado.', { rounds: iteration, toolCalls: toolCalls.length });
+        }
         let iterationText = '';
+        let incompleteReason: 'max_output_tokens' | 'content_filter' | 'stream' | undefined;
 
         // Lo ya ejecutado se replica en cada peticion. Sin aligerarlo, escribir
         // un documento largo hace que su contenido viaje otra vez en cada
         // iteracion y el turno acaba topando el limite del proveedor.
-        if (iteration > 0) compactReplayedCalls(input);
+        if (iteration > 0) compactReplayedCalls(input, params.computerActionTurn === true);
 
         const outputItems: any[] = [];
+        const commentary = new Set<string>();
         // El limite por minuto NO llega al abrir el stream: llega leyendolo, y
         // por eso un reintento alrededor de la apertura no lo veia nunca. El
         // intento se repite entero —abrir y consumir— pero SOLO mientras no se
@@ -157,7 +178,9 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
         let emitidoEnIntento = false;
         for (let intento = 0; ; intento += 1) {
           outputItems.length = 0;
+          commentary.clear();
           emitidoEnIntento = false;
+          let completed = false;
           // El canal visible a veces trae andamiaje interno del modelo (tokens
           // de control y el JSON de la llamada que el proveedor no separo en su
           // propio item). Eso es razonamiento y mecanica, no la respuesta.
@@ -170,7 +193,8 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
                 input,
                 max_output_tokens: maxOutputTokens,
                 stream: true,
-                ...(tools.length > 0 ? { tools, tool_choice: finalizing ? 'none' as const : 'auto' as const } : {}),
+                ...(tools.length > 0 ? { tools, tool_choice: finalizing ? 'none' as const : 'auto' as const,
+                  ...(params.computerActionTurn ? { parallel_tool_calls: false } : {}) } : {}),
                 ...(effort ? { reasoning: { effort } } : {}),
               },
               signal ? { signal } : undefined,
@@ -178,10 +202,20 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
 
             for await (const event of events) {
               if (signal?.aborted) return;
+              if (event.type === 'response.output_item.added' && event.item.type === 'message'
+                && 'phase' in event.item && event.item.phase === 'commentary' && bufferIteration) {
+                commentary.add(event.item.id);
+              }
+              if ((event.type === 'response.output_item.added' || event.type === 'response.output_item.done') && event.item.type === 'web_search_call') {
+                const status = event.type === 'response.output_item.added' ? 'running' : event.item.status === 'completed' ? 'completed' : 'failed';
+                if (status === 'completed') searchedWeb = true;
+                options?.onActivity?.({ id: event.item.id, kind: 'tool', name: 'web_research', status });
+              }
               if (event.type === 'response.output_text.delta' && event.delta) {
+                if (commentary.has(event.item_id)) continue;
                 const safeDelta = sanitizer.push(event.delta as string);
                 if (safeDelta) {
-                  if (conWorkspace) {
+                  if (bufferIteration) {
                     // Aunque se retenga hasta conocer si es una respuesta
                     // final o una tanda de herramientas, ya no es seguro
                     // reintentar la peticion: duplicaria ese mismo texto.
@@ -205,12 +239,17 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
                 continue;
               }
               if (event.type === 'response.completed') {
+                completed = true;
                 noteTokenUsage(params, event.response?.usage?.total_tokens);
               }
+              if (event.type === 'response.incomplete' && params.computerActionTurn) {
+                incompleteReason = event.response?.incomplete_details?.reason ?? 'stream';
+              }
             }
+            if (params.computerActionTurn && !completed) incompleteReason ??= 'stream';
             const safeTail = sanitizer.flush();
             if (safeTail) {
-              if (conWorkspace) {
+              if (bufferIteration) {
                 emitidoEnIntento = true;
                 iterationText += safeTail;
               }
@@ -223,7 +262,7 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
             break;
           } catch (error) {
             const espera = retryDelayMs(error, intento);
-            if (emitidoEnIntento && conWorkspace && iterationText) {
+            if (emitidoEnIntento && conWorkspace && !params.computerActionTurn && iterationText) {
               // El texto se retiene solo para validar un cierre normal. Si la
               // peticion falla despues de producirlo, se conserva como texto
               // parcial antes de anexar el error publico.
@@ -237,8 +276,29 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
           }
         }
 
+        if (reportPhase) options?.onActivity?.({ ...phase, status: incompleteReason ? 'interrupted' : 'completed' });
+        if (incompleteReason) {
+          console.info('[OpenAIChat] Inferencia de computadora incompleta.', { round: iteration + 1, reason: incompleteReason });
+          if (!finalizing && !retriedIncompleteResponse && incompleteReason !== 'content_filter') {
+            retriedIncompleteResponse = true;
+            input.push({ role: 'user', content: 'La generación anterior quedó incompleta. Retoma desde los resultados confirmados y emite sólo la siguiente acción necesaria o un cierre breve si ya hay evidencia suficiente.' });
+            continue;
+          }
+          yield incompleteReason === 'content_filter'
+            ? getPublicAiErrorMessage('safety') : `La generación terminó antes de poder verificar el encargo. ${computerActionIncompleteMessage(toolCalls)}`;
+          return;
+        }
+
         const functionCalls = outputItems.filter((item) => item.type === 'function_call');
         if (functionCalls.length === 0) {
+          if (params.computerActionTurn) iterationText = withoutPartialAnswerHeading(iterationText).trim();
+          if (params.driverReview && options?.driverInventory?.success === true && !finalizing && !triedDriverComparison
+            && !searchedWeb && !toolCalls.some(call => call.name === 'navigate_integrated_browser')) {
+            triedDriverComparison = true;
+            options?.onActivity?.({ id: crypto.randomUUID(), kind: 'phase', name: 'recover', status: 'completed' });
+            input.push({ role: 'user', content: 'Ya tienes el inventario local. Consulta ahora las páginas oficiales para comprobar las versiones instaladas. Si un permiso bloquea la consulta, informa el bloqueo.' });
+            continue;
+          }
           const completion = await inspectWorkspaceCompletion(params.options?.activeSkill);
           if (completion.required && !completion.ready && !finalizing) {
             // No se muestra el "listo" de esta iteracion: el disco lo
@@ -257,20 +317,37 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
             yield workspaceIncompleteMessage(params.options?.activeSkill);
             return;
           }
+          if (params.computerActionTurn && promisesAction(iterationText)) {
+            if (!finalizing && !retriedWithoutAction) {
+              retriedWithoutAction = true;
+              input.push({ role: 'user', content: 'La respuesta sólo adelantó una acción. Si puedes avanzar, llama ahora a la herramienta y comprueba el resultado. Si falta un permiso o dato imprescindible, indica cuál.' });
+              continue;
+            }
+            yield computerActionIncompleteMessage(toolCalls);
+            return;
+          }
+          const recoveryKey = params.computerActionTurn && !finalizing && browserRecoveryKey(toolCalls[toolCalls.length - 1]);
+          if (recoveryKey && browserRecoveries.size < 3 && !browserRecoveries.has(recoveryKey)) {
+            browserRecoveries.add(recoveryKey);
+            options?.onActivity?.({ id: crypto.randomUUID(), kind: 'phase', name: 'recover', status: 'completed' });
+            input.push({ role: 'user', content: COMPUTER_RECOVERY_INSTRUCTION });
+            continue;
+          }
           if (iterationText) {
             emittedText = true;
             yield iterationText;
           }
           // Un turno cuyo canal visible solo traia andamiaje se queda sin texto
           // tras el saneado: es preferible decirlo a dejar la burbuja vacia.
-          if (!emittedText) yield UNUSABLE_RESPONSE_MESSAGE;
+          if (!iterationText && params.computerActionTurn) yield computerActionIncompleteMessage(toolCalls);
+          else if (!emittedText) yield UNUSABLE_RESPONSE_MESSAGE;
           return;
         }
 
         // Ninguna llamada adicional se ejecuta aunque el proveedor ignore NONE.
         if (finalizing) break;
 
-        if (iterationText) {
+        if (iterationText && !params.computerActionTurn && (conWorkspace || !options?.onActivity)) {
           emittedText = true;
           yield iterationText;
         }
@@ -284,7 +361,8 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
         const ejecutadas = await runFunctionCalls(functionCalls, params, toolCalls, generatedImages, input);
         if (signal?.aborted) return;
         if (ejecutadas === 0) {
-          if (!emittedText) yield UNUSABLE_RESPONSE_MESSAGE;
+          if (params.computerActionTurn) yield computerActionIncompleteMessage(toolCalls);
+          else if (!emittedText) yield UNUSABLE_RESPONSE_MESSAGE;
           return;
         }
       }
@@ -292,6 +370,8 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
       const completion = await inspectWorkspaceCompletion(params.options?.activeSkill);
       if (completion.required && !completion.ready) {
         yield workspaceIncompleteMessage(params.options?.activeSkill);
+      } else if (params.computerActionTurn) {
+        yield computerActionIncompleteMessage(toolCalls);
       } else {
         const separator = emittedText ? '\n\n' : '';
         yield `${separator}${toolBudgetExhaustedMessage(toolCalls)}`;
@@ -304,6 +384,10 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
       console.warn('[OpenAIChat] stream failed:', { modelId: params.modelId, error });
       // Sin texto emitido, dejar que el llamador muestre su mensaje de error;
       // con texto ya en pantalla, reemplazarlo lo borraria: se anexa el aviso.
+      if (params.computerActionTurn && toolCalls.length) {
+        yield `${emittedText ? '\n\n' : ''}${computerActionIncompleteMessage(toolCalls)}`;
+        return;
+      }
       if (!emittedText) throw error;
       yield `\n\n${getPublicAiErrorMessage(error)}`;
     } finally {
@@ -312,6 +396,37 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
   })();
 
   return { stream, sources: sourcesPromise, toolCalls, generatedImages };
+}
+
+function promisesAction(text: string): boolean {
+  const normalized = text.trim().toLowerCase();
+  if (!normalized || normalized.length > 220 || normalized.includes('?')) return false;
+  return /^(?:(?:primero|ahora)[, ]+)?(?:voy a (?:abrir|buscar|descargar|navegar|revisar|comprobar|identificar|comparar)|abriré|buscaré|descargaré|revisaré|comprobaré|identificaré|compararé)(?=\s|[,.!]|$)/u.test(normalized);
+}
+
+function browserRecoveryKey(last?: ToolCallInfo): string | undefined {
+  if (!last || !['navigate_integrated_browser', 'click_browser_element', 'read_browser_dom', 'inspect_browser_downloads'].includes(last.name)) return undefined;
+  try {
+    const result = JSON.parse(last.result || '{}');
+    if (result.errorStage === 'interaction' && typeof result.error === 'string'
+      && /^(?:Otro elemento cubre|El selector o la opción|Indica en option)/.test(result.error)) return 'dialog';
+    if (result.errorStage === 'target') return 'target';
+    if (result.pageLoading === true) return 'loading';
+    if (result.downloadAttempt?.status === 'not-observed') return 'download';
+    if (result.waitTimedOut === true && result.madeProgress === true) return 'download-progress';
+  } catch { /* Sólo se reanuda con evidencia estructurada. */ }
+  return undefined;
+}
+
+function computerActionIncompleteMessage(toolCalls: ToolCallInfo[]): string {
+  const last = toolCalls[toolCalls.length - 1];
+  if (!last) return 'No pude iniciar la acción en la computadora en este turno.';
+  try {
+    const result = JSON.parse(last.result || '{}');
+    const detail = result.outcome?.mensaje || (result.success === false ? result.error || result.message : undefined);
+    if (typeof detail === 'string' && detail.trim()) return `No pude verificar el cierre de la tarea. Último resultado: ${detail.slice(0, 300)}`;
+  } catch { /* El último resultado puede no ser JSON. */ }
+  return 'La última acción devolvió un resultado, pero no pude comprobar que el encargo completo terminara.';
 }
 
 /**
@@ -325,8 +440,9 @@ export async function sendOpenAIMessageStream(params: OpenAIStreamParams): Promi
  * sustituyen los valores voluminosos, y el propio marcador le dice al modelo
  * como recuperarlos.
  */
-function compactReplayedCalls(input: ResponseInput): void {
+function compactReplayedCalls(input: ResponseInput, computerActionTurn: boolean): void {
   dropStaleScreenshots(input);
+  if (computerActionTurn) dropStaleBrowserDom(input);
   fitInputBudget(input);
   for (const item of input as Array<{ type?: string; arguments?: string }>) {
     if (item?.type !== 'function_call' || typeof item.arguments !== 'string') continue;
@@ -347,6 +463,23 @@ function compactReplayedCalls(input: ResponseInput): void {
       aligerado = true;
     }
     if (aligerado) item.arguments = JSON.stringify(parsed);
+  }
+}
+
+/** Guarda la evidencia de las acciones anteriores y retira sus referencias DOM obsoletas. */
+function dropStaleBrowserDom(input: ResponseInput): void {
+  let recent = 0;
+  for (let index = input.length - 1; index >= 0; index -= 1) {
+    const item = input[index];
+    if (item.type !== 'function_call_output' || typeof item.output !== 'string') continue;
+    try {
+      const result = JSON.parse(item.output);
+      if (!result?.dom || !['integrated-browser-dom', 'integrated-browser-controller'].includes(result.source)) continue;
+      if (recent++ < 2) continue;
+      const { dom, ...evidence } = result;
+      item.output = JSON.stringify({ ...evidence, previousPage: { title: dom.title, url: dom.url },
+        observationNote: 'Observación anterior. Lee la pestaña activa para obtener referencias vigentes.' });
+    } catch { /* Las salidas sin JSON se conservan como llegaron. */ }
   }
 }
 
@@ -458,7 +591,15 @@ async function runFunctionCalls(
 ): Promise<number> {
   let ejecutadas = 0;
   for (const call of calls) {
-    if (!isKnownGeminiTool(call.name, params.options?.activeSkill)) continue;
+    if (params.options?.signal?.aborted) break;
+    const known = isKnownGeminiTool(call.name, params.options?.activeSkill);
+    if (!known || (params.computerActionTurn && ejecutadas > 0)) {
+      params.options?.onActivity?.({ id: crypto.randomUUID(), kind: 'tool', name: known ? call.name : 'unknown_tool', status: 'interrupted' });
+      input.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify({
+        success: false, error: 'Esta llamada no se ejecutó. Elige una herramienta disponible a partir del resultado de la acción anterior.',
+      }) });
+      continue;
+    }
     const args = parseToolArguments(call.arguments);
     let output: unknown;
     let imagenes: string[] = [];
@@ -504,7 +645,7 @@ function buildTools(params: OpenAIStreamParams, effort: ReasoningEffort | undefi
   // `use_computer` se mantiene: delega la conduccion de la pantalla al actuador
   // del proceso main, que resuelve DPI y multi-monitor.
   const functionTools = params.useToolLoop
-    ? toOpenAITools(buildTurnToolGroups(params.computerUseEnabled, params.options?.activeSkill))
+    ? toOpenAITools(buildTurnToolGroups(params.computerUseEnabled, params.options?.activeSkill, false, params.options?.browserTurnSurface))
     : [];
 
   return [

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { app, BrowserWindow, WebContentsView, dialog } = require('electron');
+const { app, BrowserWindow, WebContentsView } = require('electron');
 const [sandbox, expectedVersion, phase] = process.argv.slice(2);
 if (!path.isAbsolute(sandbox || '') || !path.basename(sandbox).startsWith('pulse-browser-smoke-')
   || phase !== 'passkeys' || process.versions.electron !== expectedVersion) app.exit(1);
@@ -31,9 +31,10 @@ void app.whenReady().then(async () => {
   report.windowsPlatformAvailable = await contents.executeJavaScript('PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()');
   assert.equal(typeof report.windowsPlatformAvailable, 'boolean');
   check('consulta nativa de disponibilidad del proveedor sin abrir autenticación');
-  const originalDialog = dialog.showMessageBox;
+  const reviewApi = require(path.join(sandbox, 'compiled', 'ipc', 'in-app-review.js'));
+  const originalDialog = reviewApi.reviewInApp;
   let response = 1, current = true;
-  dialog.showMessageBox = async (_parent, options) => {
+  reviewApi.reviewInApp = async (_parent, options) => {
     assert.equal(options.defaultId, 0); assert.equal(options.cancelId, 0);
     return { response, checkboxChecked: false };
   };
@@ -46,7 +47,7 @@ void app.whenReady().then(async () => {
   assert.equal(await choose(), undefined); check('cancelar selección no devuelve credencial');
   await new Promise(resolve => setImmediate(resolve)); current = false; response = 1;
   assert.equal(await choose(), undefined); assert.equal(calls, 3); check('contexto obsoleto cancela y cada callback se resuelve una sola vez');
-  selection.dispose(); selection = null; dialog.showMessageBox = originalDialog;
+  selection.dispose(); selection = null; reviewApi.reviewInApp = originalDialog;
   contents.debugger.attach('1.3');
   await contents.debugger.sendCommand('WebAuthn.enable', { enableUI: false });
   const { authenticatorId } = await contents.debugger.sendCommand('WebAuthn.addVirtualAuthenticator', { options: {

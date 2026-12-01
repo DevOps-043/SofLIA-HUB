@@ -128,6 +128,16 @@ const METRICS = {
 };
 
 describe('lectura del DOM por DOMSnapshot', () => {
+  it('expone opciones de menús web con una referencia de Chromium', () => {
+    const capture = newCapture();
+    const root = capture.documents[0].nodes;
+    const stringIndex = (value: string) => capture.strings.push(value) - 1;
+    root.nodeName[6] = stringIndex('div');
+    root.attributes[6] = [stringIndex('role'), stringIndex('option'), stringIndex('aria-label'), stringIndex('Windows 11 25H2')];
+    const snapshot = buildSnapshot(capture, METRICS, 'https://example.com');
+    expect(snapshot?.controls).toContainEqual(expect.objectContaining({ ref: 'cdp-106', role: 'option', name: 'Windows 11 25H2' }));
+  });
+
   it('traduce la captura al contrato de observacion', () => {
     const snapshot = buildSnapshot(newCapture(), METRICS, 'https://example.com/facturas');
 

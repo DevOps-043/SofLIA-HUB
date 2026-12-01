@@ -94,16 +94,16 @@ try {
     'integrated-browser/platform-types', 'integrated-browser/profile-scope',
     'integrated-browser/session-store', 'integrated-browser/session-checkpoint', 'integrated-browser/browser-history-store',
     'integrated-browser/resource-policy',
-    'integrated-browser/perception-state', 'integrated-browser/page-observation', 'integrated-browser/dom-limits',
+    'integrated-browser/perception-state', 'integrated-browser/page-observation', 'integrated-browser/page-interaction', 'integrated-browser/dom-limits',
     'integrated-browser/agent-world', 'integrated-browser/cdp-dom-snapshot',
     'integrated-browser/bookmark-store', 'integrated-browser/diagnostic-report',
     'integrated-browser/page-tools', 'integrated-browser/download-manager', 'main/shutdown-guard',
-    'main/app-lifecycle', 'app-protocol',
+    'main/app-lifecycle', 'app-protocol', 'ipc/in-app-review', 'ipc/review-surface', 'ipc/review-document',
     'integrated-browser/credential-vault', 'integrated-browser/credential-vault-format',
     'integrated-browser/credential-errors',
     'integrated-browser/agent-audit-store', 'integrated-browser/sqlite-schema',
     'integrated-browser/sqlite-store-recovery',
-    'integrated-browser/semantic-memory-store', 'integrated-browser/semantic-memory-recovery',
+    'integrated-browser/semantic-memory-store', 'integrated-browser/semantic-memory-recovery', 'ai-provider/embeddings',
     'integrated-browser/policy-file-recovery', 'integrated-browser/site-permissions', 'integrated-browser/types',
     'integrated-browser/recovery-review-lifetime',
     'integrated-browser/recovery-file-publication',
@@ -130,6 +130,10 @@ try {
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.writeFile(destination, compiled.outputText, { flag: 'wx' });
   }
+  // La recuperación usa el identificador real del modelo. El cliente de red
+  // queda fuera de la prueba y falla si algún caso intenta abrir una sesión.
+  await fs.writeFile(path.join(sandbox, 'compiled', 'ai-provider', 'session-client.js'),
+    "exports.getSessionOpenAIClient = async () => { throw new Error('Proveedor de red bloqueado en esta prueba.'); };\n", { flag: 'wx' });
   let hasLimitations = false;
   // Dependencias compartidas de los módulos que ejecuta el smoke.
   const sharedModules = [

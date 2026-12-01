@@ -8,6 +8,7 @@
  * `tool-display-names.test.ts` falla si alguna queda sin etiqueta.
  */
 export const TOOL_DISPLAY_NAMES: Record<string, string> = {
+  unknown_tool: 'Herramienta no disponible',
   analisis_en_equipo: 'Especialistas trabajando en equipo...',
   // Investigacion web y entregables
   web_research: 'Investigando en la web...',
@@ -34,12 +35,14 @@ export const TOOL_DISPLAY_NAMES: Record<string, string> = {
   execute_command: 'Ejecutando comando...',
   open_application: 'Abriendo aplicación...',
   get_system_info: 'Info del sistema...',
+  driver_inventory: 'Consultando controladores instalados…',
   clipboard_read: 'Leyendo portapapeles...',
   clipboard_write: 'Copiando al portapapeles...',
   take_screenshot: 'Capturando pantalla...',
   use_computer: 'Usando computadora...',
   show_visual_guidance: 'Señalando en pantalla...',
   run_background_command: 'Ejecutando en segundo plano...',
+  inspect_browser_downloads: 'Comprobando la descarga…',
   list_process_sessions: 'Revisando procesos...',
   poll_process_session: 'Consultando el proceso...',
   kill_process_session: 'Deteniendo el proceso...',

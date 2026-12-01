@@ -78,6 +78,58 @@ function installVisibleBrowserObservation(options?: { observation?: BrowserObser
 }
 
 describe('gemini-chat: prioridad accion vs grounding web', () => {
+  it('carga una vez el inventario y conserva Terra para la solicitud de revisar y descargar controladores', async () => {
+    const { executeComputerTool } = await import('../../services/computer-use-service');
+    const getSystemInfo = vi.mocked(executeComputerTool).mockResolvedValueOnce(JSON.stringify({
+      success: true, inventory: { status: 'detected', model: 'Modelo QA', drivers: [{ name: 'Adaptador QA', version: '30.0.0.1' }] },
+    }));
+    try {
+      const { sendMessageStream } = await import('../../services/gemini-chat');
+      const onActivity = vi.fn();
+      await sendMessageStream('revisa si de los controladores hay alguno actualizable en sus respectivas páginas y descárgalos', [],
+        { model: 'gpt-6.1-terra', onActivity });
+      expect(getSystemInfo).toHaveBeenCalledExactlyOnceWith('get_system_info', { drivers: true }, expect.any(AbortSignal));
+      expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ name: 'driver_inventory', status: 'completed' }));
+      expect(providerMocks.sendOpenAIMessageStream).toHaveBeenCalledWith(expect.objectContaining({
+        modelId: 'gpt-6.1-terra', useToolLoop: true, useWebSearch: true, computerActionTurn: true, driverReview: true,
+        finalMessage: expect.stringContaining('30.0.0.1'),
+        options: expect.objectContaining({ browserTurnSurface: 'integrated' }),
+        systemInstruction: expect.stringContaining('No abras instaladores'),
+      }));
+      await sendMessageStream('¿Cómo reviso y actualizo controladores?', [], { model: 'gpt-6.1-terra' });
+      expect(getSystemInfo).toHaveBeenCalledTimes(1);
+      const { executeGeminiToolCall } = await import('../../services/gemini-chat/tool-dispatch');
+      const options = { driverInventory: { version: 'inicial' } };
+      const initial = await executeGeminiToolCall('get_system_info', { drivers: true }, options, [], []);
+      expect(initial.functionResponse.response).toEqual(options.driverInventory);
+      getSystemInfo.mockResolvedValueOnce('{"version":"actual"}');
+      const current = await executeGeminiToolCall('get_system_info', { drivers: true, refresh: true }, options, [], []);
+      expect(current.functionResponse.response).toEqual({ version: 'actual' });
+      await sendMessageStream('Descárgalos', [], { model: 'gpt-6.1-terra' });
+      expect(providerMocks.sendOpenAIMessageStream).toHaveBeenLastCalledWith(expect.objectContaining({
+        useToolLoop: true, computerActionTurn: true, driverReview: false,
+      }));
+      expect(getSystemInfo).toHaveBeenCalledTimes(2);
+    } finally {
+      getSystemInfo.mockClear();
+    }
+  });
+
+  it.each([
+    ['descárgalos eh instálalos', 'mixed', 'Con la aprobación correspondiente, usa el agente de escritorio'],
+    ['descárgalos y no los instales', 'integrated', 'No abras instaladores'],
+    ['descárgalos y dime cómo instalar', 'integrated', 'No abras instaladores'],
+    ['descárgalos y dime cómo se instala cada uno', 'integrated', 'No abras instaladores'],
+  ])('separa la revisión web de la instalación para «%s»', async (action, surface, instruction) => {
+    const { sendMessageStream } = await import('../../services/gemini-chat');
+    await sendMessageStream(`revisa si de los controladores hay alguno actualizable en sus respectivas páginas y ${action}`, [],
+      { model: 'gpt-6.1-terra' });
+    expect(providerMocks.sendOpenAIMessageStream).toHaveBeenLastCalledWith(expect.objectContaining({
+      driverReview: true, options: expect.objectContaining({ browserTurnSurface: surface }),
+      systemInstruction: expect.stringContaining(instruction),
+    }));
+  });
+
   it('entrega al coordinador los dos aportes reales y al equipo el encargo del historial', async () => {
     providerMocks.workerCall.mockResolvedValue({ output_text: 'Propuesta del especialista' });
     const { sendMessageStream } = await import('../../services/gemini-chat');
@@ -514,7 +566,7 @@ describe('gemini-chat: prioridad accion vs grounding web', () => {
     const providerCalls = providerMocks.sendOpenAIMessageStream.mock.calls as unknown as Array<[{ systemInstruction?: string }]>;
     const lastProviderCall = providerCalls[providerCalls.length - 1]?.[0];
     expect(lastProviderCall?.systemInstruction)
-      .toContain('Reserva use_computer para lo que ese controlador no cubra');
+      .toContain('Usa use_computer sólo para acciones explícitas en aplicaciones externas');
     expect(mockChatsCreate).not.toHaveBeenCalled();
   });
 

@@ -11,10 +11,12 @@ import {
 } from '../../services/gemini-tools/tool-names';
 
 /**
- * Herramientas que el pipeline emite por su cuenta hacia `onToolCall` sin estar
+ * Herramientas que el pipeline emite por su cuenta hacia la interfaz sin estar
  * declaradas ante el modelo (estado visible de investigacion y navegador).
  */
 const SYNTHETIC_TOOL_NAMES = [
+  'driver_inventory',
+  'unknown_tool',
   'web_research',
   'analisis_en_equipo',
   'research_actions',

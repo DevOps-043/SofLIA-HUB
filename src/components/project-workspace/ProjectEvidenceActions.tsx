@@ -22,7 +22,6 @@ export function ProjectEvidenceActions({
   onRefresh: () => void;
 }) {
   const [editing, setEditing] = useState(false),
-    [removing, setRemoving] = useState(false),
     [title, setTitle] = useState(text(row.title)),
     [summary, setSummary] = useState(text(row.summary));
   const mutation = useProjectMutation();
@@ -45,8 +44,8 @@ export function ProjectEvidenceActions({
           </Button>
         )}
         {canManage && (
-          <Button size="sm" variant="ghost" onClick={() => setRemoving(true)}>
-            Retirar archivo
+          <Button size="sm" variant="danger" disabled={mutation.busy} onClick={() => void mutation.run(() => projectHubApi.archiveEvidence(target), onRefresh)}>
+            Archivar archivo
           </Button>
         )}
       </div>
@@ -103,32 +102,6 @@ export function ProjectEvidenceActions({
             Cancelar edición del archivo
           </Button>
         </form>
-      )}
-      {removing && (
-        <div>
-          <p className="mb-2 text-xs text-secondary">
-            Se archivará este recurso en el proyecto. El contenido original y
-            las copias existentes permanecerán guardados.
-          </p>
-          <Button
-            size="sm"
-            disabled={mutation.busy}
-            onClick={() =>
-              void mutation.run(
-                () => projectHubApi.archiveEvidence(target),
-                () => {
-                  setRemoving(false);
-                  onRefresh();
-                },
-              )
-            }
-          >
-            Confirmar retiro del archivo
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setRemoving(false)}>
-            Conservar archivo
-          </Button>
-        </div>
       )}
     </div>
   );

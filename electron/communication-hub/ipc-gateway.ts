@@ -1,5 +1,5 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { getOrganizationContext } from '../main/organization-context';
 import { communicationOperation, withCommunicationOperation } from './operation-context';
 import { boundedJsonSnapshot } from '../../src/shared/bounded-json';
@@ -12,7 +12,7 @@ export function communicationGateway(key: object, windows: () => (BrowserWindow 
   let gateway = gateways.get(key); if (!gateway) { gateway = createGateway(windows); gateways.set(key, gateway); } return gateway;
 }
 function createGateway(windows: () => (BrowserWindow | null)[]) {
-  const confirm = nativeConfirmation('Autorizar cambio en comunicaciones');
+  const confirm = inAppConfirmation('Autorizar cambio en comunicaciones');
   let active = 0;
   const run = async (channel: string, event: IpcMainInvokeEvent, action: () => Promise<unknown>) => {
       const caller = trustedAppCaller(event, windows), org = getOrganizationContext();

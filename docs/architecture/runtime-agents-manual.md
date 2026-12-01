@@ -158,7 +158,7 @@ conclusión sea correcta. Ver [contrato y límites de adjuntos](integrated-brows
 
 1. Envía el mensaje inicial con `withGeminiModelCall` (timeout, reintento y
    circuit breaker en `resilience.ts`).
-2. Ejecuta hasta **10 tandas** de herramientas (**20** con workspace). En cada vuelta:
+2. Ejecuta hasta **10 tandas** de herramientas (**20** con workspace y **36** para revisión de controladores). En cada vuelta:
    - acumula imágenes `inlineData` que emite la ejecución de código
      (gráficas de matplotlib) para adjuntarlas al mensaje final;
    - filtra las `functionCall` del candidato;
@@ -176,7 +176,23 @@ conclusión sea correcta. Ver [contrato y límites de adjuntos](integrated-brows
    hay cierre útil o el workspace sigue incompleto, devuelve el aviso honesto de
    presupuesto/tarea incompleta. No afirma éxito por alcanzar un límite.
 
+**Actividad del turno** muestra las evaluaciones y las llamadas de herramientas
+del chat con sus estados, incluidas las búsquedas hospedadas que publica OpenAI.
+El mensaje guarda sólo los identificadores, nombres y estados acotados en sus
+metadatos. Los argumentos, las salidas completas y el razonamiento privado se
+mantienen fuera de ese historial. El texto de avance de las rondas de acciones
+queda separado del cierre del turno.
+
 ### 2.1.1 Permisos locales de comandos y archivos
+
+El menú `+` del compositor ofrece **Permisos de computadora**. Las operaciones
+revisadas por main usan una vista interna de SofLIA. **Aprobar por mí** es el
+modo inicial y autoriza acciones de bajo riesgo mediante reglas. **Acceso
+completo** requiere una autorización al activarse. SofLIA la guarda para la
+cuenta en este equipo y la restaura al reiniciar. Computer Use ejecuta los
+pasos locales sin otra revisión mientras el permiso está activo. Consulta el
+[contrato de autorización](../security/computer-use-ipc.md) para conocer qué
+operaciones requieren revisión y cuándo se revoca el permiso.
 
 La presentación de [confirmaciones accesibles](../ux/accessibility.md#confirmación-de-acciones-del-chat)
 conserva una identidad efímera por revisión; su resolver pertenece al controlador
@@ -184,9 +200,10 @@ del chat. Esa identidad renderer no es un permiso ni un contrato IPC.
 
 La [confirmación del chat](../../src/services/computer-use/confirmation.ts)
 permite los movimientos reversibles solicitados (`move_item`, `organize_files`,
-`batch_move_files`) sin modal. Borrado, envíos, efectos externos y acciones remotas
-conservan HITL. Los comandos simples de consulta no interrumpen; los desconocidos
-piden aprobación inicial.
+`batch_move_files`) sin modal. En Aprobar por mí se revisan borrados, envíos y
+otros efectos externos sujetos a autorización. Las acciones remotas conservan
+sus propias confirmaciones. Los comandos simples de consulta no interrumpen;
+los desconocidos piden aprobación inicial.
 
 Los comandos locales no sensibles ofrecen **Cancelar**, **Ejecutar** y
 **Siempre permitir**. Esta última guarda únicamente una huella SHA-256 por
@@ -223,6 +240,15 @@ tardan minutos. `LONG_RUNNING_TOOL_TIMEOUTS_MS` eleva a **15 minutos**
 `use_computer` y `use_computer_on_node`. Si aun así expira `use_computer`, el
 chat llama `window.desktopAgent.abort()` para no dejar un agente zombi
 ejecutando acciones a espaldas del usuario.
+
+`navigate_integrated_browser` abre la pestaña integrada aunque el panel esté
+cerrado y devuelve su DOM vigente. La carga inicial vence a los 25 segundos.
+La cancelación se enlaza al identificador de la llamada y al documento de
+origen. `inspect_browser_downloads` consulta el registro del navegador y puede
+esperar hasta 45 segundos por una transferencia concreta. Sólo un registro
+completado devuelve la ruta guardada. Si se mueve el archivo, la comprobación
+del destino se hace con `get_file_info`. `get_system_info` admite `graphics: true`
+para consultar GPU sin lanzar comandos generados por el modelo.
 
 ### 2.3 Modelos y razonamiento
 
@@ -294,9 +320,49 @@ externos.
 OpenAI recibe `web_search` hospedado con `tool_choice: auto` cuando la intención
 requiere investigación pública. Gemini conserva primero el modelo elegido por
 el usuario y usa Google Search/URL Context; los modelos de fallback sólo se
-intentan después. En ambos proveedores la jerarquía es DOM o búsqueda web,
-navegación determinista y, únicamente si hacen falta percepción visual o
-acciones iterativas, `use_computer`.
+intentan después. Ambos proveedores usan DOM, navegación y captura de la propia
+pestaña para tareas web. El catálogo y el dispatcher reservan `use_computer`
+para fases externas explícitas. Los turnos web omiten la preparación automática
+de especialistas. El usuario puede pedir el equipo expresamente.
+
+Para guardar una descarga, el agente abre la página oficial y acciona su
+enlace por DOM. Para revelar un enlace fuera de la vista puede buscar un
+fragmento de su etiqueta o ruta con `scroll_integrated_browser` y `find_link`.
+`click_browser_element` con `wait_for_download` espera hasta
+ocho segundos por registros nuevos y devuelve la página observada después del
+clic. Los registros son candidatos que se verifican por archivo y origen.
+Si el clic inicia una navegación, la lectura posterior espera hasta seis
+segundos y señala una carga pendiente. `inspect_browser_downloads` confirma
+el estado y la ruta al completarse. Si vence la espera y avanzaron los bytes,
+el agente puede esperar el mismo identificador. Tras un movimiento solicitado,
+comprueba el destino por su ruta. Un rechazo del sitio orienta la búsqueda de
+otra opción oficial. Las acciones de la pestaña se registran en el chat sin
+presentar el orbe de escritorio.
+
+El turno de computadora de OpenAI dispone de 24 rondas, o 36 para revisar
+controladores, y ejecuta una acción
+local por inferencia. Una generación interrumpida puede reanudarse desde el
+último resultado confirmado. Un cierre anticipado tras un resultado recuperable
+permite una continuación acotada. Al alcanzar el límite, el chat resume los
+resultados observados y los pasos pendientes con las herramientas desactivadas.
+
+La revisión de actualizaciones de controladores comienza con `get_system_info`
+y `drivers: true`. En Windows devuelve fabricante, modelo, compilación y versión comercial del sistema
+y hasta 60 registros de controladores de dispositivos presentes. Los
+identificadores de producto permiten cotejar paquetes sin conservar IDs de
+instancia. El orquestador agrupa por paquete, revisa fuentes oficiales y
+comprueba la transferencia antes de informar que el archivo se guardó. Para
+comprobar un cambio real en un controlador, `refresh: true` hace una lectura
+nueva del inventario en lugar de reutilizar la observación inicial del turno.
+Si el usuario también pide instalar, el turno conserva la pestaña para el
+catálogo y la transferencia y habilita la fase de escritorio. La instrucción
+exige compatibilidad comprobada, descarga verificada y aprobación humana antes
+de operar el instalador. Un reinicio pendiente queda a cargo del usuario.
+
+El DOM que cruza al modelo reserva espacio para los controles y el enlace
+revelado. El contexto del turno conserva las dos últimas observaciones DOM
+completas y retiene los estados de descarga de las anteriores. Los plazos de
+herramientas locales se gestionan de forma independiente del circuito de inferencia.
 
 Antes de la primera captura supervisada, main espera un viewport publicado por
 el renderer tras dibujar los controles del agente. Republicar la misma
@@ -306,10 +372,11 @@ Las guardas de perfil, pestaña, documento, control y permisos siguen vigentes.
 
 Una tarea puede combinar superficies sin cambiar de orquestador: `backend:
 'desktop'` observa aplicaciones externas como Codex; el DOM y el controlador
-determinista regresan a la pestaña integrada; `backend: 'browser'` se reserva
-para interacción visual compleja en esa pestaña. Cada llamada declara su
+determinista regresan a la pestaña integrada. Los selectores nativos se operan
+por etiqueta observada y las opciones de menús web por referencia DOM. Cada llamada declara su
 superficie y un fallo no habilita fallback silencioso. Enviar, publicar, pagar
-o borrar mediante Computer Use requiere HITL antes de iniciar el paso.
+o borrar mediante Computer Use está sujeto al modo de permisos de la ventana
+y a los bloqueos del actuador.
 
 El dispatcher (`tool-dispatch.ts`) rechaza cualquier nombre desconocido
 (`isKnownGeminiTool`) antes de intentar ejecutarlo.
@@ -659,13 +726,13 @@ emergencia y manda sobre el catálogo remoto.
 
 | Herramienta | Qué hace |
 |---|---|
-| `read_browser_dom` | Lee el DOM saneado y acotado de la pestaña activa sin captura base64 ni Computer Use. Cada control expone un `ref` reutilizable por el controlador. |
+| `read_browser_dom` | Lee el DOM saneado y acotado de la pestaña activa sin solicitar una captura visual. Cada control expone un `ref` reutilizable por el controlador. |
 | `capturar_vista_navegador` | Toma un cuadro nuevo de la pestaña visible, a resolución del viewport, sin la cadencia ni el presupuesto reducido de la observación pasiva. Es la ruta de evidencia visual invocable por el modelo, independiente del heurístico de intención del renderer. Si la captura no es utilizable devuelve el motivo y prohíbe describir la escena. |
 | `analizar_video_pestana` | Analiza el video en reproducción sin depender de transcripción. Un video público direccionable viaja por su URI y el proveedor lo procesa con su pista de audio, acotado a una ventana alrededor de la posición de reproducción; cualquier otro reproductor degrada a un muestreo de cuadros con marcas de tiempo, declarado como muestreo. No reproduce, pausa ni navega. |
-| `navigate_integrated_browser` | Abre una URL HTTP(S) o consulta en la pestaña activa y devuelve su DOM saneado, conservando la sesión. |
+| `navigate_integrated_browser` | Abre una URL HTTP(S) o consulta en la pestaña activa, conservando la sesión. Devuelve el DOM o, si la carga tuvo éxito y falló la lectura, conserva el destino y el motivo del fallo de lectura. |
 | `click_browser_element` | Hace clic real sobre el control identificado por su `ref` y devuelve el DOM posterior. Resuelve el elemento vivo y recalcula su punto de impacto, por lo que el scroll o un re-render no desvían la acción. Un control irreversible (enviar, pagar, borrar, cerrar sesión) exige confirmación explícita del usuario. |
 | `type_in_browser_element` | Reemplaza el contenido de un campo editable por su `ref`; enviar con Enter requiere confirmación explícita. Nunca se usa para credenciales. |
-| `scroll_integrated_browser` | Desplaza la pestaña activa para revelar contenido fuera del área visible. |
+| `scroll_integrated_browser` | Desplaza la pestaña activa. Con `find_link` busca un enlace renderizado en el documento principal por etiqueta o ruta y devuelve `dom.matchedLinkRef` cuando puede revelarlo. Requiere permiso de interacción y el clic se solicita por separado. |
 | `go_back_integrated_browser` | Vuelve a la página anterior y devuelve el DOM resultante; complementa al clic para recorrer listas. |
 
 El ciclo `read_browser_dom` → `click_browser_element` → `go_back_integrated_browser`
@@ -755,8 +822,13 @@ marca `truncated` con frecuencia en aplicaciones grandes. El alterno usa
 renderer y que cubre en una sola llamada los iframes del mismo proceso. Se
 habilita con `SOFLIA_BROWSER_CDP_DOM=1` y ante cualquier fallo cae al primero.
 
-Los `ref` que emite cada backend se resuelven distinto: `dom-N` vive en el
-registro del mundo aislado y muere con el re-render; `cdp-N` es un
+La búsqueda `find_link` usa el recorrido en script y un máximo de 1800 enlaces
+en el documento principal. Se ignoran los parámetros y fragmentos de las URLs.
+Un resultado nulo indica que el recorrido no reveló una coincidencia.
+
+Los `ref` que emite cada backend se resuelven distinto: `dom-…` identifica un
+nodo en el registro del mundo aislado. Cambiar el orden de los controles no
+reasigna la referencia a otro nodo. `cdp-N` es un
 `backendNodeId` de Chromium, que sobrevive mientras el nodo siga en el árbol.
 Ambos recalculan el punto de impacto en el momento del clic. Un elemento dentro
 de un iframe de otro origen falla con `marco-aislado` en lugar de señalar una
@@ -1892,9 +1964,8 @@ conocido en la misma sesión sin actuador visual. Si la captura puntual no está
 disponible, la ruta intenta observar con la herramienta antes de afirmar que
 carece de acceso. Los clics, la escritura, el desplazamiento y el retroceso se
 resuelven con el controlador determinista descrito en 2.5, que actúa por `ref`
-sobre la misma pestaña visible. `use_computer` con backend `browser` queda como
-escalón siguiente para lo que ese controlador no cubra: percepción puramente
-visual, autenticación o contenido que no expone estructura accesible. Si la
+sobre la misma pestaña visible. La percepción visual usa la captura de esa
+vista, y las decisiones de autenticación conservan su intervención manual. Si la
 vista no está visible o la captura falla, el chat no presenta una observación
 inventada. El DOM se marca como contenido no confiable y no autoriza acciones.
 

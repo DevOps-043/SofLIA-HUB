@@ -49,8 +49,7 @@ export function ProjectMilestones({
     [description, setDescription] = useState(""),
     [date, setDate] = useState(""),
     [status, setStatus] = useState("pending"),
-    [order, setOrder] = useState("0"),
-    [cancel, setCancel] = useState(false);
+    [order, setOrder] = useState("0");
   const mutation = useProjectMutation();
   const refresh = () => {
     list.reload();
@@ -63,7 +62,6 @@ export function ProjectMilestones({
     setDate(text(row.target_date));
     setStatus(text(row.milestone_status, "pending"));
     setOrder(String(row.sort_order || 0));
-    setCancel(false);
   };
   const save = () => {
     const milestone = {
@@ -214,41 +212,16 @@ export function ProjectMilestones({
                     size="sm"
                     variant="ghost"
                     disabled={mutation.busy}
-                    onClick={() => setCancel(true)}
+                    onClick={() => void mutation.run(
+                      () => projectHubApi.cancelMilestone({ ...target, milestoneId: text(editing.milestone_id), expectedUpdatedAt: text(editing.updated_at) || undefined }),
+                      () => { setEditing(null); refresh(); },
+                    )}
                   >
                     Cancelar hito
                   </Button>
                 )}
             </div>
           </form>
-          {cancel && (
-            <div className="mt-4">
-              <p className="mb-2 text-sm">
-                El hito conservará su historial y quedará cancelado.
-              </p>
-              <Button
-                size="sm"
-                disabled={mutation.busy}
-                onClick={() =>
-                  void mutation.run(
-                    () =>
-                      projectHubApi.cancelMilestone({
-                        ...target,
-                        milestoneId: text(editing.milestone_id),
-                        expectedUpdatedAt:
-                          text(editing.updated_at) || undefined,
-                      }),
-                    () => {
-                      setEditing(null);
-                      refresh();
-                    },
-                  )
-                }
-              >
-                Confirmar cancelación del hito
-              </Button>
-            </div>
-          )}
         </Card>
       )}
       {list.state.loading ? (

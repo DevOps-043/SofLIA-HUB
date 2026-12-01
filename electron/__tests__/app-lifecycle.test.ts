@@ -1,6 +1,7 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app, BrowserWindow, dialog, globalShortcut } from 'electron';
+import { app, BrowserWindow, globalShortcut } from 'electron';
 import { registerAppLifecycle } from '../main/app-lifecycle';
 import { createRuntimeState } from '../main/runtime-state';
 
@@ -34,7 +35,7 @@ function fixture() {
 
 const settle = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 
-beforeEach(() => { vi.clearAllMocks(); vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false }); });
+beforeEach(() => { vi.clearAllMocks(); vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false }); });
 afterEach(() => { vi.mocked(app.on).mockReset(); vi.mocked(app.quit).mockReset(); });
 
 describe('cierre de la aplicación', () => {
@@ -90,8 +91,8 @@ describe('cierre de la aplicación', () => {
     f.services.integratedBrowserService.flushSessionForShutdown.mockRejectedValueOnce(new Error('ruta privada'));
     f.events.emit('before-quit', { preventDefault: vi.fn() });
     await settle();
-    expect(dialog.showMessageBox).toHaveBeenCalledWith(f.state.win, expect.objectContaining({ defaultId: 1, cancelId: 1 }));
-    expect(JSON.stringify(vi.mocked(dialog.showMessageBox).mock.calls)).not.toContain('ruta privada');
+    expect(reviewInApp).toHaveBeenCalledWith(f.state.win, expect.objectContaining({ defaultId: 1, cancelId: 1 }));
+    expect(JSON.stringify(vi.mocked(reviewInApp).mock.calls)).not.toContain('ruta privada');
     expect(app.quit).not.toHaveBeenCalled();
     expect(f.state.isQuitting).toBe(false);
     expect(f.services.integratedBrowserService.resumeAfterShutdown).toHaveBeenCalledOnce();
@@ -126,12 +127,12 @@ describe('cierre de la aplicación', () => {
     expect(f.controls.createWindow).toHaveBeenCalledExactlyOnceWith(true);
     expect(f.state.isQuitting).toBe(false);
     expect(app.quit).not.toHaveBeenCalled();
-    expect(JSON.stringify(vi.mocked(dialog.showMessageBox).mock.calls)).not.toContain('ruta privada del equipo');
+    expect(JSON.stringify(vi.mocked(reviewInApp).mock.calls)).not.toContain('ruta privada del equipo');
   });
 
   it('sólo permite salir con limpieza incompleta por una decisión explícita', async () => {
     const f = fixture();
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 2, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 2, checkboxChecked: false });
     f.services.integratedBrowserService.flushClosedProfileForShutdown.mockRejectedValueOnce(new Error('ocupado'));
     f.events.emit('will-quit', { preventDefault: vi.fn() });
     await settle();

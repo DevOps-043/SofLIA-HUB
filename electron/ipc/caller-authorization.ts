@@ -1,9 +1,11 @@
-import { dialog, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { reviewInApp } from './in-app-review';
+import { type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { getAuthState, onAuthStateChange } from '../main/auth-state';
 import { rendererSource } from './renderer-source';
 export { isAppDocument } from './renderer-source';
 
-export const IPC_APPROVAL_MS = 120000;
+import { IPC_APPROVAL_MS } from './review-surface';
+export { IPC_APPROVAL_MS } from './review-surface';
 
 export class AppCallerSessionError extends Error {
   constructor(readonly code: 'SOFIA_SESSION_PENDING' | 'SESSION_CHANGED') {
@@ -46,8 +48,8 @@ function appSourceContext(sender: IpcMainInvokeEvent['sender'], frame: IpcMainIn
   } };
 }
 
-/** Un solo diálogo activo; una respuesta tardía nunca amplía su autorización. */
-export function nativeConfirmation(title: string) {
+/** Una sola revisión activa; una respuesta tardía nunca amplía su autorización. */
+export function inAppConfirmation(title: string) {
   let pending = false;
   return async (parent: BrowserWindow, detail: string, assert: () => void, signal?: AbortSignal): Promise<boolean> => {
     if (pending) throw new Error('approval_pending');
@@ -66,7 +68,7 @@ export function nativeConfirmation(title: string) {
     try {
       assert();
       const response = await Promise.race([
-        Promise.resolve().then(() => { assert(); return dialog.showMessageBox(parent, { type: 'warning', title, signal: dialogSignal,
+        Promise.resolve().then(() => { assert(); return reviewInApp(parent, { type: 'warning', title, signal: dialogSignal,
           message: 'Revisa el cambio antes de autorizarlo.', detail,
           buttons: ['Cancelar', 'Confirmar'], defaultId: 0, cancelId: 0, noLink: true,
         }); }).finally(() => { pending = false; }),
@@ -79,7 +81,7 @@ export function nativeConfirmation(title: string) {
     } finally {
       if (timer) clearTimeout(timer);
       dialogSignal.removeEventListener('abort', cancel);
-      // Si vence, el bloqueo se mantiene hasta que el diálogo nativo cierre.
+      // Si vence, la revisión conserva la plaza hasta terminar su limpieza.
     }
   };
 }

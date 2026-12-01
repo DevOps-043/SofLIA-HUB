@@ -4,6 +4,9 @@ const mocks = vi.hoisted(() => ({ environment: vi.fn(), modules: vi.fn(), constr
 vi.mock('../main/environment', () => ({ configureMainProcessEnvironment: mocks.environment }));
 vi.mock('../main/service-modules', () => ({ loadMainServiceModules: mocks.modules }));
 vi.mock('../main/service-factory', () => ({ createMainServices: mocks.construct }));
+vi.mock('../main/window-controls', () => ({ createWindowControls: vi.fn() }));
+vi.mock('../main/service-ipc', () => ({ registerMainServiceIpcHandlers: vi.fn() }));
+vi.mock('../main/startup', () => ({ initializeMainServices: vi.fn(), registerPlatformHandlers: vi.fn() }));
 
 describe('Entorno antes de cargar servicios', () => {
   it('configura variables antes del import y no construye servicios si éste falla', async () => {

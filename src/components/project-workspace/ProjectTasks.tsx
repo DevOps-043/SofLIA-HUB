@@ -96,8 +96,7 @@ function ProjectTaskPanel({
     [optionError, setOptionError] = useState(""),
     [optionRevision, setOptionRevision] = useState(0);
   const [editing, setEditing] = useState<DataRecord | null>(null),
-    [draft, setDraft] = useState<Draft>(empty),
-    [archiving, setArchiving] = useState(false);
+    [draft, setDraft] = useState<Draft>(empty);
   const [labels, setLabels] = useState<string[]>([]),
     [labelName, setLabelName] = useState("");
   const mutation = useProjectMutation();
@@ -149,7 +148,6 @@ function ProjectTaskPanel({
     setResourcesChanged(false); setValidationError(''); setLabelName('');
     setDraft(next);
     setEditing(task);
-    setArchiving(false);
   };
   const refresh = () => {
     list.reload();
@@ -157,7 +155,7 @@ function ProjectTaskPanel({
     onRefresh();
   };
   const newTask = (statusId?: string) => {
-    setDraft({ ...empty, status_id: statusId || '' }); setLabels([]); setEditing({}); setArchiving(false);
+    setDraft({ ...empty, status_id: statusId || '' }); setLabels([]); setEditing({});
     setResources([]); setResourcesChanged(false); setLegacyResources(false); setValidationError(''); setLabelName('');
   };
   const moveTask = (task: DataRecord, statusId: string) => {
@@ -410,7 +408,10 @@ function ProjectTaskPanel({
                   variant="ghost"
                   size="sm"
                   disabled={mutation.busy}
-                  onClick={() => setArchiving(true)}
+                  onClick={() => void mutation.run(
+                    () => projectHubApi.archiveTask({ workspaceId, projectId, taskId: text(editing.issue_id), expectedUpdatedAt: text(editing.updated_at) || undefined }),
+                    () => { setEditing(null); refresh(); },
+                  )}
                 >
                   Archivar tarea
                 </Button>
@@ -418,36 +419,6 @@ function ProjectTaskPanel({
               </div>
             </div>
           </form>
-          {archiving && (
-            <div className="mt-4 space-y-2">
-              <p className="text-sm">
-                Se retirará esta tarea de la lista activa. Sus archivos
-                permanecerán guardados.
-              </p>
-              <Button
-                size="sm"
-                disabled={mutation.busy}
-                onClick={() =>
-                  void mutation.run(
-                    () =>
-                      projectHubApi.archiveTask({
-                        workspaceId,
-                        projectId,
-                        taskId: text(editing.issue_id),
-                        expectedUpdatedAt:
-                          text(editing.updated_at) || undefined,
-                      }),
-                    () => {
-                      setEditing(null);
-                      refresh();
-                    },
-                  )
-                }
-              >
-                Confirmar archivo de tarea
-              </Button>
-            </div>
-          )}
           {Boolean(editing.issue_id) && (
             <TaskCollaboration
               key={text(editing.issue_id)}

@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { dialog, type BrowserWindow } from 'electron';
@@ -72,14 +73,14 @@ export class BrowserHistoryImporter {
       assertCurrent();
       const counts = `${prepared.summary.validCount} válidos; ${prepared.summary.duplicateCount} duplicados; ${prepared.summary.invalidCount} inválidos.`;
       if (!prepared.summary.validCount) {
-        await dialog.showMessageBox(parent, {
+        await reviewInApp(parent, {
           type: 'info', title: 'Revisión de historial', message: 'No hay visitas válidas para importar.',
           detail: counts, buttons: ['Cerrar'], defaultId: 0, cancelId: 0, noLink: true,
         });
         assertCurrent();
         return { cancelled: false, imported: 0, skipped: prepared.summary.total, duplicates: prepared.summary.duplicateCount, invalid: prepared.summary.invalidCount };
       }
-      const decision = await dialog.showMessageBox(parent, {
+      const decision = await reviewInApp(parent, {
         type: 'question', title: 'Revisar importación de historial',
         message: '¿Importar las visitas revisadas?',
         detail: `${counts}\n\nSe incorporarán sólo URLs HTTP(S) y fechas válidas. Las visitas repetidas, fuera de la retención o ya existentes se omiten. No se importan cookies, marcadores ni contraseñas.`,

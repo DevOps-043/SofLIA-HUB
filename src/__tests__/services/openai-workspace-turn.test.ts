@@ -75,6 +75,26 @@ function params(overrides: Record<string, unknown> = {}) {
 }
 
 describe('turno de OpenAI con espacio de trabajo', () => {
+  it('guarda búsqueda y evaluaciones en actividad, y separa el avance del resultado de Terra', async () => {
+    openAiMocks.create.mockReturnValueOnce((async function* () {
+      yield { type: 'response.output_text.delta', delta: 'Identificaré el modelo.' };
+      yield { type: 'response.output_item.added', item: { id: 'ws_fuente', type: 'web_search_call', status: 'in_progress' } };
+      yield { type: 'response.output_item.done', item: { id: 'ws_fuente', type: 'web_search_call', status: 'completed' } };
+      yield { type: 'response.output_item.done', item: { type: 'function_call', name: 'inspect_browser_downloads', call_id: 'dl', arguments: '{}' } };
+      yield { type: 'response.completed', response: {} };
+    })()).mockReturnValueOnce(textStream('## Resultado parcial\n\nDescargué un paquete verificado.'));
+    dispatch.execute.mockResolvedValueOnce({ functionResponse: { name: 'inspect_browser_downloads',
+      response: { success: true, completed: true, download: { savedPath: 'paquete.exe' } } } });
+    const onActivity = vi.fn();
+    const result = await sendOpenAIMessageStream(params({
+      modelId: 'gpt-6.1-terra', computerActionTurn: true, driverReview: true, useWebSearch: true,
+      options: { onActivity, driverInventory: { success: true } },
+    }));
+    expect(await collect(result.stream)).toBe('Descargué un paquete verificado.');
+    expect(onActivity).toHaveBeenCalledWith({ id: 'ws_fuente', kind: 'tool', name: 'web_research', status: 'completed' });
+    expect(onActivity).toHaveBeenCalledWith(expect.objectContaining({ name: 'evaluate', status: 'completed' }));
+  });
+
   it('el alcance de extractos omite herramientas hospedadas y conserva sólo archivos del workspace', async () => {
     openAiMocks.create.mockReturnValueOnce(textStream('Comparación [P1:F1]'));
     const input = params();
@@ -353,5 +373,86 @@ describe('turno de OpenAI con espacio de trabajo', () => {
     expect(dispatch.execute).toHaveBeenCalledTimes(10);
     expect(openAiMocks.create).toHaveBeenCalledTimes(11);
     expect(openAiMocks.create.mock.calls[10][0].tool_choice).toBe('none');
+  });
+
+  it('recupera una promesa de navegación y continúa hasta verificar el archivo', async () => {
+    const steps = [
+      ['navigate_integrated_browser', { target: 'https://example.com' }],
+      ['click_browser_element', { ref: 'dom-1', wait_for_download: true }],
+      ['inspect_browser_downloads', { download_id: '1eb01ba1-65e4-4762-80f2-fa30f9000fd9', wait: true }],
+      ['move_item', { source_path: 'Descargas/prueba.txt', destination_path: 'Escritorio/prueba.txt', no_overwrite: true }],
+      ['get_file_info', { path: 'Escritorio/prueba.txt' }],
+    ] as const;
+    openAiMocks.create.mockReturnValueOnce(textStream('Buscaré el instalador y comprobaré el destino.'))
+    steps.forEach(([name, args], index) => openAiMocks.create.mockReturnValueOnce(toolCallStream(name, args, `paso-${index}`)));
+    openAiMocks.create.mockReturnValueOnce(textStream('El archivo quedó en el Escritorio.'));
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toBe('El archivo quedó en el Escritorio.');
+    expect(dispatch.execute.mock.calls.map(([name, args]) => [name, args])).toEqual(steps);
+    expect(openAiMocks.create).toHaveBeenCalledTimes(7);
+  });
+
+  it('continúa más allá de diez rondas y conserva la evidencia de descarga al recortar el DOM', async () => {
+    const steps = [
+      ['click_browser_element', { ref: 'paquete', wait_for_download: true }],
+      ...Array.from({ length: 10 }, () => ['read_browser_dom', {}]),
+      ['inspect_browser_downloads', { download_id: 'transferencia', wait: true }],
+      ['move_item', { source_path: 'Descargas/prueba.txt', destination_path: 'Escritorio/prueba.txt', no_overwrite: true }],
+      ['get_file_info', { path: 'Escritorio/prueba.txt' }],
+    ] as Array<[string, Record<string, unknown>]>;
+    steps.forEach(([name, args], index) => openAiMocks.create.mockReturnValueOnce(toolCallStream(name, args, `paso-${index}`)));
+    dispatch.execute.mockImplementation(async (name) => ({ functionResponse: { name, response: {
+      success: true,
+      ...(name === 'click_browser_element' || name === 'read_browser_dom' ? { source: 'integrated-browser-dom', dom: { title: 'Descargas', controls: [{ ref: 'vieja' }] } } : {}),
+      ...(name === 'click_browser_element' ? { downloadAttempt: { status: 'observed', candidates: [{ id: 'transferencia' }] } } : {}),
+    } } }));
+    openAiMocks.create.mockReturnValueOnce(textStream('Archivo verificado en el Escritorio.'));
+
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toBe('Archivo verificado en el Escritorio.');
+    expect(dispatch.execute.mock.calls.map(([name, args]) => [name, args])).toEqual(steps);
+    const lastRequest = openAiMocks.create.mock.lastCall?.[0];
+    expect(lastRequest).toMatchObject({ tool_choice: 'auto', parallel_tool_calls: false });
+    const firstAction = lastRequest.input.find((item: { type?: string; call_id?: string }) => item.type === 'function_call_output' && item.call_id === 'paso-0');
+    expect(JSON.parse(firstAction.output)).toMatchObject({ previousPage: { title: 'Descargas' }, downloadAttempt: { candidates: [{ id: 'transferencia' }] } });
+    expect(JSON.parse(firstAction.output)).not.toHaveProperty('dom');
+  });
+
+  it.each(['target', 'interaction'])('reanuda en la propia pestaña si el modelo intenta cerrar ante %s', async errorStage => {
+    openAiMocks.create.mockReturnValueOnce(toolCallStream('click_browser_element', { ref: 'vieja' }))
+      .mockReturnValueOnce(textStream('No pude seguir navegando.'))
+      .mockReturnValueOnce(toolCallStream('read_browser_dom', {}, 'recuperar'))
+      .mockReturnValueOnce(textStream('Ya pude leer la página.'));
+    dispatch.execute.mockImplementationOnce(async (name, args, _options, calls) => {
+      const response = { success: false, errorStage, error: 'Otro elemento cubre el control.' };
+      calls.push({ name, args, result: JSON.stringify(response) });
+      return { functionResponse: { name, response } };
+    });
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toBe('Ya pude leer la página.');
+    expect(dispatch.execute.mock.calls.map(([name]) => name)).toEqual(['click_browser_element', 'read_browser_dom']);
+  });
+
+  it('no ejecuta acciones de una generación incompleta y reintenta desde la última evidencia', async () => {
+    openAiMocks.create.mockReturnValueOnce((async function* () {
+      yield { type: 'response.output_item.done', item: { type: 'function_call', name: 'move_item', arguments: '{}', call_id: 'incompleta' } };
+      yield { type: 'response.incomplete', response: { incomplete_details: { reason: 'max_output_tokens' } } };
+    })()).mockReturnValueOnce(toolCallStream('inspect_browser_downloads', {}, 'lectura'))
+      .mockReturnValueOnce(textStream('Transferencia pendiente.'));
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toBe('Transferencia pendiente.');
+    expect(dispatch.execute.mock.calls.map(([name]) => name)).toEqual(['inspect_browser_downloads']);
+  });
+
+  it('explica qué falló si OpenAI termina sin texto después de un intento visual', async () => {
+    openAiMocks.create.mockReturnValueOnce(toolCallStream('use_computer', { task: 'Abre un sitio' }))
+      .mockReturnValueOnce(textStream(''));
+    dispatch.execute.mockImplementationOnce(async (_name, _args, _options, calls) => {
+      const response = { success: false, outcome: { estado: 'fallida', mensaje: 'No llegó el viewport del navegador.' } };
+      calls.push({ name: 'use_computer', result: JSON.stringify(response) });
+      return { functionResponse: { name: 'use_computer', response } };
+    });
+    const result = await sendOpenAIMessageStream(params({ options: undefined, computerActionTurn: true }));
+    await expect(collect(result.stream)).resolves.toContain('No llegó el viewport del navegador.');
   });
 });

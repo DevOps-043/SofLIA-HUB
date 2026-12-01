@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -32,7 +33,7 @@ beforeEach(() => {
   });
   service.uploadFiles.mockReset().mockResolvedValue({ success: true }); service.createTask.mockReset().mockResolvedValue({ success: true });
   vi.mocked(dialog.showSaveDialog).mockResolvedValue({ canceled: false, filePath: 'C:/ruta-ficticia/copia.txt' });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerProjectHubHandlers(service as unknown as ProjectHubApiService, () => win);
 });
 afterEach(() => { vi.restoreAllMocks(); resetAuthStateForTests(); });
@@ -50,13 +51,13 @@ describe('Descarga main por IPC autorizado', () => {
   });
   it('HITL revisa archivo y proyecto; ruta queda sólo en callback main', async () => {
     expect(await invoke(input())).toEqual({ success: true, data: { saved: true, bytes: 4 } });
-    const [, options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as unknown as [BrowserWindow, MessageBoxOptions];
+    const [, options] = vi.mocked(reviewInApp).mock.calls[0] as unknown as [BrowserWindow, MessageBoxOptions];
     expect(options).toMatchObject({ defaultId: 0, cancelId: 0 }); expect(options.detail).toContain('Proyecto comprobado');
     expect(options.detail).toContain('archivo.txt'); expect(options.detail).toContain('a'.repeat(64));
     expect(service.downloadFile.mock.calls[0][0]).toEqual(input()); expect(sender.eventNames()).toEqual([]);
   });
   it.each(['HITL', 'selector'])('cancelar %s no informa copia guardada', async mode => {
-    if (mode === 'HITL') vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    if (mode === 'HITL') vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     else vi.mocked(dialog.showSaveDialog).mockResolvedValueOnce({ canceled: true, filePath: '' });
     expect(await invoke(input())).toMatchObject({ cancelled: true, data: { saved: false } });
     if (mode === 'HITL') expect(dialog.showSaveDialog).not.toHaveBeenCalled();
@@ -99,9 +100,9 @@ describe('Descarga main por IPC autorizado', () => {
   });
   it('confirmación está compartida con mutaciones de dominio', async () => {
     const answer = deferred<{ response: number; checkboxChecked: boolean }>(); const started = deferred<void>();
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => { started.resolve(); return answer.promise; });
+    vi.mocked(reviewInApp).mockImplementationOnce(() => { started.resolve(); return answer.promise; });
     const pending = harness._getHandler('project-hub:create-task')(event, { workspaceId: ID, projectId: ID, task: { title: 'Tarea ficticia' } });
-    await started.promise; expect((await invoke(input())).success).toBe(false); expect(dialog.showMessageBox).toHaveBeenCalledOnce();
+    await started.promise; expect((await invoke(input())).success).toBe(false); expect(reviewInApp).toHaveBeenCalledOnce();
     answer.resolve({ response: 0, checkboxChecked: false }); await pending; expect(service.createTask).not.toHaveBeenCalled();
   });
 });

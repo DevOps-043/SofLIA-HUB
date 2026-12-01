@@ -29,7 +29,8 @@ export type BrowserElementFailureReason =
   | 'referencia-vencida'
   | 'oculto'
   | 'fuera-de-vista'
-  | 'marco-aislado';
+  | 'marco-aislado'
+  | 'opcion-no-disponible';
 
 export type BrowserElementResolution =
   | { ok: true; target: BrowserElementTarget }
@@ -41,6 +42,7 @@ const RESOLUTION_REASONS: Record<BrowserElementFailureReason, string> = {
   oculto: 'El elemento existe pero no es visible en este momento.',
   'fuera-de-vista': 'El elemento no pudo colocarse dentro del area visible del navegador.',
   'marco-aislado': 'El elemento vive en un marco de otro origen y no se puede senalar su posicion real: pide al usuario que actue sobre el.',
+  'opcion-no-disponible': 'El selector o la opción exacta no están disponibles, son ambiguos o quedaron cubiertos. Vuelve a leer el diálogo.',
 };
 
 const VALID_REASONS = new Set<string>(Object.keys(RESOLUTION_REASONS));
@@ -50,7 +52,7 @@ export function describeResolutionFailure(reason: BrowserElementFailureReason): 
 }
 
 /**
- * Localiza el elemento por referencia, lo desplaza al centro del viewport y
+ * Localiza el elemento por referencia, lo desplaza al viewport si hace falta y
  * devuelve su punto de impacto actual. Recalcular el rectangulo en el momento
  * del clic evita usar coordenadas de un snapshot que el scroll ya invalido.
  *
@@ -59,13 +61,21 @@ export function describeResolutionFailure(reason: BrowserElementFailureReason): 
  * `backendNodeId` de Chromium, que sobrevive a los re-render que invalidan una
  * referencia guardada en JavaScript.
  */
-export async function resolveBrowserElement(contents: WebContents, ref: string): Promise<BrowserElementResolution> {
-  if (ref.startsWith(CDP_REF_PREFIX)) return resolveViaCdp(contents, ref);
+export async function resolveBrowserElement(contents: WebContents, ref: string, option?: string): Promise<BrowserElementResolution> {
+  const action = option === undefined ? MEASURE_FUNCTION : SELECT_OPTION_FUNCTION;
+  if (ref.startsWith(CDP_REF_PREFIX)) return resolveViaCdp(contents, ref, action, option);
   const raw = await runInAgentWorld(
     contents as unknown as AgentWorldTarget,
-    buildResolveScript(ref),
+    buildResolveScript(ref, action, option),
   ) as Record<string, unknown> | null;
   return normalizeResolution(raw, ref);
+}
+
+export function sendBrowserClick(contents: WebContents, x: number, y: number): void {
+  contents.focus();
+  contents.sendInputEvent({ type: 'mouseMove', x, y });
+  contents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, x, y });
+  contents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, x, y });
 }
 
 function normalizeResolution(raw: Record<string, unknown> | null, ref: string): BrowserElementResolution {
@@ -98,7 +108,7 @@ function normalizeResolution(raw: Record<string, unknown> | null, ref: string): 
  * medicion que en el camino de JavaScript. El manejador se libera siempre: un
  * objeto retenido impide que Chromium recolecte el nodo.
  */
-async function resolveViaCdp(contents: WebContents, ref: string): Promise<BrowserElementResolution> {
+async function resolveViaCdp(contents: WebContents, ref: string, action: string, option?: string): Promise<BrowserElementResolution> {
   const backendNodeId = Number(ref.slice(CDP_REF_PREFIX.length));
   if (!Number.isSafeInteger(backendNodeId) || backendNodeId <= 0) {
     return { ok: false, reason: 'referencia-vencida' };
@@ -117,7 +127,8 @@ async function resolveViaCdp(contents: WebContents, ref: string): Promise<Browse
       try {
         const evaluated = await send('Runtime.callFunctionOn', {
           objectId,
-          functionDeclaration: MEASURE_FUNCTION,
+          functionDeclaration: action,
+          ...(option !== undefined ? { arguments: [{ value: option }] } : {}),
           returnByValue: true,
         }) as { result?: { value?: Record<string, unknown> }; exceptionDetails?: unknown };
         if (evaluated?.exceptionDetails) return { ok: false, reason: 'referencia-vencida' };
@@ -144,16 +155,30 @@ async function resolveViaCdp(contents: WebContents, ref: string): Promise<Browse
 const MEASURE_FUNCTION = `function () {
   const el = this;
   if (!el || !el.isConnected) return { ok: false, reason: 'referencia-vencida' };
-  try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch {}
+  try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); } catch {}
   const rect = el.getBoundingClientRect();
   if (rect.width < 1 || rect.height < 1) return { ok: false, reason: 'oculto' };
   if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) {
     return { ok: false, reason: 'oculto' };
   }
-  let x = rect.left + rect.width / 2;
-  let y = rect.top + rect.height / 2;
-  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return { ok: false, reason: 'fuera-de-vista' };
-  let ventana = window;
+  let ventana = el.ownerDocument.defaultView;
+  if (!ventana) return { ok: false, reason: 'marco-aislado' };
+  let x = Math.round((Math.max(0, rect.left) + Math.min(ventana.innerWidth, rect.right)) / 2);
+  let y = Math.round((Math.max(0, rect.top) + Math.min(ventana.innerHeight, rect.bottom)) / 2);
+  if (x < 0 || y < 0 || x >= ventana.innerWidth || y >= ventana.innerHeight) return { ok: false, reason: 'fuera-de-vista' };
+  const covered = (element, px, py) => {
+    let target = element;
+    let root = target.getRootNode();
+    while (root.host) {
+      const hit = root.elementFromPoint(px, py);
+      if (!hit || (hit !== target && !target.contains(hit))) return true;
+      target = root.host;
+      root = target.getRootNode();
+    }
+    const hit = target.ownerDocument.elementFromPoint(px, py);
+    return !hit || (hit !== target && !target.contains(hit));
+  };
+  let occluded = covered(el, x, y);
   let guardia = 0;
   while (ventana !== ventana.top && guardia < 16) {
     guardia += 1;
@@ -161,17 +186,14 @@ const MEASURE_FUNCTION = `function () {
     try { marco = ventana.frameElement; } catch { return { ok: false, reason: 'marco-aislado' }; }
     if (!marco) return { ok: false, reason: 'marco-aislado' };
     const caja = marco.getBoundingClientRect();
-    x += caja.left;
-    y += caja.top;
+    x += caja.left + marco.clientLeft;
+    y += caja.top + marco.clientTop;
     ventana = ventana.parent;
+    if (covered(marco, x, y)) occluded = true;
   }
+  if (ventana !== ventana.top) return { ok: false, reason: 'marco-aislado' };
   x = Math.round(x);
   y = Math.round(y);
-  let occluded = false;
-  try {
-    const hit = el.ownerDocument.elementFromPoint(Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2));
-    occluded = !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
-  } catch {}
   const clean = (value) => String(value || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
   const editable = !!el.matches && el.matches('input,textarea,select,[contenteditable="true"],[contenteditable=""]');
   const type = clean(el.type);
@@ -188,40 +210,32 @@ const MEASURE_FUNCTION = `function () {
   };
 }`;
 
-function buildResolveScript(ref: string): string {
+// El rótulo identifica una opción observada. Los valores del formulario
+// permanecen dentro de la página. La operación sólo cambia la selección.
+const SELECT_OPTION_FUNCTION = `function (label) {
+  const el = this;
+  const target = (${MEASURE_FUNCTION}).call(el);
+  if (!target.ok) return target;
+  const unavailable = { ok: false, reason: 'opcion-no-disponible' };
+  if (target.tag !== 'select' || el.multiple || target.disabled || target.occluded || el.matches(':disabled') || el.closest('[inert]')) return unavailable;
+  const key = text => text.trim().replace(/\\s+/g, ' ').toLowerCase();
+  const matches = Array.from(el.options).filter(option =>
+    !option.disabled && !option.hidden && !option.closest('optgroup[disabled],optgroup[hidden]') && key(option.label) === key(label));
+  if (matches.length !== 1) return unavailable;
+  if (el.selectedIndex === matches[0].index) return target;
+  const win = el.ownerDocument.defaultView;
+  const setter = Object.getOwnPropertyDescriptor(win.HTMLSelectElement.prototype, 'selectedIndex').set;
+  setter.call(el, matches[0].index);
+  el.dispatchEvent(new win.Event('input', { bubbles: true }));
+  el.dispatchEvent(new win.Event('change', { bubbles: true }));
+  return el.selectedOptions[0] === matches[0] ? target : unavailable;
+}`;
+
+function buildResolveScript(ref: string, action: string, option?: string): string {
   return `(() => {
   const registry = window[${JSON.stringify(BROWSER_REF_REGISTRY_KEY)}];
   if (!registry || typeof registry.get !== 'function') return { ok: false, reason: 'sin-registro' };
-  const el = registry.get(${JSON.stringify(ref)});
-  if (!el || !el.isConnected) return { ok: false, reason: 'referencia-vencida' };
-  try { el.scrollIntoView({ block: 'center', inline: 'center' }); } catch {}
-  const rect = el.getBoundingClientRect();
-  if (rect.width < 1 || rect.height < 1) return { ok: false, reason: 'oculto' };
-  if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) {
-    return { ok: false, reason: 'oculto' };
-  }
-  const x = Math.round(rect.left + rect.width / 2);
-  const y = Math.round(rect.top + rect.height / 2);
-  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return { ok: false, reason: 'fuera-de-vista' };
-  let occluded = false;
-  try {
-    const hit = document.elementFromPoint(x, y);
-    occluded = !!hit && hit !== el && !el.contains(hit) && !hit.contains(el);
-  } catch {}
-  const clean = (value) => String(value || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
-  const editable = !!el.matches && el.matches('input,textarea,select,[contenteditable="true"],[contenteditable=""]');
-  const type = el instanceof HTMLInputElement ? clean(el.type) : '';
-  return {
-    ok: true,
-    tag: (el.tagName || '').toLowerCase(),
-    role: clean(el.getAttribute && el.getAttribute('role')),
-    name: clean((el.getAttribute && el.getAttribute('aria-label')) || el.title || (type === 'password' ? '' : el.textContent)),
-    type,
-    href: el instanceof HTMLAnchorElement ? String(el.href || '').slice(0, 500) : '',
-    disabled: !!el.disabled || (el.getAttribute && el.getAttribute('aria-disabled') === 'true'),
-    editable,
-    x, y, occluded,
-  };
+  return (${action}).call(registry.get(${JSON.stringify(ref)}), ${JSON.stringify(option ?? '')});
 })()`;
 }
 

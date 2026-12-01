@@ -1,9 +1,10 @@
 # Aislamiento de chats y continuidad de entregables
 
-Estado: vigente. Actualizado: 2026-11-14.
+Estado: vigente. Actualizado: 2026-11-26.
 
 <!-- evidence: src/hooks/chat-manager/useScopedMessagesHandler.ts -->
 <!-- evidence: src/hooks/chat-manager/useChatManagerState.ts -->
+<!-- evidence: src/app/AppWorkspace.tsx -->
 <!-- evidence: electron/background-teams/presentation-workspace.ts -->
 <!-- evidence: electron/background-teams/legacy-workspace-owner.ts -->
 <!-- evidence: src/services/gemini-chat/background-admission.ts -->
@@ -26,6 +27,13 @@ Los resultados de una admisión main tardía parchean el mensaje por su ID en el
 handler originario. No reemplazan el historial completo ni el turno posterior.
 Un mensaje eliminado por regeneración o una identidad revocada no se repone.
 Los tombstones siguen siendo autoridad frente a guardados tardíos.
+
+Editar o regenerar conserva el ID y la fecha del mensaje del usuario. Sus
+metadatos de revisión identifican los mensajes conocidos de la rama sustituida.
+La carga y la recuperación aplican esa revisión al combinar caché, cola y
+filas remotas. El historial conserva envíos independientes, aunque tengan
+el mismo texto. Una recarga comenzada antes de cambiar los mensajes no
+publica su resultado sobre la edición.
 
 La carga muestra primero el caché de la organización activa. Una respuesta
 remota parcial conserva las conversaciones propias conocidas y sus mensajes;
@@ -115,3 +123,8 @@ La verificación de archivos y esquema no acredita revisión visual de todas las
 diapositivas ni la exactitud factual de contenido no respaldado.
 
 Pruebas y limitaciones del entorno: [verificación del cambio](../../openspec/changes/investigate-chat-isolation/reports/verification.md).
+
+Cuando un turno del chat abre el navegador integrado, su compositor se
+mueve al panel lateral conservando el controlador del turno y su alcance.
+El resultado o el error regresan a esa conversación. Cambiar de conversación,
+cuenta u organización sigue invalidando los turnos del origen anterior.

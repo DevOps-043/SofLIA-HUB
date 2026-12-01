@@ -1,4 +1,5 @@
-import { dialog, type BrowserWindow } from 'electron';
+import { reviewInApp } from '../ipc/in-app-review';
+import { type BrowserWindow } from 'electron';
 import type { BrowserCredentialVault } from './credential-vault';
 import type { BrowserCredentialSaveInput } from './types';
 import { BrowserCredentialError } from './credential-errors';
@@ -25,7 +26,7 @@ export class BrowserCredentialSaver {
       }
       if (prepared.updating || suggested) {
         context.beginReview?.(); context.assertCurrent();
-        const result = await dialog.showMessageBox(context.parent, {
+        const result = await reviewInApp(context.parent, {
           type: 'question', title: prepared.updating ? 'Actualizar contraseña guardada' : 'Guardar contraseña',
           message: prepared.updating ? '¿Actualizar esta cuenta?' : '¿Guardar esta cuenta en la bóveda local?',
           detail: `Sitio: ${prepared.origin}\nCuenta: ${prepared.username}\n\n${suggested ? 'Se detectó un intento de acceso; no se verificó que fuera exitoso. Se guardará sólo para el sitio indicado, aunque hayas sido redirigido a otro. ' : ''}${prepared.updating ? 'Se reemplazará la contraseña guardada de esta cuenta.' : 'La cuenta se guardará cifrada en este perfil.'}`,

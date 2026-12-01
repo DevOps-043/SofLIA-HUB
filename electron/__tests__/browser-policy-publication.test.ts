@@ -36,14 +36,14 @@ describe('publicación Windows condicionada de políticas', () => {
     expect((await fs.readdir(root)).some(name => name.endsWith('.tmp'))).toBe(false);
   });
 
-  it('agota cinco intentos conservando principal, caché y limpieza de temporales', async () => {
+  it('agota siete intentos conservando principal, caché y limpieza de temporales', async () => {
     const f = await fixture(), before = await fs.readFile(f.file); onPlatform('win32');
     const rename = fs.rename; let attempts = 0;
     vi.spyOn(fs, 'rename').mockImplementation(async (source, destination) => {
       if (String(destination) === f.file) { attempts++; throw denied(); }
       return rename(source, destination);
     });
-    await expect(f.publish()).rejects.toMatchObject({ code: 'EPERM' }); expect(attempts).toBe(5);
+    await expect(f.publish()).rejects.toMatchObject({ code: 'EPERM' }); expect(attempts).toBe(7);
     expect(await fs.readFile(f.file)).toEqual(before); expect((await f.store.get(f.origin)).level).toBe('balanced');
     expect((await fs.readdir(root)).some(name => name.endsWith('.tmp'))).toBe(false);
   });

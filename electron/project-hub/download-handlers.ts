@@ -1,5 +1,5 @@
 import { dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { nativeConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
+import { inAppConfirmation, trustedAppCaller } from '../ipc/caller-authorization';
 import { projectDownloadInput, projectUploadCancel, type ProjectDownloadResult } from '../../src/shared/project-hub-files';
 import { projectHubMutationReview, projectHubReviewTarget } from './ipc-review';
 import { projectHubSnapshot } from '../../src/shared/project-hub';
@@ -9,7 +9,7 @@ import { createLogger } from '../utils/logger';
 
 const log = createLogger('project-hub-descargas');
 export function registerProjectHubDownloadHandlers(service: ProjectHubApiService, windows: () => (BrowserWindow | null)[],
-  confirm: ReturnType<typeof nativeConfirmation>, operations: ProjectFileOperations): void {
+  confirm: ReturnType<typeof inAppConfirmation>, operations: ProjectFileOperations): void {
   ipcMain.handle('project-hub:download-file', async (event: IpcMainInvokeEvent, ...args: unknown[]): Promise<ProjectDownloadResult> => {
     let caller: ReturnType<typeof trustedAppCaller> | undefined;
     let current: ReturnType<ProjectFileOperations['start']> = null;

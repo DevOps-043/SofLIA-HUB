@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -27,7 +28,7 @@ async function fixture() {
 
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(now);
-  vi.mocked(dialog.showMessageBox).mockReset().mockResolvedValue({ response: 0, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockReset().mockResolvedValue({ response: 0, checkboxChecked: false });
   vi.mocked(dialog.showSaveDialog).mockReset().mockResolvedValue({ canceled: true, filePath: '' });
 });
 afterEach(async () => {
@@ -67,7 +68,7 @@ describe('instantánea de diagnóstico del navegador', () => {
 describe('exportación local con consentimiento nativo', () => {
   it('confirmar y elegir archivo crea un JSON completo sin devolver rutas ni reporte', async () => {
     const f = await fixture();
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => {
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => {
       expect(await fs.readdir(f.root)).toEqual([]);
       return { response: 0, checkboxChecked: false };
     });
@@ -75,14 +76,14 @@ describe('exportación local con consentimiento nativo', () => {
     const saved = JSON.parse(await fs.readFile(f.destination, 'utf8'));
     expect(saved).toEqual(buildBrowserDiagnosticReport(input()));
     expect(await fs.readdir(f.root)).toEqual(['reporte.json']);
-    const args: unknown[] = vi.mocked(dialog.showMessageBox).mock.calls[0];
+    const args: unknown[] = vi.mocked(reviewInApp).mock.calls[0];
     expect(args[args.length - 1]).toMatchObject({ defaultId: 1, cancelId: 1 });
     expect(JSON.stringify(args[args.length - 1])).not.toContain(f.root);
   });
 
   it('cancelar la confirmación no abre selector ni escribe', async () => {
     const f = await fixture();
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 1, checkboxChecked: false });
     expect(await f.exporter.exportFromDialog()).toEqual({ cancelled: true, exported: false });
     expect(dialog.showSaveDialog).not.toHaveBeenCalled();
     expect(await fs.readdir(f.root)).toEqual([]);
@@ -114,7 +115,7 @@ describe('exportación local con consentimiento nativo', () => {
   it('sin autenticación no recopila ni muestra diálogos', async () => {
     const f = await fixture(); f.context.authenticated = false;
     await expect(f.exporter.exportFromDialog()).rejects.toThrow('perfil');
-    expect(f.collect).not.toHaveBeenCalled(); expect(dialog.showMessageBox).not.toHaveBeenCalled();
+    expect(f.collect).not.toHaveBeenCalled(); expect(reviewInApp).not.toHaveBeenCalled();
   });
 
   it('no sobrescribe un archivo existente y retira su temporal', async () => {
@@ -142,7 +143,7 @@ describe('exportación local con consentimiento nativo', () => {
   });
 
   it('un fallo de diálogo tampoco expone el error crudo', async () => {
-    const f = await fixture(); vi.mocked(dialog.showMessageBox).mockRejectedValueOnce(new Error('token-ficticio'));
+    const f = await fixture(); vi.mocked(reviewInApp).mockRejectedValueOnce(new Error('token-ficticio'));
     await expect(f.exporter.exportFromDialog()).rejects.toThrow('No se pudo exportar el diagnóstico.');
     expect(await fs.readdir(f.root)).toEqual([]);
   });
@@ -156,7 +157,7 @@ describe('exportación local con consentimiento nativo', () => {
   it('mantiene una sola exportación pendiente y libera la cancelada', async () => {
     const f = await fixture();
     let resolve!: (value: { response: number; checkboxChecked: boolean }) => void;
-    vi.mocked(dialog.showMessageBox).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    vi.mocked(reviewInApp).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
     const pending = f.exporter.exportFromDialog();
     await expect(f.exporter.exportFromDialog()).rejects.toThrow('pendiente');
     resolve({ response: 1, checkboxChecked: false });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import type { WhatsAppAccessPermission } from './types';
@@ -24,8 +25,7 @@ interface MasterAccessCardProps {
   masterPermissions: WhatsAppAccessPermission[];
   onMasterNumberInputChange: (value: string) => void;
   onSaveMasterNumber: () => void;
-  onToggleMasterPermission: (permission: WhatsAppAccessPermission, enabled: boolean) => void;
-  onTogglePermission: (number: string, permission: WhatsAppAccessPermission, enabled: boolean) => void;
+  onSavePermissions: (number: string | null, permissions: WhatsAppAccessPermission[]) => Promise<void>;
 }
 
 export function MasterAccessCard(props: MasterAccessCardProps) {
@@ -37,8 +37,7 @@ export function MasterAccessCard(props: MasterAccessCardProps) {
     masterPermissions,
     onMasterNumberInputChange,
     onSaveMasterNumber,
-    onToggleMasterPermission,
-    onTogglePermission,
+    onSavePermissions,
   } = props;
   const identityNumbers = Array.from(new Set([masterNumber, ...allowedNumbers].filter(Boolean)));
 
@@ -61,7 +60,7 @@ export function MasterAccessCard(props: MasterAccessCardProps) {
             onKeyDown={(event) => event.key === 'Enter' && onSaveMasterNumber()}
           />
           <Button variant="secondary" size="sm" onClick={onSaveMasterNumber}>
-            Guardar
+            Guardar número
           </Button>
         </div>
       </div>
@@ -70,38 +69,15 @@ export function MasterAccessCard(props: MasterAccessCardProps) {
         {identityNumbers.length > 0 ? (
           identityNumbers.map((number) => {
             const isMaster = Boolean(masterNumber && number.endsWith(masterNumber.slice(-10)));
-            const granted = new Set(isMaster ? masterPermissions : (contactPermissions[number] || []));
+            const granted = isMaster ? masterPermissions : (contactPermissions[number] || []);
             return (
-              <div key={number} className="border-t border-border pt-4 first:border-t-0 first:pt-0">
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <span className="text-xs text-gray-700 dark:text-gray-300 font-mono">+{number}</span>
-                  <span className={`text-xs font-medium ${isMaster ? 'text-accent' : 'text-secondary'}`}>
-                    {isMaster ? `${granted.size} permisos maestro` : `${granted.size} permisos`}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                  {PERMISSION_OPTIONS.map((permission) => {
-                    const checked = granted.has(permission.id);
-                    return (
-                      <button
-                        key={permission.id}
-                        type="button"
-                        onClick={() => {
-                          if (isMaster) onToggleMasterPermission(permission.id, !checked);
-                          else onTogglePermission(number, permission.id, !checked);
-                        }}
-                        className={`min-h-9 rounded-xl border px-3 text-xs font-medium transition-colors ${
-                          checked
-                            ? 'bg-accent/10 border-accent/30 text-accent'
-                            : 'bg-surface-2 border-border text-secondary hover:text-gray-900 dark:hover:text-white hover:border-accent/20'
-                        }`}
-                      >
-                        {permission.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <PermissionEditor
+                key={JSON.stringify([number, isMaster, [...granted].sort()])}
+                number={number}
+                isMaster={isMaster}
+                granted={granted}
+                onSave={permissions => onSavePermissions(isMaster ? null : number, permissions)}
+              />
             );
           })
         ) : (
@@ -111,5 +87,58 @@ export function MasterAccessCard(props: MasterAccessCardProps) {
         )}
       </div>
     </Card>
+  );
+}
+
+function PermissionEditor({ number, isMaster, granted, onSave }: {
+  number: string;
+  isMaster: boolean;
+  granted: WhatsAppAccessPermission[];
+  onSave: (permissions: WhatsAppAccessPermission[]) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(granted);
+  const [saving, setSaving] = useState(false);
+  const changed = draft.length !== granted.length || draft.some(permission => !granted.includes(permission));
+  const save = async () => {
+    setSaving(true);
+    try { await onSave(draft); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <fieldset className="border-t border-border pt-4 first:border-t-0 first:pt-0" disabled={saving} aria-label={`Permisos de +${number}`}>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <span className="text-xs text-gray-700 dark:text-gray-300 font-mono">+{number}</span>
+        <span className={`text-xs font-medium ${isMaster ? 'text-accent' : 'text-secondary'}`}>
+          {isMaster ? `${draft.length} permisos maestro` : `${draft.length} permisos`}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+        {PERMISSION_OPTIONS.map(({ id, label }) => {
+          const checked = draft.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={checked}
+              onClick={() => setDraft(previous => previous.includes(id) ? previous.filter(permission => permission !== id) : [...previous, id])}
+              className={`min-h-9 rounded-xl border px-3 text-xs font-medium transition-colors ${
+                checked
+                  ? 'bg-accent/10 border-accent/30 text-accent'
+                  : 'bg-surface-2 border-border text-secondary hover:text-gray-900 dark:hover:text-white hover:border-accent/20'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      {changed && (
+        <div className="mt-3 flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setDraft(granted)}>Descartar</Button>
+          <Button variant="secondary" size="sm" onClick={save}>{saving ? 'Guardando…' : 'Guardar permisos'}</Button>
+        </div>
+      )}
+    </fieldset>
   );
 }

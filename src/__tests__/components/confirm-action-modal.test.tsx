@@ -1,47 +1,35 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode, type FormEvent } from 'react';
 import userEvent from '@testing-library/user-event';
 import { ConfirmActionModal, type ConfirmActionModalProps } from '../../components/ConfirmActionModal';
 
-const nativeMethods = new Map(['showModal', 'close'].map(name => [name, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, name)]));
-beforeEach(() => {
-  // Sólo ciclo de API: jsdom no simula modalidad, focus trap o AX del navegador.
-  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, writable: true, value: vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', ''); }) });
-  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, writable: true, value: vi.fn(function (this: HTMLDialogElement) { this.removeAttribute('open'); }) });
-});
-afterEach(() => {
-  cleanup(); vi.restoreAllMocks();
-  for (const [name, descriptor] of nativeMethods) {
-    if (descriptor) Object.defineProperty(HTMLDialogElement.prototype, name, descriptor);
-    else Reflect.deleteProperty(HTMLDialogElement.prototype, name);
-  }
-});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const props = (extra: Partial<ConfirmActionModalProps> = {}): ConfirmActionModalProps => ({
   isOpen: true, toolName: 'execute_command', description: 'Ejecutar comando: prueba ficticia',
   onConfirm: vi.fn(), onCancel: vi.fn(), ...extra,
 });
 
 describe('opciones de aprobación del comando', () => {
-  it('mueve foco a Cancelar al abrir y usa modalidad nativa', () => {
+  it('mueve foco a Cancelar y permite seguir usando el resto de la pantalla', () => {
     render(<ConfirmActionModal {...props()} />);
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce();
-    expect(screen.getByRole('dialog')).toHaveAttribute('open');
+
+    expect(screen.getByRole('region')).toBeInTheDocument();
   });
 
-  it('Escape nativo solicita sólo cancelación y el dueño conserva el cierre', () => {
+  it('Escape solicita sólo cancelación y el dueño conserva el cierre', () => {
     const p = props({ onAlways: vi.fn() }); render(<ConfirmActionModal {...p} />);
-    const event = new Event('cancel', { cancelable: true, bubbles: false });
-    fireEvent(screen.getByRole('dialog'), event);
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    fireEvent(screen.getByRole('region'), event);
     expect(event.defaultPrevented).toBe(true); expect(p.onCancel).toHaveBeenCalledOnce();
     expect(p.onConfirm).not.toHaveBeenCalled(); expect(p.onAlways).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toHaveAttribute('open');
+    expect(screen.getByRole('region')).toBeInTheDocument();
   });
 
   it('asocia títulos únicos por instancia sin compartir el ID', () => {
     render(<><ConfirmActionModal {...props()} /><ConfirmActionModal {...props({ toolName: 'delete_item', description: 'Eliminar: archivo ficticio' })} /></>);
-    const dialogs = screen.getAllByRole('dialog'), ids = dialogs.map(dialog => dialog.getAttribute('aria-labelledby'));
+    const dialogs = screen.getAllByRole('region'), ids = dialogs.map(dialog => dialog.getAttribute('aria-labelledby'));
     expect(new Set(ids).size).toBe(2);
     for (const dialog of dialogs) expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)).toBe(within(dialog).getByRole('heading'));
   });
@@ -61,24 +49,25 @@ describe('opciones de aprobación del comando', () => {
     const p = props({ requestId: 1 }), view = render(<ConfirmActionModal {...p} />);
     const confirm = screen.getByRole('button', { name: 'Ejecutar' }); confirm.focus();
     view.rerender(<ConfirmActionModal {...p} onConfirm={vi.fn()} onCancel={vi.fn()} />);
-    expect(confirm).toHaveFocus(); expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce();
+    expect(confirm).toHaveFocus();
   });
 
-  it('cierra el recurso nativo al ocultar/desmontar y lo reabre sin apertura duplicada', () => {
+  it('retira y vuelve a mostrar la revisión sin duplicarla', () => {
     const p = props(), view = render(<ConfirmActionModal {...p} />);
     view.rerender(<ConfirmActionModal {...p} isOpen={false} />);
-    expect(screen.queryByRole('dialog')).toBeNull(); expect(HTMLDialogElement.prototype.close).toHaveBeenCalledOnce();
-    view.rerender(<ConfirmActionModal {...p} />); view.unmount();
-    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(2);
-    expect(HTMLDialogElement.prototype.close).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('region')).toBeNull();
+    view.rerender(<ConfirmActionModal {...p} />);
+    expect(screen.getAllByRole('region')).toHaveLength(1);
+    view.unmount();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
     expect(p.onCancel).not.toHaveBeenCalled();
   });
 
-  it('StrictMode conserva un diálogo abierto y cleanup cierra todas sus aperturas', () => {
+  it('StrictMode conserva una revisión y la retira al desmontar', () => {
     const p = props(), view = render(<StrictMode><ConfirmActionModal {...p} /></StrictMode>);
-    expect(screen.getByRole('dialog')).toHaveAttribute('open');
+    expect(screen.getByRole('region')).toBeInTheDocument();
     view.unmount();
-    expect(HTMLDialogElement.prototype.close).toHaveBeenCalledTimes(vi.mocked(HTMLDialogElement.prototype.showModal).mock.calls.length);
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
     expect(p.onConfirm).not.toHaveBeenCalled(); expect(p.onCancel).not.toHaveBeenCalled();
   });
 
@@ -88,15 +77,15 @@ describe('opciones de aprobación del comando', () => {
     fireEvent.click(screen.getByRole('button', { name })); expect(submit).not.toHaveBeenCalled();
   });
 
-  it('el teclado del diálogo no burbujea a shortcuts de fondo', () => {
+  it('Escape dentro de la revisión no activa atajos de fondo', () => {
     const shortcut = vi.fn(); render(<div onKeyDown={shortcut}><ConfirmActionModal {...props()} /></div>);
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancelar' }), { key: 'Escape' });
     expect(shortcut).not.toHaveBeenCalled();
   });
 
-  it('oculto no abre recursos ni toma foco', () => {
+  it('oculto no renderiza una revisión', () => {
     render(<ConfirmActionModal {...props({ isOpen: false })} />);
-    expect(screen.queryByRole('dialog')).toBeNull(); expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+    expect(screen.queryByRole('region')).toBeNull();
   });
 
   it('restaura explícitamente el invocador al retirar el nodo controlado', () => {

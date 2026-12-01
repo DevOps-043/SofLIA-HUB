@@ -34,11 +34,16 @@ describe('Carga diferida y preparación revocable de WhatsApp', () => {
     await service.connect();
     expect(mocks.loaded).not.toHaveBeenCalled();
     setAuthState({ authenticated: true, userId: 'a' });
+    const importing = pending();
     const wait = pending();
-    mocks.loaded.mockReturnValueOnce(wait.promise);
+    mocks.loaded.mockImplementationOnce(() => {
+      importing.resolve();
+      return wait.promise;
+    });
     const attempt = service.connect();
     try {
-      await vi.waitFor(() => expect(mocks.loaded).toHaveBeenCalledOnce());
+      await Promise.race([importing.promise, attempt]);
+      expect(mocks.loaded).toHaveBeenCalledOnce();
       await service.disconnect();
     } finally {
       wait.resolve();

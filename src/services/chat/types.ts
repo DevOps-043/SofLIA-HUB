@@ -5,6 +5,7 @@
  */
 
 import type { ShareAccessLevel } from '../share-service';
+import type { ChatTurnActivity } from '../../shared/chat-turn-activity';
 
 export interface Conversation {
   id: string;
@@ -36,6 +37,9 @@ export interface ChatMessage {
   sources?: Array<{ uri: string; title: string; snippet?: string; kind?: 'browser'; citationId?: string; capturedAt?: string }>;
   images?: string[];
   feedback?: 'like' | 'dislike';
+  activity?: ChatTurnActivity[];
+  /** Identifica una edición o regeneración y los mensajes conocidos que reemplaza. */
+  revision?: { editedAt: number; supersedes: string[] };
 }
 
 /** Actualización de un origen; los acuses tardíos sólo parchean su mensaje. */

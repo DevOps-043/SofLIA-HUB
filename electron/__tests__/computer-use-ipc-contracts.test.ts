@@ -22,6 +22,8 @@ const contracts: [string, unknown[], Record<string, unknown>][] = [
   ['run-background-command', [{ command: 'dir', title: 'Consulta' }], { command: 'dir', title: 'Consulta' }],
   ['list-process-sessions', [], {}], ['poll-process-session', ['sesión'], { session_id: 'sesión' }],
   ['kill-process-session', ['sesión'], { session_id: 'sesión' }], ['get-system-info', [], {}],
+  ['get-system-info', [true], { graphics: true }], ['get-system-info', ['drivers'], { drivers: true }],
+  ['get-system-info', ['privileges'], { privileges: true }],
   ['clipboard-read', [], {}], ['clipboard-write', [''], { text: '' }],
   ['use-computer', [{}], { action: 'screenshot' }], ['take-screenshot', ['pantalla'], { display_id: 'pantalla' }],
   ['get-email-config', [], {}], ['configure-email', ['qa@example.invalid', 'clave-ficticia'], { email: 'qa@example.invalid', password: 'clave-ficticia' }],
@@ -37,6 +39,13 @@ describe('Contratos públicos de Computer Use', () => {
     for (const tool of COMPUTER_IPC_TOOLS.filter(item => ['delete_item', 'kill_process', 'write_file', 'send_email', 'execute_command', 'configure_email'].includes(item.tool))) expect(tool.review({})).toBe(true);
     const gui = COMPUTER_IPC_TOOLS.find(item => item.tool === 'use_computer')!;
     expect(gui.review({ action: 'screenshot' })).toBe(false); expect(gui.review({ action: 'type' })).toBe(true);
+  });
+  it('el inventario y los privilegios sólo aceptan modos fijos de lectura', () => {
+    const tool = COMPUTER_IPC_TOOLS.find(item => item.tool === 'get_system_info')!;
+    expect(tool.review({ drivers: true })).toBe(false);
+    expect(tool.review({ privileges: true })).toBe(false);
+    expect(() => tool.parse(['runas'])).toThrow();
+    expect(() => tool.parse(['drivers', 'otra instrucción'])).toThrow();
   });
   it('muestra comando/directorio completos y marca previews largas con digest completo', () => {
     const review = computerActionReview('run_background_command', { command: 'x'.repeat(20000), working_directory: 'destino' });

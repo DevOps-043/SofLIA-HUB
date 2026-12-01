@@ -2,6 +2,9 @@ import { beforeEach, vi } from 'vitest';
 
 // Mock electron module globally for all main process tests
 vi.mock('electron', () => import('./mocks/electron'));
+vi.mock('../electron/ipc/in-app-review', () => ({
+  reviewInApp: vi.fn(async () => ({ response: 0, checkboxChecked: false })),
+}));
 
 // Las funciones sensibles (orbe, WhatsApp, computer-use, desktop-agent,
 // deteccion de reuniones) se niegan por defecto sin sesion. Las suites que

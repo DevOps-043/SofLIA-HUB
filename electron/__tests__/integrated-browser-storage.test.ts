@@ -1,5 +1,6 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserWindow, dialog, safeStorage } from 'electron';
+import { BrowserWindow, safeStorage } from 'electron';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -104,11 +105,11 @@ describe('persistencia privada del navegador integrado', () => {
   it.each([0, 1])('el diálogo nativo decide el reemplazo, respuesta %s', async (response) => {
     const vault = new BrowserCredentialVault(path.join(testRoot, 'dialogo.json'));
     const saved = await vault.save('https://example.com', { username: 'cuenta', password: 'anterior-ficticia' });
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response, checkboxChecked: false });
     const saver = new BrowserCredentialSaver(vault);
     const result = await saver.save({ username: 'cuenta', password: 'nueva-ficticia' }, { origin: 'https://example.com', parent: new BrowserWindow(), assertCurrent: () => {} });
     expect(result.canceled).toBe(response !== 1);
-    const calls = vi.mocked(dialog.showMessageBox).mock.calls as unknown[][];
+    const calls = vi.mocked(reviewInApp).mock.calls as unknown[][];
     const options = calls[calls.length - 1]?.[1];
     expect(options).toMatchObject({ defaultId: 0, cancelId: 0, detail: expect.stringContaining('https://example.com') });
     expect(JSON.stringify(options)).not.toContain('ficticia');
@@ -120,11 +121,11 @@ describe('persistencia privada del navegador integrado', () => {
     await vault.save('https://example.com', { username: 'cuenta', password: 'anterior' });
     const saver = new BrowserCredentialSaver(vault);
     let changed = false;
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(async () => { changed = true; return { response: 1, checkboxChecked: false }; });
+    vi.mocked(reviewInApp).mockImplementationOnce(async () => { changed = true; return { response: 1, checkboxChecked: false }; });
     const context = { origin: 'https://example.com', parent: new BrowserWindow(), assertCurrent: () => { if (changed) throw new Error('Contexto cambiado'); } };
     await expect(saver.save({ username: 'cuenta', password: 'nueva' }, context)).rejects.toThrow('Contexto cambiado');
     changed = false;
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     expect(await saver.save({ username: 'cuenta', password: 'nueva' }, context)).toEqual({ canceled: true });
   });
 
@@ -132,7 +133,7 @@ describe('persistencia privada del navegador integrado', () => {
     const vault = new BrowserCredentialVault(path.join(testRoot, 'pendiente.json'));
     await vault.save('https://example.com', { username: 'cuenta', password: 'anterior' });
     let finish!: () => void;
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ response: 0, checkboxChecked: false }); }));
+    vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ response: 0, checkboxChecked: false }); }));
     const saver = new BrowserCredentialSaver(vault);
     const context = { origin: 'https://example.com', parent: new BrowserWindow(), assertCurrent: () => {} };
     const first = saver.save({ username: 'cuenta', password: 'nueva' }, context);

@@ -25,6 +25,16 @@ fragmento inmediato y vaciado al terminar. Puede añadirse una publicación fina
 con fuentes/imágenes; no es una cuota del transporte ni recorta el texto. No se
 crean timers para agrupar fragmentos. Fuente: `src/hooks/chat-processor/process-message.ts`.
 
+El chat OpenAI de computadora admite 24 rondas, con una acción local por ronda
+y un cierre adicional que resume la evidencia. Para el modelo, cada DOM se
+acota a 15 000 caracteres y se conservan las dos observaciones recientes. La
+lectura posterior a un enlace concede 250 ms para detectar el inicio de la carga
+y espera hasta seis segundos de estabilización. El registro de descargas espera
+hasta ocho segundos por el inicio y 45 segundos por el estado terminal de una
+transferencia identificada. Fuentes `src/services/openai-chat/send-message-stream.ts`,
+`src/services/gemini-chat/integrated-browser-tools.ts` y
+`src/services/gemini-chat/browser-download-tool.ts`.
+
 WhatsApp: un intento actual de conexión y un reintento programado por servicio.
 Backoff existente: `min(1000 * 2^intento, 30000)` ms, hasta cinco reintentos;
 timer con unref, revocado por desconexión/cambio de sesión. La carga SDK se difiere
@@ -211,6 +221,7 @@ del coordinador ni constituyen un límite monetario. Ver
 | sugerencias de URL | ocho resultados, debounce de 140 ms; desplegable hasta 256 DIP, reservando 128 DIP inferiores; página nativa visible debajo sin captura | `src/components/browser/BrowserAddressBar.tsx`, `src/components/browser/IntegratedBrowserPanel.tsx` |
 | zoom emulado repetido | una aplicación por factor/tamaño efectivo/documento; carga o crash invalidan la deduplicación por WebContents | `electron/integrated-browser/tab-zoom.ts` |
 | acuse de navegación | `waitForLoad` booleano opcional, true por defecto; la UI usa false tras validar e iniciar, agentes mantienen espera completa; errores tardíos se publican solo para carga vigente | `src/shared/browser-navigation.ts`, `electron/integrated-browser-handlers.ts`, `electron/integrated-browser/service.ts` |
+| arranque de navegación del chat | 8 s para viewport visible, 25 s para carga nativa, 45 s de presupuesto de herramienta; consulta de descarga espera hasta 45 s por identificador | `electron/integrated-browser/service.ts`, `src/services/gemini-chat/tool-timeouts.ts`, `src/services/gemini-chat/browser-download-tool.ts` |
 | geometría de vista | resize agrupado por cuadro; mismo rectángulo visible no genera layout/emisiones extra; restauración y petición del agente fuerzan el acuse | `src/components/browser/IntegratedBrowserPanel.tsx`, `electron/integrated-browser/service.ts` |
 | sondeo de selección | no se programa por keyUp ordinario; selectionchange no avisa por cursor colapsado; se conservan selección real, mouseUp, Ctrl/Meta+A y Shift con navegación; publicación exige contexto y control vigentes | `electron/integrated-browser/service.ts` |
 | contenido del modo lectura | selección hasta 50.000 caracteres; documento hasta 60.000; solo HTTP(S); excluye formularios, controles y contenido editable; Google Docs usa exportación autenticada de hasta 2 MiB con timeout 8 s y árbol AX de hasta 20.000 nodos como respaldo | `electron/integrated-browser/reading-mode-content.ts`, `electron/integrated-browser/reading-accessibility.ts` |

@@ -9,10 +9,12 @@ export function ChatMessageItem({
   controller,
   message,
   activeAvatar = false,
+  pending = false,
 }: {
   controller: ChatUIController;
   message: ChatMessage;
   activeAvatar?: boolean;
+  pending?: boolean;
 }) {
   const isEditing = controller.state.editing.messageId === message.id;
   const isUser = message.role === 'user';
@@ -24,7 +26,7 @@ export function ChatMessageItem({
           codigo o URLs largas) desborde el panel flotante del navegador: sin el,
           el contenido se sale y el contenedor superior lo recorta. */}
       <div className={`flex min-w-0 flex-col ${isEditing ? 'w-full' : isUser ? 'max-w-[85%]' : 'flex-1'} ${isUser && !isEditing ? 'items-end' : 'items-start'}`}>
-        {isUser ? <UserMessageBubble controller={controller} message={message} /> : <ModelMessageContent controller={controller} message={message} />}
+        {isUser ? <UserMessageBubble controller={controller} message={message} /> : <ModelMessageContent controller={controller} message={message} pending={pending} />}
       </div>
       {isUser && (
         <div className="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center text-accent text-xs font-bold flex-shrink-0 overflow-hidden" title="Usuario">

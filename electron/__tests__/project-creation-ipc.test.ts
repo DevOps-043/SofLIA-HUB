@@ -1,3 +1,4 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -36,7 +37,7 @@ beforeEach(() => {
   fixtures.preview.mockResolvedValue({ name: 'nota.txt', mimeType: 'text/plain', base64: 'SG9sYQ==' });
   fixtures.getProject.mockResolvedValue({ success: true, data: { project_id: id, project_name: 'Proyecto' } });
   fixtures.createDocument.mockResolvedValue({ success: true });
-  vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+  vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerProjectCreationHandlers({ getProject: fixtures.getProject, createDocument: fixtures.createDocument } as unknown as ProjectHubApiService, () => [window]);
 });
 afterEach(() => { resetAuthStateForTests(); vi.unstubAllGlobals(); });
@@ -53,7 +54,7 @@ describe('Contrato completo de creación configurada', () => {
     expect(fixtures.createDocument).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ name: 'Guía.pdf', external_id: 'drive-file' }) }), expect.objectContaining({ userId: 'usuario-qa' }));
     expect(await projectHubApi.previewLocationFile({ workspaceId: id, projectId: id, fileId: 'nota.txt' })).toMatchObject({ success: true, data: { mimeType: 'text/plain' } });
     expect(await handler('project-hub:link-cloud-file')(event, { workspaceId: id, projectId: id, selectionId: 'raw-drive-id' })).toMatchObject({ code: 'INVALID_PAYLOAD' });
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
+    vi.mocked(reviewInApp).mockResolvedValueOnce({ response: 0, checkboxChecked: false });
     expect(await projectHubApi.linkCloudFile({ workspaceId: id, projectId: id, selectionId: id })).toMatchObject({ cancelled: true });
     expect(fixtures.createDocument).toHaveBeenCalledOnce();
   });

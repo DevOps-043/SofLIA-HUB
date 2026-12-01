@@ -1,9 +1,10 @@
+import { reviewInApp } from '../ipc/in-app-review';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app } from 'electron';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserWindow, ipcMain, dialog, type MessageBoxReturnValue } from 'electron';
+import { BrowserWindow, ipcMain, type MessageBoxReturnValue } from 'electron';
 import type { IpcMainEvent } from 'electron';
 import { registerOrbIpcHandlers } from '../orb-ipc-handlers';
 import type { IntegratedBrowserService } from '../integrated-browser';
@@ -93,7 +94,7 @@ describe('handler de apertura de la Orbe', () => {
     setAuthState({ authenticated: true, userId: 'usuario-1' });
     browser.getState.mockReturnValue({ profileRevision: 2, agentTask: { taskId: 'cu-id', revision: 1, status: 'paused', currentStep: 2, maxSteps: 5 } } as ReturnType<IntegratedBrowserService['getState']>);
     let resolve!: (result: MessageBoxReturnValue) => void;
-    vi.mocked(dialog.showMessageBox).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    vi.mocked(reviewInApp).mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const event = { sender: orbWindow.webContents, senderFrame: orbWindow.webContents.mainFrame };
     const pending = handler(event, 'resume'); await vi.waitFor(() => expect(resolve).toBeDefined());
     expect(await handler(event, 'resume')).toMatchObject({ success: false });
