@@ -11,7 +11,11 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 | Navegador | `npm run browser:smoke:native` con Electron local | 139 comprobaciones aprobadas en 12 fases. Incluye navegación, restauración, descargas, historial, perfil, vista, permisos, passkeys y extensiones de prueba. |
 | Proyectos | `npm run project-hub:smoke:native` | 10 comprobaciones aprobadas en Electron, con servicio remoto y diálogo simulados. |
 | Proyectos, recursos y transferencia | 25 suites focalizadas de Vitest | 603 pruebas aprobadas. Cubren creación, recursos, asociación de chats, aislamiento, subida y descarga con datos de prueba. |
+| Creación y recursos en la ventana de proyectos | `node test/manual/project-creation/smoke.mjs` y `node test/manual/project-resources/smoke.mjs` | Ambos recorridos pasaron en Electron con datos simulados. Se comprobaron creación y carpeta adicional, Drive y OneDrive, foco y Escape, zoom al 200 %, vista compacta, vista previa de archivos, guardado de páginas y chats. Se generaron ocho capturas por recorrido. |
 | Voz | `npm run voice:smoke:native` | 12 comprobaciones de IPC aprobadas con un perfil temporal. |
+| Visión local del agente | `npm run validation:smoke:native` | 13 comprobaciones aprobadas en Node y 13 en Electron con modelos ONNX de prueba. |
+| Servicios auxiliares Python | `npm run python:smoke:connection` | Los dos servicios conectaron, respondieron al ping, rechazaron una operación desconocida y cerraron limpiamente. Se usó Python 3.12.14 de QA. |
+| Selectores y accesibilidad | `npm run select:smoke:native` con Electron local | Seis comprobaciones aprobadas de teclado, árbol de accesibilidad, foco y desplazamiento a zoom del 200 %. |
 | Lector local | `npm run python-tools:smoke:native` | 11 comprobaciones de IPC aprobadas con lector simulado y revisión integrada. |
 | Exportación | `npm run document-export:smoke:native` | 11 comprobaciones en Node y 11 en Electron con archivos de prueba. |
 | Calendario, Gmail y Project Hub | `npm run calendar:smoke:native` | Cifrado, aislamiento de cuenta, restauración y desconexión comprobados con datos ficticios. |
@@ -25,6 +29,7 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 
 - Windows devolvió `EPERM` durante la publicación del archivo de políticas del navegador. Se amplió el margen máximo de espera a 1,26 s para bloqueos transitorios. Cada intento vuelve a comprobar el archivo y la autorización. La regresión cubre cinco bloqueos antes de un guardado correcto y siete intentos fallidos conservando el principal.
 - La prueba de orden de arranque cargaba servicios ajenos al caso y agotaba el plazo con Node 24. Ahora sustituye esos servicios. La prueba de cancelación de WhatsApp espera la señal de entrada al cargador simulado en lugar de sondear por tiempo. Las cuatro suites de regresión pasaron 54 pruebas.
+- Las pruebas visuales de proyectos se detenían en el inspector o en la carga del servidor de desarrollo. Ahora compilan las vistas como archivos locales con sus recursos, conectan al renderer por loopback y usan la captura nativa en una ventana aislada. El caso de guardado de páginas ejerce el botón real y comprueba el proyecto y la URL enviados. Pasaron además 22 pruebas focalizadas de recursos y espacio de trabajo.
 
 ## Comprobaciones pendientes con cuenta o recursos reales
 
@@ -37,4 +42,3 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 | Catálogo de HP con Terra y verificación posterior de la instalación | Acceso al portal, un paquete compatible confirmado y autorización para instalarlo en un entorno de prueba. |
 
 - Cuatro pruebas específicas de Linux quedaron omitidas en la suite de Windows. La integración nativa de Codex, quinta omisión de la compuerta, se ejecutó por separado con éxito.
-- La prueba visual de creación de proyectos con Playwright se detuvo en la conexión al inspector de Electron. El bloqueo persistió con el lanzador alternativo y con Node 24. Queda pendiente esa comprobación visual. Las 603 pruebas focalizadas y el smoke IPC sí completaron el recorrido con servicios de prueba.

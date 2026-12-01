@@ -1,36 +1,24 @@
-import { createServer } from 'vite';
-import react from '@vitejs/plugin-react';
-import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { _electron } from 'playwright-core';
+import { launchProjectFixture } from '../project-panel/launch.mjs';
 
-const require = createRequire(import.meta.url);
-const root = process.cwd();
 const reports = resolve(process.argv[2] || 'openspec/changes/redesign-project-creation/reports');
-const server = await createServer({ configFile: false, root, cacheDir: await mkdtemp(resolve(tmpdir(), 'soflia-creation-vite-')), envDir: resolve(root, 'test/manual/project-creation'), plugins: [react()], optimizeDeps: { entries: ['test/manual/project-creation/index.html'] }, server: { host: '127.0.0.1', port: 0 } });
-await server.listen();
 let app;
 try {
   await mkdir(reports, { recursive: true });
-  app = await _electron.launch({ executablePath: require('electron'), args: [resolve(root, 'test/manual/project-panel/electron.cjs')], env: { ...process.env, PROJECT_PANEL_PREVIEW_URL: `http://127.0.0.1:${server.httpServer.address().port}/test/manual/project-creation/index.html` } });
-  const page = await app.firstWindow(); page.setDefaultTimeout(20000);
+  app = await launchProjectFixture('project-creation');
+  const { page } = app; page.setDefaultTimeout(20000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   const capture = async name => {
     await page.evaluate(() => Promise.race([document.fonts.ready.then(() => undefined), new Promise(resolve => setTimeout(resolve, 1000))]));
-    const png = await app.evaluate(async ({ BrowserWindow }) => {
-      const contents = BrowserWindow.getAllWindows()[0].webContents;
-      // La primera captura despierta el compositor de la ventana de QA oculta.
-      await contents.capturePage(undefined, { stayHidden: true, stayAwake: true });
-      await new Promise(resolve => setTimeout(resolve, 120));
-      return (await contents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG().toString('base64');
-    });
-    await writeFile(resolve(reports, name), Buffer.from(png, 'base64'));
+    await app.capture(resolve(reports, name));
   };
   await page.getByRole('button', { name: 'Crear proyecto', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Nuevo proyecto' });
   await dialog.waitFor();
+  const providerIcons = dialog.locator('img[src*="brands/"]');
+  if (await providerIcons.count() !== 2) throw new Error('Faltan los iconos de los proveedores.');
+  await providerIcons.evaluateAll(icons => Promise.all(icons.map(icon => icon.decode())));
   if (await dialog.getByText(/Organización actual|Nube de Soflia/).count()) throw new Error('Se conservó contenido retirado.');
   if (await dialog.getByRole('combobox').count()) throw new Error('Apareció un selector workspace.');
   if (await dialog.evaluate(node => !!node.closest('aside'))) throw new Error('El diálogo quedó dentro del lateral.');
@@ -58,13 +46,13 @@ try {
   await dialog.getByRole('button', { name: 'Usar esta carpeta' }).click();
   await capture('nuevo-proyecto-onedrive.png');
   // Una sola ventana, con el selector y el formulario dentro del mismo diálogo.
-  if ((await app.windows()).length !== 1) throw new Error('Se creó una ventana adicional.');
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(320, 800));
+  if (app.windowCount() !== 1) throw new Error('Se creó una ventana adicional.');
+  await app.resize(320, 800);
   await page.waitForFunction(() => window.innerWidth === 320);
   const fits = await dialog.evaluate(node => { const bounds = node.getBoundingClientRect(); return bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight; });
   if (!fits) throw new Error('El diálogo desborda a 320 px.');
   await capture('nuevo-proyecto-compacto.png');
-  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.setContentSize(1440, 1000); win.webContents.setZoomFactor(2); });
+  await app.resize(1440, 1000, 2);
   await page.waitForFunction(() => innerWidth === 720);
   await capture('nuevo-proyecto-zoom.png');
   await page.keyboard.press('Escape');
@@ -84,4 +72,4 @@ try {
   await capture('nuevo-proyecto-sin-cuentas.png');
   if (errors.length) throw new Error(errors.join('\n'));
   console.log('Smoke Electron correcto: selector local nativo mediante bridge doble, carpeta principal/adicional, Google Drive y OneDrive, una ventana, temas claro/oscuro, 320 px, zoom 200 %, Escape, foco y creación. Fixture sin credenciales ni escrituras de negocio.');
-} finally { await app?.close(); await server.close(); }
+} finally { await app?.close(); }
