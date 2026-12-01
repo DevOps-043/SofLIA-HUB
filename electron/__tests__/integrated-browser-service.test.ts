@@ -331,6 +331,27 @@ describe('IntegratedBrowserService', () => {
     } finally { service.detachWindow(); }
   });
 
+  it('conserva el destino que falló y solo oculta Chromium por un error de red del marco principal', async () => {
+    const { service } = await sessionFixture(null); service.attachWindow(new BrowserWindow());
+    try {
+      await service.open('https://example.com/');
+      const view = browserViewHarness.instances[browserViewHarness.instances.length - 1];
+      const contents = view.webContents;
+      service.setViewport({ x: 0, y: 80, width: 800, height: 600, homeInShell: true });
+      const failedUrl = 'https://prueba.invalid/';
+      contents.emit('did-fail-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', failedUrl, false);
+      expect(service.getState()).toMatchObject({ url: 'https://example.com/', error: null });
+      expect(view.setVisible).toHaveBeenLastCalledWith(true);
+      contents.emit('did-fail-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', failedUrl, true);
+      expect(service.getState()).toMatchObject({ url: failedUrl, error: 'ERR_NAME_NOT_RESOLVED', isVisible: true });
+      expect(view.setVisible).toHaveBeenLastCalledWith(false);
+      await expect(service.captureVisibleBackdrop()).rejects.toThrow('interfaz de SofLIA');
+      await service.navigate('https://example.com/');
+      expect(service.getState()).toMatchObject({ url: 'https://example.com/', error: null });
+      expect(view.setVisible).toHaveBeenLastCalledWith(true);
+    } finally { service.detachWindow(); }
+  });
+
   it('abre inicio local, conserva Chromium para navegar y reabre la portada cerrada', async () => {
     const { service } = await sessionFixture(null); service.attachWindow(new BrowserWindow());
     try {

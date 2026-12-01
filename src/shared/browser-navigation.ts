@@ -22,7 +22,26 @@ export function normalizeBrowserLinkQuery(value: unknown): string | undefined {
   return query.length >= 3 ? query : undefined;
 }
 
-/** Geometría de la vista; el inicio puede componerse en la interfaz existente. */
+const NETWORK_FAILURE_TITLES: Readonly<Record<string, string>> = {
+  ERR_NAME_NOT_RESOLVED: 'No se encontró el sitio',
+  ERR_NAME_RESOLUTION_FAILED: 'No se encontró el sitio',
+  ERR_INTERNET_DISCONNECTED: 'No hay conexión a Internet',
+  ERR_CONNECTION_REFUSED: 'El sitio rechazó la conexión',
+  ERR_CONNECTION_TIMED_OUT: 'El sitio tardó demasiado en responder',
+  ERR_TIMED_OUT: 'El sitio tardó demasiado en responder',
+  ERR_CONNECTION_CLOSED: 'La conexión se cerró',
+  ERR_CONNECTION_RESET: 'La conexión se interrumpió',
+  ERR_ADDRESS_UNREACHABLE: 'No se pudo conectar con el sitio',
+};
+
+export function identifyBrowserNetworkFailure(error: string | null): { code: string; title: string } | null {
+  const code = /^(?:net::)?(ERR_[A-Z_]+)(?=\s|$)/.exec(error ?? '')?.[1];
+  if (!code) return null;
+  const title = NETWORK_FAILURE_TITLES[code];
+  return title ? { code, title } : null;
+}
+
+/** Geometría de la vista. La interfaz puede componer el inicio y los errores de red de la vista única. */
 export interface BrowserViewport {
   x: number;
   y: number;
