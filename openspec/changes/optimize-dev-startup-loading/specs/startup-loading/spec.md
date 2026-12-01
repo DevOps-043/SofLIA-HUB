@@ -41,7 +41,7 @@ El modo desarrollo SHALL omitir calcular tamaños gzip de main/preload y conserv
 - **THEN** el cálculo de tamaños comprimidos sigue habilitado
 
 ### Requirement: Reinicios de desarrollo sin duplicación
-El sistema SHALL reiniciar Electron sólo ante cambios de código o assets main emitidos, serializar esos arranques y conservar la recarga de preload.
+Dentro de una misma instancia del servidor, el sistema SHALL reiniciar Electron sólo ante cambios de código o assets main escritos, serializar esos arranques y conservar la recarga de preload.
 
 #### Scenario: Rebuild idéntico durante arranque
 - **WHEN** el watcher vuelve a emitir el mismo contenido
@@ -58,6 +58,10 @@ El sistema SHALL reiniciar Electron sólo ante cambios de código o assets main 
 #### Scenario: Cambio del preload
 - **WHEN** cambia sólo el preload con main ya iniciado
 - **THEN** se recarga el renderer sin reiniciar el proceso main idéntico
+
+#### Scenario: Cambio de configuración de Vite
+- **WHEN** Vite reemplaza el servidor de desarrollo
+- **THEN** el servidor anterior cierra sus watchers y su proceso Electron antes de que el nuevo servidor publique main o preload
 
 ### Requirement: Reutilización del SDK de WhatsApp en desarrollo
 El build de main durante desarrollo SHALL resolver Baileys desde la instalación local. El runtime SHALL importar el paquete de forma asíncrona únicamente cuando la función correspondiente lo necesita.

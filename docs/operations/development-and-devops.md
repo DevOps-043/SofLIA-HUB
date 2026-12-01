@@ -74,11 +74,14 @@ los servicios usados. Al actualizar googleapis, comprobar sus subrutas y ejecuta
 las pruebas Calendar/Gmail/Drive/Chat. Ajustes y productividad se cargan al abrirlos.
 El watcher de Vite excluye worktrees y salidas voluminosas generadas.
 
-En `dev`, main/preload omiten calcular tamaños gzip. El watcher puede repetir
-un build idéntico: `config/vite/dev-main-restart.mts` compara todo el contenido
-emitido y conserva el proceso Electron cuando no cambia. Cambios reales de
-main/assets reinician de forma serial; preload conserva la recarga del renderer.
-El build de producción conserva su informe comprimido y no usa este coordinador.
+En `dev`, main/preload omiten calcular tamaños gzip. El proceso main se genera
+como un archivo CommonJS para evitar que una recompilación deje referencias a
+exports ausentes entre fragmentos. `config/vite/dev-main-restart.mts` compara las
+salidas una vez escritas y conserva Electron cuando son idénticas. Los cambios
+de main o sus recursos reinician Electron de forma serial. Preload conserva la
+recarga del renderer. Al recargar la configuración de Vite, el servidor anterior
+cierra ambos watchers de Electron antes de iniciar los nuevos. El build de
+producción conserva su división de código y su informe comprimido.
 
 En `dev`, el proceso main carga el paquete Baileys instalado mediante
 `import()` al conectar WhatsApp o al descargar un documento del hub heredado.

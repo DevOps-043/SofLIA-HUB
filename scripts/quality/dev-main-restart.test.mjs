@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createMainProcessRestart } from '../../config/vite/dev-main-restart.mts';
 
 function emit(restart, code, asset = 'icono') {
-  restart.plugin.generateBundle({}, {
+  restart.plugin.writeBundle({}, {
     'main.js': { type: 'chunk', code, fileName: 'main.js' },
     'recurso.bin': { type: 'asset', source: new TextEncoder().encode(asset), fileName: 'recurso.bin' },
   }, false);

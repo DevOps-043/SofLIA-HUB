@@ -1,11 +1,11 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type InlineConfig } from "vite";
 import path from "node:path";
 import electron from "vite-plugin-electron/simple";
+import electronRenderer from "vite-plugin-electron-renderer";
 import react from "@vitejs/plugin-react";
 import pkg from "./package.json" with { type: "json" };
 import { createDevMainExternals, createElectronExternals, onElectronRollupWarning } from "./config/vite/electron-build.mjs";
-import { startElectronDevProcess } from "./config/vite/dev-electron-process.mjs";
-import { createMainProcessRestart } from "./config/vite/dev-main-restart.mjs";
+import { watchElectronInDevelopment } from "./config/vite/dev-electron-watch.mjs";
 import { createMainProcessEnvDefines, createPublicEnvDefines, createPreloadEnvDefines } from "./config/vite/env-defines.mjs";
 import { zoomVideoAssets } from './config/vite/zoom-video-assets.mjs';
 
@@ -32,12 +32,37 @@ export default defineConfig(({ command, mode }) => {
   const elevenLabsEnv = loadEnv(mode, process.cwd(), "ELEVENLABS_");
   const mainProcessEnvDefines = createMainProcessEnvDefines({ ...env, ...elevenLabsEnv });
   const preloadEnvDefines = createPreloadEnvDefines(env);
-  const mainRestart = createMainProcessRestart(async () => {
-    await startElectronDevProcess(['.', '--no-sandbox'], {
-      // El plugin publica la URL antes de pedir el arranque del hijo.
-      devServerUrl: process.env.VITE_DEV_SERVER_URL,
-    });
-  });
+  const dev = command === 'serve';
+  const main: InlineConfig = {
+    define: mainProcessEnvDefines,
+    build: {
+      reportCompressedSize: !dev,
+      lib: { entry: 'electron/main.ts', formats: ['cjs'], fileName: () => '[name].js' },
+      rolldownOptions: {
+        platform: 'node',
+        external: dev ? createDevMainExternals(pkg.dependencies) : createElectronExternals(pkg.dependencies),
+        // Evita referencias CJS entre fragmentos tras reconstruir main en desarrollo.
+        output: dev ? { codeSplitting: false } : undefined,
+        onwarn: onElectronRollupWarning,
+      },
+    },
+  };
+  const preload: InlineConfig = {
+    define: preloadEnvDefines,
+    build: {
+      reportCompressedSize: !dev,
+      rolldownOptions: { external: createElectronExternals(pkg.dependencies), onwarn: onElectronRollupWarning },
+    },
+  };
+  const preloadEntry = path.join(import.meta.dirname, 'electron/preload.ts');
+  const electronPlugins = dev ? [electronRenderer(), watchElectronInDevelopment(main, {
+    ...preload,
+    build: {
+      ...preload.build,
+      lib: { entry: preloadEntry, formats: ['cjs'], fileName: () => 'preload.js' },
+      rolldownOptions: { ...preload.build?.rolldownOptions, platform: 'node', output: { codeSplitting: false } },
+    },
+  })] : electron({ main: { entry: 'electron/main.ts', vite: main }, preload: { input: preloadEntry, vite: preload }, renderer: {} });
 
   return {
     // Publicación explícita: OpenAI sólo se incrusta en main, nunca en renderer/preload.
@@ -82,51 +107,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       zoomVideoAssets(),
       react(),
-      electron({
-        main: {
-          entry: "electron/main.ts",
-          onstart: async () => {
-            await mainRestart.startIfChanged();
-          },
-          vite: {
-            define: mainProcessEnvDefines,
-            plugins: command === 'serve' ? [mainRestart.plugin] : [],
-            build: {
-              // Comprimir sólo para informar tamaños retrasa cada rebuild de dev.
-              reportCompressedSize: command !== 'serve',
-              lib: {
-                entry: "electron/main.ts",
-                formats: ["cjs"],
-                fileName: () => "[name].js",
-              },
-              rolldownOptions: {
-                external: command === 'serve'
-                  ? createDevMainExternals(pkg.dependencies)
-                  : createElectronExternals(pkg.dependencies),
-                onwarn: onElectronRollupWarning,
-              },
-            },
-          },
-        },
-        preload: {
-          input: path.join(import.meta.dirname, "electron/preload.ts"),
-          onstart: async ({ reload }) => {
-            await mainRestart.startIfChanged();
-            reload();
-          },
-          vite: {
-            define: preloadEnvDefines,
-            build: {
-              reportCompressedSize: command !== 'serve',
-              rolldownOptions: {
-                external: createElectronExternals(pkg.dependencies),
-                onwarn: onElectronRollupWarning,
-              },
-            },
-          },
-        },
-        renderer: {},
-      }),
+      electronPlugins,
     ],
   };
 });

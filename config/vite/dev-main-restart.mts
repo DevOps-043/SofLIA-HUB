@@ -14,7 +14,7 @@ export function createMainProcessRestart(start: () => Promise<void>): {
   return {
     plugin: {
       name: 'soflia-main-restart',
-      generateBundle(_, bundle) {
+      writeBundle(_, bundle) {
         const hash = createHash('sha256');
         for (const fileName of Object.keys(bundle).sort()) {
           const output = bundle[fileName];
