@@ -16,7 +16,7 @@ export function AuthChrome({ children }: { children: ReactNode }) {
           }
         `}} />
         {/* Fondo decorativo de cuadrícula y degradados. */}
-        <div className="absolute inset-0 w-full h-full pointer-events-none">
+        <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
           {/* Patrón de cuadrícula sutil. */}
           <div
             className="absolute inset-0 opacity-40 auth-grid"
