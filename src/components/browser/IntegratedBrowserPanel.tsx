@@ -27,6 +27,8 @@ import { BrowserTabStrip } from './BrowserTabStrip';
 import { BrowserGroupEditor, BrowserVerticalTabs } from './BrowserTabWorkspace';
 import { BrowserFindBar } from './BrowserFindBar';
 import { BrowserNavigationSafetyNotice } from './BrowserNavigationSafetyNotice';
+import { BrowserNetworkErrorPage } from './BrowserNetworkErrorPage';
+import { identifyBrowserNetworkFailure } from '../../shared/browser-navigation';
 import { BrowserSaveToProject } from './BrowserSaveToProject';
 import type { ProjectBrowserTarget } from '../project-workspace/types';
 import { BrowserSensitiveHandoffNotice } from './BrowserSensitiveHandoffNotice';
@@ -611,6 +613,11 @@ export function IntegratedBrowserPanel(props: {
   };
 
   const activeTab = state.tabs.find((tab) => tab.id === state.activeTabId) ?? null;
+  const networkFailure = !state.isLoading && activeTab?.navigationSafety?.action !== 'block'
+    ? identifyBrowserNetworkFailure(state.error) : null;
+  const showShellNetworkError = Boolean(networkFailure && activeTab && !activeTab.isDetached
+    && state.viewMode === 'single' && !state.isFullscreen);
+  const operationError = localError || (!networkFailure ? state.error : null) || bookmarks.error;
 
   useBrowserCommands({
     rootRef,
@@ -793,9 +800,14 @@ export function IntegratedBrowserPanel(props: {
         )}
         <BrowserNavigationSafetyNotice verdict={activeTab?.navigationSafety} />
         <BrowserSensitiveHandoffNotice handoff={activeTab?.sensitiveHandoff} />
-        {(localError || state.error || bookmarks.error) && (
+        {operationError && (
           <div role="alert" className="rounded-lg bg-danger/10 px-3 py-1.5 text-xs text-danger">
-            {localError || state.error || bookmarks.error}
+            {operationError}
+          </div>
+        )}
+        {networkFailure && !showShellNetworkError && (
+          <div role="alert" className="rounded-lg bg-danger/10 px-3 py-1.5 text-xs text-danger">
+            {networkFailure.title}. <code>{networkFailure.code}</code>
           </div>
         )}
         {notice && !localError && !state.error && (
@@ -837,7 +849,12 @@ export function IntegratedBrowserPanel(props: {
             <div className="h-full w-1/3 animate-pulse rounded-full bg-accent" />
           </div>
         )}
-        {showShellHome ? <div className="absolute inset-y-0" style={{ left: viewportInsetLeft, right: viewportInsetRight, top: viewportInsetTop, bottom: viewportInsetBottom }}>
+        {networkFailure && showShellNetworkError ? <div className="absolute overflow-y-auto" style={{ left: viewportInsetLeft, right: viewportInsetRight, top: viewportInsetTop, bottom: viewportInsetBottom }}>
+          <BrowserNetworkErrorPage {...networkFailure}
+            onRetry={() => navigate(state.url)}
+            onEditAddress={() => { addressInputRef.current?.focus(); addressInputRef.current?.select(); }}
+            onBack={state.canGoBack ? () => void run(integratedBrowserService.goBack) : undefined} />
+        </div> : showShellHome ? <div className="absolute inset-y-0" style={{ left: viewportInsetLeft, right: viewportInsetRight, top: viewportInsetTop, bottom: viewportInsetBottom }}>
           <BrowserHomePage key={state.activeTabId ?? 'initial-home'} onNavigate={navigateFromHome} />
         </div> : <div className="grid h-full place-items-center text-sm text-gray-400 dark:text-white/30">Preparando navegador seguro...</div>}
       </div>

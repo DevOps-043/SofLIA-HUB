@@ -78,6 +78,10 @@ Guardar una edición SHALL actualizar el mensaje con su identidad original y des
 ### Requirement: Navegación y descargas verificables
 El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todavía esté cerrado. SHALL comprobar el estado de una descarga con el registro del navegador antes de tratarla como completa.
 
+#### Scenario: Fallo de red en una pestaña integrada
+- **WHEN** la carga principal de una pestaña integrada termina con un error de red reconocido
+- **THEN** la interfaz explica el error en español, muestra un código de diagnóstico acotado y ofrece acciones de recuperación iniciadas por el usuario. La vista única sustituye la superficie vacía por la explicación. Los bloqueos de seguridad conservan su intersticial y los errores de marcos secundarios no sustituyen la página
+
 #### Scenario: DOM disponible sin captura visual
 - **WHEN** la pestaña visible carga y la captura visual está vacía o no se puede obtener
 - **THEN** el controlador determinista puede leer el DOM autorizado y seguir por referencias. Si la lectura falla, el chat recibe la etapa y el motivo, y conserva el resultado de la navegación

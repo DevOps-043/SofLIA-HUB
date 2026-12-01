@@ -1004,9 +1004,9 @@ Dos limites que no deben relajarse:
 
 `integrated-browser:set-viewport` conserva el canal existente y usa el contrato
 compartido [BrowserViewport](../../src/shared/browser-navigation.ts). El booleano
-opcional `homeInShell` se valida sin coerción en main y sólo evita dibujar la
-portada local nativa cuando el renderer ya la compone en modo simple. Omitirlo
-conserva el comportamiento nativo; no permite ejecutar HTML ni protocolos nuevos.
+opcional `homeInShell` se valida sin coerción en main. En modo simple, permite
+componer la portada local y los avisos de fallos de red en el renderer. Omitirlo
+conserva el comportamiento nativo.
 
 Project Hub usa canales `project-hub:*` con métodos de dominio. El par de tokens
 SOFIA entra por `auth:set-state` para autenticar el cliente SOFIA de main; el

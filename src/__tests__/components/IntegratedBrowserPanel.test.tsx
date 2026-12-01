@@ -46,6 +46,23 @@ function openTool(name: 'Historial' | 'Contraseñas' | 'Extensiones' | 'Herramie
 }
 
 describe('IntegratedBrowserPanel', () => {
+  it('presenta el fallo de red en español y permite recuperar la pestaña sin reintentos automáticos', async () => {
+    const url = 'https://prueba.invalid/';
+    const error = `ERR_NAME_NOT_RESOLVED (-105) loading '${url}'`;
+    vi.mocked(api.open).mockResolvedValue({ success: true, state: { ...state, url, error, tabs: [{ ...state.tabs[0], url, error }] } });
+    render(<IntegratedBrowserPanel />);
+    const viewport = screen.getByTestId('integrated-browser-viewport');
+    expect(await within(viewport).findByRole('heading', { name: 'No se encontró el sitio' })).toBeInTheDocument();
+    expect(within(viewport).getByText('ERR_NAME_NOT_RESOLVED')).toBeInTheDocument();
+    expect(screen.queryByText(error)).not.toBeInTheDocument();
+    expect(api.navigate).not.toHaveBeenCalled();
+    fireEvent.click(within(viewport).getByRole('button', { name: 'Editar dirección' }));
+    expect(screen.getByRole('combobox', { name: 'Dirección o búsqueda' })).toHaveFocus();
+    fireEvent.click(within(viewport).getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(api.navigate).toHaveBeenCalledExactlyOnceWith(url, { waitForLoad: false }));
+    await waitFor(() => expect(within(viewport).queryByRole('heading', { name: 'No se encontró el sitio' })).not.toBeInTheDocument());
+  });
+
   it('recalcula el límite superior nativo al mover el chat y al devolverlo al borde inferior', async () => {
     const view=render(<IntegratedBrowserPanel viewportInsets={{left:0,right:24,top:48,bottom:24}} />);
     await waitFor(()=>expect(api.setViewport).toHaveBeenCalledWith({x:200,y:128,width:776,height:528,homeInShell:true}));

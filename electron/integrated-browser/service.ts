@@ -3,11 +3,10 @@ import { EventEmitter } from 'node:events';
 import { sensitiveSessionDisplayUrl } from './sensitive-session';
 import { registerBrowserHomeProtocol } from './home';
 import { BROWSER_HOME_TITLE, isBrowserHomeUrl } from '../../src/shared/browser-home';
+import { identifyBrowserNetworkFailure, type BrowserNavigationOptions, type BrowserObservationOptions, type BrowserViewport } from '../../src/shared/browser-navigation';
 import { prepareEcosystemSession, ecosystemSessionOrigins, rememberEcosystemSignOut, responseIndicatesEcosystemSignOut } from './ecosystem-session-runtime';
 import { EcosystemSessionError } from './ecosystem-session';
 import { ecosystemOrigin } from '../../src/shared/browser-ecosystem';
-import type { BrowserNavigationOptions, BrowserObservationOptions } from '../../src/shared/browser-navigation';
-import type { BrowserViewport } from '../../src/shared/browser-navigation';
 import { applyBrowserTabZoom, browserDomPoint, invalidateBrowserTabZoom, supportsIsolatedBrowserZoom } from './tab-zoom';
 import { BrowserCredentialUnlock } from './credential-unlock';
 import { BrowserPasskeySelection } from './passkey-selection';
@@ -2185,7 +2184,7 @@ export class IntegratedBrowserService extends EventEmitter {
     // Respaldo local de UI: no es percepción del agente ni genera permisos.
     const active = this.getActiveTab();
     if (!active || !this.isTabVisible(active)) throw new Error('El navegador integrado no esta visible.');
-    if (this.usesShellHome(active)) throw new Error('La portada se muestra en la interfaz de SofLIA.');
+    if (this.usesShellPage(active)) throw new Error('El contenido de esta pestaña se muestra en la interfaz de SofLIA.');
     const contents = this.getWebContentsForAgent();
     const image = await contents.capturePage();
     if (image.isEmpty()) throw new Error('La captura del navegador integrado esta vacia.');
@@ -2446,7 +2445,7 @@ export class IntegratedBrowserService extends EventEmitter {
     if (!cycleCurrent()) return { observation: null, observationStatus: this.getObservationStatus() };
     const active = this.getActiveTab();
     const target = active && this.perceptionTarget(active, false);
-    if (!active || !target || !this.isTabVisible(active) || this.usesShellHome(active)) {
+    if (!active || !target || !this.isTabVisible(active) || this.usesShellPage(active)) {
       return { observation: null, observationStatus: this.getObservationStatus(), observationError: 'La pestaña visible aún no tiene un documento web para leer.' };
     }
     let assertRead = assertTarget;
@@ -3409,6 +3408,7 @@ export class IntegratedBrowserService extends EventEmitter {
       invalidateBrowserTabZoom(contents);
       tab.loading = true;
       tab.error = null;
+      if (tab.appliedVisible !== null) this.applyTabVisibility(tab, view, tab.appliedVisible);
       this.deferPassiveCapture(tab);
       this.emitState();
     });
@@ -3525,11 +3525,13 @@ export class IntegratedBrowserService extends EventEmitter {
       this.setNavigationSafety(tab, url, this.certificateBlockVerdict());
       this.emitState();
     });
-    contents.on('did-fail-load', (_event, errorCode, errorDescription, _url, isMainFrame) => {
+    contents.on('did-fail-load', (_event, errorCode, errorDescription, url, isMainFrame) => {
       if (!isCurrentView()) return;
       if (!isMainFrame || errorCode === -3) return;
       tab.loading = false;
       tab.error = safeErrorMessage(errorDescription || `Error de navegacion (${errorCode}).`);
+      if (identifyBrowserNetworkFailure(tab.error) && isAllowedBrowserUrl(url)) tab.url = url;
+      if (tab.appliedVisible !== null) this.applyTabVisibility(tab, view, tab.appliedVisible);
       this.emitState();
     });
   }
@@ -3693,6 +3695,7 @@ export class IntegratedBrowserService extends EventEmitter {
       // normal de un sitio que redirige o reescribe su propia URL al cargar.
       if (!isSupersededNavigation(error)) {
         tab.error = tab.sensitive ? "No se pudo cargar la sesión privada. Vuelve a abrirla desde Learning." : safeErrorMessage(error instanceof Error ? error.message : String(error));
+        if (tab.view && tab.appliedVisible !== null) this.applyTabVisibility(tab, tab.view, tab.appliedVisible);
       }
     }
     this.emitState();
@@ -4660,13 +4663,14 @@ export class IntegratedBrowserService extends EventEmitter {
     }
   }
 
-  private usesShellHome(tab: BrowserTabRuntime): boolean {
-    return this.viewport?.homeInShell === true && isBrowserHomeUrl(tab.url)
-      && this.viewMode === 'single' && !this.fullscreenTabId && !this.detachedWindows.has(tab.id);
+  private usesShellPage(tab: BrowserTabRuntime): boolean {
+    return this.viewport?.homeInShell === true && this.viewMode === 'single' && !this.fullscreenTabId
+      && !this.detachedWindows.has(tab.id)
+      && (isBrowserHomeUrl(tab.url) || (!tab.loading && Boolean(identifyBrowserNetworkFailure(tab.error))));
   }
 
   private applyTabVisibility(tab: BrowserTabRuntime, view: WebContentsView, visible: boolean): void {
-    const drawNative = visible && !this.usesShellHome(tab) && tab.navigationSafety?.action !== 'block';
+    const drawNative = visible && !this.usesShellPage(tab) && tab.navigationSafety?.action !== 'block';
     if (tab.appliedVisible === visible && this.nativeTabVisibility.get(view) === drawNative) { this.updateTabSafetyInterstitial(tab); return; }
     tab.appliedVisible = visible;
     if (this.nativeTabVisibility.get(view) !== drawNative) {
@@ -4809,7 +4813,9 @@ export class IntegratedBrowserService extends EventEmitter {
   private snapshotTab(tab: BrowserTabRuntime): void {
     const contents = tab.view?.webContents;
     if (!contents || contents.isDestroyed()) return;
-    if (!tab.loading && !tab.awaitingNavigationStart) tab.url = contents.getURL() || tab.url || 'about:blank';
+    if (!tab.loading && !tab.awaitingNavigationStart && !identifyBrowserNetworkFailure(tab.error)) {
+      tab.url = contents.getURL() || tab.url || 'about:blank';
+    }
     tab.title = isBrowserHomeUrl(tab.url) ? BROWSER_HOME_TITLE : contents.getTitle() || tab.title || 'Nueva pestaña';
     if (supportsIsolatedBrowserZoom(contents)) tab.zoomFactor = contents.getZoomFactor();
     tab.canGoBack = contents.navigationHistory.canGoBack();
@@ -5199,7 +5205,7 @@ export class IntegratedBrowserService extends EventEmitter {
   private async refreshVisualCapture(force = false, authorization?: () => void): Promise<BrowserVisualCapture | null> {
     if (!this.perception.enabled) return null;
     const tab = this.getActiveTab();
-    if (!tab || !this.isTabVisible(tab) || !tab.view || tab.view.webContents.isDestroyed() || this.usesShellHome(tab)) return null;
+    if (!tab || !this.isTabVisible(tab) || !tab.view || tab.view.webContents.isDestroyed() || this.usesShellPage(tab)) return null;
     const target = this.perceptionTarget(tab)!;
     const lease = this.perception.acquire(target);
     if (!authorization && !await this.canAgentAccessWithoutPrompt(target.url, 'capture')) {
@@ -5251,7 +5257,7 @@ export class IntegratedBrowserService extends EventEmitter {
   private async refreshObservation(authorize: () => void): Promise<BrowserObservationSnapshot | null> {
     if (!this.perception.enabled) return null;
     const tab = this.getActiveTab();
-    if (!tab || !this.isTabVisible(tab) || !tab.view || tab.view.webContents.isDestroyed() || this.usesShellHome(tab)) return null;
+    if (!tab || !this.isTabVisible(tab) || !tab.view || tab.view.webContents.isDestroyed() || this.usesShellPage(tab)) return null;
     const target = this.perceptionTarget(tab)!;
     const lease = this.perception.acquire(target);
     try { await this.assertDocumentNotSensitive(tab.id); }
