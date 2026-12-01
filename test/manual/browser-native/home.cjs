@@ -58,8 +58,8 @@ app.whenReady().then(async () => {
     overflow: document.documentElement.scrollWidth > innerWidth,
     verticalOverflow: document.body.scrollHeight > innerHeight,
     removedElements: document.querySelectorAll('.masthead, .orbit, footer').length,
-    logoLoaded: document.querySelector('.logo').complete && document.querySelector('.logo').naturalWidth > 0,
-    logoAnimation: getComputedStyle(document.querySelector('.logo')).animationName,
+    avatarAssets: Array.from(document.querySelectorAll('#home-avatar img')).map(image => image.complete && image.naturalWidth > 0),
+    avatarExpression: document.querySelector('#home-avatar')?.dataset.expression,
     resources: performance.getEntriesByType('resource').map(entry => entry.name.startsWith('data:') ? 'data:image/png (incluida)' : entry.name),
     node: typeof require, preload: typeof window.integratedBrowser,
     fieldLabel: document.querySelector('label[for="query"]').textContent,
@@ -71,7 +71,8 @@ app.whenReady().then(async () => {
     nativeTheme.themeSource = mode;
     await pause(180);
     themes[mode] = await inspect();
-    assert.equal(themes[mode].logoLoaded, true);
+    assert.deepEqual(themes[mode].avatarAssets, [true, true]);
+    assert.equal(themes[mode].avatarExpression, 'curious');
     assert.equal(themes[mode].overflow, false);
     assert.equal(themes[mode].verticalOverflow, false);
     assert.equal(themes[mode].removedElements, 0);
@@ -126,7 +127,10 @@ app.whenReady().then(async () => {
   const ownsDebugger = !second.debugger.isAttached();
   if (ownsDebugger) second.debugger.attach('1.3');
   await second.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  assert.equal(await second.executeJavaScript("getComputedStyle(document.querySelector('.logo')).animationName"), 'none');
+  assert.equal(await second.executeJavaScript(`(() => {
+    const animatedElements = Array.from(document.querySelectorAll('.halo, #home-avatar *'));
+    return animatedElements.length > 0 && animatedElements.every(node => getComputedStyle(node).animationName === 'none');
+  })()`), true);
   if (ownsDebugger) second.debugger.detach();
   browser.setViewport({ x: 0, y: 0, width: 320, height: 600 });
   stage = 'ancho 320';
