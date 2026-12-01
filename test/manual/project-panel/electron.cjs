@@ -30,9 +30,9 @@ app.whenReady().then(async () => {
     if (message?.type === 'capture') {
       try {
         const options = { stayHidden: true, stayAwake: true };
-        await window.webContents.capturePage(undefined, options);
+        await window.webContents.capturePage(message.rectangle, options);
         await new Promise(resolve => setTimeout(resolve, 120));
-        const image = await window.webContents.capturePage(undefined, options);
+        const image = await window.webContents.capturePage(message.rectangle, options);
         if (image.isEmpty()) throw new Error('Electron devolvió una captura vacía.');
         process.send({ png: image.toPNG().toString('base64') });
       } catch (error) {

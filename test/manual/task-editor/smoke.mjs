@@ -1,32 +1,25 @@
-import { createServer } from 'vite';
-import react from '@vitejs/plugin-react';
-import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { _electron } from 'playwright-core';
+import { launchProjectFixture } from '../project-panel/launch.mjs';
 
-const require = createRequire(import.meta.url), root = process.cwd();
 const reports = resolve(process.argv[2] || 'openspec/changes/redesign-task-editor/reports');
-const server = await createServer({ configFile: false, root, cacheDir: await mkdtemp(resolve(tmpdir(), 'soflia-task-editor-')), envDir: resolve(root, 'test/manual/task-board'), plugins: [react()], optimizeDeps: { entries: ['test/manual/task-board/index.html'] }, server: { host: '127.0.0.1', port: 0 } });
-await server.listen(); let app;
+let app;
 try {
   await mkdir(reports, { recursive: true });
-  app = await _electron.launch({ executablePath: require('electron'), args: [resolve(root, 'test/manual/project-panel/electron.cjs')], env: { ...process.env, PROJECT_PANEL_PREVIEW_URL: `http://127.0.0.1:${server.httpServer.address().port}/test/manual/task-board/index.html` } });
-  const page = await app.firstWindow(); page.setDefaultTimeout(20000);
+  app = await launchProjectFixture('task-board');
+  const { page } = app;
+  page.setDefaultTimeout(20000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   const capture = async name => {
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(() => Promise.all(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => undefined))));
-    const png = await app.evaluate(async ({ BrowserWindow }) => {
-      const contents = BrowserWindow.getAllWindows()[0].webContents;
-      await contents.capturePage(undefined, { stayHidden: true, stayAwake: true });
-      await new Promise(resolve => setTimeout(resolve, 120));
-      return (await contents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG().toString('base64');
-    });
-    await writeFile(resolve(reports, name), Buffer.from(png, 'base64'));
+    await app.capture(resolve(reports, name));
   };
-  const resize = async (width, height) => { await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size), [width, height]); await page.waitForFunction(width => innerWidth === width, width); };
+  const resize = async (width, height) => {
+    await app.resize(width, height);
+    // Windows ajusta el ancho dos píxeles en la ventana oculta con DPI al 125 %.
+    await page.waitForFunction(expected => Math.abs(innerWidth - expected) <= 2, width, { polling: 50 });
+  };
   await resize(1440, 1000);
   await page.evaluate(() => document.documentElement.classList.add('dark'));
   await page.getByRole('button', { name: /Diseñar la nueva página/ }).waitFor();
@@ -63,6 +56,18 @@ try {
   await page.getByLabel('Fecha de inicio', { exact: true }).fill('2026-10-25');
   await page.getByRole('button', { name: 'Guardar tarea', exact: true }).click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: /Diseñar la nueva página/ }).click();
+  const reopenedDate = page.getByLabel('Fecha de inicio', { exact: true });
+  if (await reopenedDate.inputValue() !== '2026-10-25') throw new Error('La fecha guardada no aparece al volver a abrir la tarea.');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click();
+  await page.getByLabel('Título de la tarea').fill('Preparar el lanzamiento del equipo');
+  await page.getByRole('combobox', { name: 'Estado', exact: true }).click();
+  await page.getByRole('option', { name: 'En curso', exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar tarea', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('region', { name: 'En curso', exact: true })
+    .getByRole('button', { name: /Preparar el lanzamiento del equipo/ }).waitFor();
   if (errors.length) throw new Error(errors.join('\n'));
-  console.log('Smoke Electron correcto: modal, tablero inmóvil, siete estados seleccionables, recursos, inicio, edición, Escape, foco, claro/oscuro y 390 px. Datos simulados.');
-} finally { await app?.close(); await server.close(); }
+  console.log('Smoke Electron correcto: modal, tablero inmóvil, siete estados, recursos, creación, fecha persistida al editar, Escape, foco, claro/oscuro y vista compacta. Datos simulados.');
+} finally { await app?.close(); }
