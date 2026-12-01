@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ButtonHTMLAttributes, HTMLAttributes, ImgHTMLAttributes, ReactNode } from 'react';
 
 type MockMotionProps<T> = T & {
@@ -95,8 +96,8 @@ describe('Auth component', () => {
   it('UI-001: renders login form with identifier and password inputs', () => {
     render(<Auth />);
 
-    const identifierInput = screen.getByPlaceholderText(/Usuario o Correo/i);
-    const passwordInput = screen.getByPlaceholderText('Contraseña');
+    const identifierInput = screen.getByRole('textbox', { name: /Usuario o Correo/i });
+    const passwordInput = screen.getByLabelText('Contraseña', { selector: 'input' });
 
     expect(identifierInput).toBeInTheDocument();
     expect(passwordInput).toBeInTheDocument();
@@ -123,9 +124,7 @@ describe('Auth component', () => {
     const form = identifierInput.closest('form')!;
     fireEvent.submit(form);
 
-    await waitFor(() => {
-      expect(screen.getByText('Credenciales invalidas')).toBeInTheDocument();
-    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Credenciales invalidas');
   });
 
   // UI-013: Submit button disabled during loading (empty fields = disabled)
@@ -151,12 +150,23 @@ describe('Auth component', () => {
     expect(submitButton).not.toBeDisabled();
   });
 
-  // UI-015: Password field uses type="password" (no toggle exists in this component)
-  it('UI-015: password field has type password for security', () => {
+  it('UI-015: permite mostrar y ocultar la contraseña desde el teclado sin enviar el formulario', async () => {
+    const user = userEvent.setup();
     render(<Auth />);
-
-    const passwordInput = screen.getByPlaceholderText('Contraseña');
+    const passwordInput = screen.getByLabelText('Contraseña', { selector: 'input' });
     expect(passwordInput).toHaveAttribute('type', 'password');
+    await user.type(screen.getByRole('textbox', { name: /Usuario o Correo/i }), 'usuario@ejemplo.com');
+    await user.type(passwordInput, 'clave-de-prueba');
+    expect(screen.getByRole('button', { name: /Iniciar Sesi/i })).toBeEnabled();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toHaveFocus();
+    await user.keyboard(' ');
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Ocultar contraseña' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    expect(passwordInput).toHaveValue('clave-de-prueba');
+    expect(mockSignInWithSofia).not.toHaveBeenCalled();
   });
 
   it('muestra una barra de título con los tres controles sin sesión', async () => {

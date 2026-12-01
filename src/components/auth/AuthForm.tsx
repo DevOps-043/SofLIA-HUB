@@ -60,8 +60,8 @@ export function AuthForm(props: AuthFormProps) {
             exit={{ opacity: 0, height: 0 }} 
             className="overflow-hidden"
           >
-            <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 flex items-start gap-2.5 text-red-400 text-[12px] leading-relaxed">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="shrink-0 mt-0.5">
+            <div role="alert" className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 flex items-start gap-2.5 text-red-400 text-[12px] leading-relaxed">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="shrink-0 mt-0.5">
                 <circle cx="12" cy="12" r="10" />
                 <line x1="12" y1="8" x2="12" y2="12" />
                 <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -112,7 +112,7 @@ function AuthInput({
   return (
     <motion.div initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay, ease: [0.16, 1, 0.3, 1], duration: 0.6 }}>
       <div className="relative group">
-        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-white/30 group-focus-within:text-accent transition-colors">
+        <div aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-white/30 group-focus-within:text-accent transition-colors">
           {icon}
         </div>
         <input
@@ -120,6 +120,8 @@ function AuthInput({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
+          aria-label={placeholder}
+          autoComplete={isPassword ? 'current-password' : 'username'}
           className={`w-full bg-gray-100/50 dark:bg-[#161B22]/40 border border-gray-200/80 dark:border-white/[0.06] rounded-xl pl-11 ${isPassword ? 'pr-11' : 'pr-4'} py-3 text-[13px] font-light text-gray-900 dark:text-white placeholder-gray-400/80 dark:placeholder-white/20 focus:outline-none focus:border-accent/40 focus:ring-1 focus:ring-accent/40 transition-all duration-200 backdrop-blur-sm group-hover:bg-gray-100/80 dark:group-hover:bg-[#161B22]/70 group-hover:border-gray-300 dark:group-hover:border-white/[0.08]`}
           disabled={disabled}
         />
@@ -127,8 +129,8 @@ function AuthInput({
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-white/30 hover:text-gray-600 dark:hover:text-white/60 focus:outline-none transition-colors duration-200"
-            tabIndex={-1}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded text-gray-400 dark:text-white/30 hover:text-gray-600 dark:hover:text-white/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent transition-colors duration-200"
+            disabled={disabled}
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
           >
             {showPassword ? (
