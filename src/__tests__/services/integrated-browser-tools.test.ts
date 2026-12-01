@@ -91,6 +91,23 @@ describe('herramientas deterministas del navegador integrado', () => {
     expect(browserTurnAllowsInvocation('mixed', 'use_computer', { backend: 'desktop' })).toBe(true);
   });
 
+  it('publica el estado y la fase del resultado web sin adjuntar datos del navegador a la actividad', async () => {
+    const api = installBrowserApi();
+    api.navigateForChat.mockResolvedValueOnce({ success: false, error: 'DETALLE PRIVADO DEL NAVEGADOR' });
+    api.navigateForChat.mockResolvedValueOnce({ success: true, state: { isVisible: true, isLoading: true } });
+    const { executeGeminiToolCall } = await import('../../services/gemini-chat/tool-dispatch');
+    const onActivity = vi.fn();
+    const run = () => executeGeminiToolCall('navigate_integrated_browser', { target: 'https://example.test' }, { onActivity }, [], []);
+    await run();
+    expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'failed', detail: 'navigation' }));
+    await run();
+    expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'pending', detail: 'loading' }));
+    await run();
+    expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed' }));
+    expect(onActivity.mock.lastCall?.[0]).not.toHaveProperty('detail');
+    expect(JSON.stringify(onActivity.mock.calls)).not.toMatch(/DETALLE PRIVADO DEL NAVEGADOR|example\.test/);
+  });
+
   it('IBT-001: read_browser_dom devuelve DOM saneado sin captura base64', async () => {
     const api = installBrowserApi();
 

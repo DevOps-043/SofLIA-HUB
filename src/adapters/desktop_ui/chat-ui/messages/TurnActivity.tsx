@@ -1,4 +1,4 @@
-import { TURN_PHASES, type ChatTurnActivity } from '../../../../shared/chat-turn-activity';
+import { TURN_ACTIVITY_DETAILS, TURN_PHASES, type ChatTurnActivity } from '../../../../shared/chat-turn-activity';
 import { getToolDisplayName } from '../tool-display-names';
 
 const STATUS = { running: 'En curso', completed: 'Hecho', failed: 'Falló', interrupted: 'Interrumpido', pending: 'Por verificar' } as const;
@@ -14,7 +14,12 @@ export function TurnActivity({ entries, active }: { entries?: ChatTurnActivity[]
       <ol className="ml-2 mt-1 max-h-52 space-y-1 overflow-y-auto border-l border-border pl-3 pr-2">
         {entries.map(entry => (
           <li key={entry.id} className="flex min-w-0 justify-between gap-3 py-1">
-            <span className="min-w-0 break-words">{label(entry)}</span>
+            <span className="min-w-0 break-words">
+              {label(entry)}
+              {entry.kind === 'tool' && entry.detail && (
+                <span className="mt-0.5 block text-gray-500 dark:text-gray-400">{TURN_ACTIVITY_DETAILS[entry.detail]}</span>
+              )}
+            </span>
             <span className="shrink-0 text-gray-500 dark:text-gray-400">{STATUS[entry.status]}</span>
           </li>
         ))}

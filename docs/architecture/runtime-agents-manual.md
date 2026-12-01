@@ -178,10 +178,11 @@ conclusión sea correcta. Ver [contrato y límites de adjuntos](integrated-brows
 
 **Actividad del turno** muestra las evaluaciones y las llamadas de herramientas
 del chat con sus estados, incluidas las búsquedas hospedadas que publica OpenAI.
-El mensaje guarda sólo los identificadores, nombres y estados acotados en sus
-metadatos. Los argumentos, las salidas completas y el razonamiento privado se
-mantienen fuera de ese historial. El texto de avance de las rondas de acciones
-queda separado del cierre del turno.
+Si una acción del navegador falla o queda por verificar, la actividad puede
+mostrar la etapa que el controlador reportó. El mensaje guarda identificadores,
+nombres, estados y detalles de un catálogo cerrado en sus metadatos. Los
+argumentos, las salidas completas y el razonamiento privado se mantienen fuera
+de ese historial. El texto de avance queda separado del cierre del turno.
 
 ### 2.1.1 Permisos locales de comandos y archivos
 
