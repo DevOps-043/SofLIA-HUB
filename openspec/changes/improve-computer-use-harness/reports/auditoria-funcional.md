@@ -9,6 +9,8 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 | Arranque | `npm run dev` y observación de la ventana real | La pantalla de acceso abrió. La ventana fue visible a los 30,4 s desde el arranque del proceso Electron en desarrollo. |
 | Cobertura base | `npm run verify:pr` | 7830 pruebas aprobadas, cinco omitidas. Incluye suites de autenticación, chat, proyectos, ajustes y agentes. |
 | Navegador | `npm run browser:smoke:native` con Electron local | 139 comprobaciones aprobadas en 12 fases. Incluye navegación, restauración, descargas, historial, perfil, vista, permisos, passkeys y extensiones de prueba. |
+| Portada, fluidez y latencia | `home.cjs`, `fluidity.cjs` y `latency.cjs` con el navegador compilado | Pasaron los temas, los recursos del avatar, el movimiento reducido, la vista a 320 px y el campo de búsqueda con la red externa bloqueada. En condiciones locales de QA se midieron 200 cambios de pestaña, con 1,87 ms de media y cero cambios redundantes de zoom o emulación. Las confirmaciones de apertura, navegación y nueva pestaña tardaron 17,83 ms, 7,62 ms y 8,54 ms. La carga de la página se midió por separado. |
+| Selección y descarga en el navegador integrado | `driver-catalog.cjs` en Electron con catálogo local y un archivo de texto de prueba | La opción deshabilitada se rechazó, la válida habilitó la descarga y el clic quedó en la misma pestaña. La descarga en curso ocultó la ruta y, al terminar, se comprobó el contenido del archivo. Se observó una única solicitud, sin activar el modo de escritorio ni abrir otra ventana. |
 | Proyectos | `npm run project-hub:smoke:native` | 10 comprobaciones aprobadas en Electron, con servicio remoto y diálogo simulados. |
 | Proyectos, recursos y transferencia | 25 suites focalizadas de Vitest | 603 pruebas aprobadas. Cubren creación, recursos, asociación de chats, aislamiento, subida y descarga con datos de prueba. |
 | Creación y recursos en la ventana de proyectos | `node test/manual/project-creation/smoke.mjs` y `node test/manual/project-resources/smoke.mjs` | Ambos recorridos pasaron en Electron con datos simulados. Se comprobaron creación y carpeta adicional, Drive y OneDrive, foco y Escape, zoom al 200 %, vista compacta, vista previa de archivos, guardado de páginas y chats. Se generaron ocho capturas por recorrido. |
@@ -23,6 +25,8 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 | Calendario, Gmail y Project Hub | `npm run calendar:smoke:native` | Cifrado, aislamiento de cuenta, restauración y desconexión comprobados con datos ficticios. |
 | OAuth de calendario | `npm run calendar:oauth:smoke:native` | Ocho comprobaciones aprobadas con navegador externo simulado. |
 | Autenticación, ajustes y agentes | 15 suites focalizadas de Vitest | 198 pruebas aprobadas. Cubren acceso, persistencia de sesión, preferencias, límites de escritorio y WhatsApp con servicios sustituidos. |
+| Navegador y ciclo de vida del agente | Siete suites focalizadas de Vitest | 120 pruebas aprobadas. Cubren enrutamiento, cancelación, reintentos, acciones deterministas y control de ventana con el modelo y los servicios sustituidos. |
+| Ajustes de organización | `node test/manual/organization-settings/verify-ui.mjs` | Pasaron ambos temas, el guardado del nombre y el icono en el servicio simulado, la actualización del menú, el acceso denegado a miembros y el ancho de 900 px. |
 | Reuniones y Aula | Siete suites focalizadas de Vitest | 58 pruebas aprobadas. Cubren transcripción, autorización audiovisual, eventos en tiempo real y resguardo de las herramientas de reunión. |
 | Integración con Codex | `codex-runtime-native.test.ts` con el ejecutable instalado | Contrato de arranque y sesión efímera aprobados sin inferencia ni credenciales. |
 | Compilación | `npm run app:smoke:build` | Compilación de app y runtimes aprobada con configuración aislada. |
@@ -33,6 +37,9 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 - La prueba de orden de arranque cargaba servicios ajenos al caso y agotaba el plazo con Node 24. Ahora sustituye esos servicios. La prueba de cancelación de WhatsApp espera la señal de entrada al cargador simulado en lugar de sondear por tiempo. Las cuatro suites de regresión pasaron 54 pruebas.
 - Las pruebas visuales de proyectos se detenían en el inspector o en la carga del servidor de desarrollo. Ahora compilan las vistas como archivos locales con sus recursos, conectan al renderer por loopback y usan la captura nativa en una ventana aislada. El caso de guardado de páginas ejerce el botón real y comprueba el proyecto y la URL enviados. Pasaron además 22 pruebas focalizadas de recursos y espacio de trabajo.
 - Las pruebas de chat flotante y tareas reutilizan el ejecutor aislado. El editor acepta hasta dos píxeles de diferencia en el ancho medido, como ocurrió con Windows al 125 %, y comprueba el ajuste del diálogo al espacio efectivo. La captura del chat espera el color final del tema para evitar registrar la transición. Pasaron 44 pruebas focalizadas de tablero, chat flotante y ajustes.
+- La comprobación de Inicio consultaba la imagen anterior. Ahora valida los recursos y la expresión del avatar vigente. La prueba de organización se detenía al compilar dependencias en el servidor de desarrollo y ahora usa una compilación aislada servida en un puerto local disponible. Ambas correcciones corresponden a las pruebas.
+
+Para repetir las sondas del navegador compilado, ejecuta `npm run app:smoke:build` y usa Electron con el archivo de prueba bajo `test/manual/browser-native/`, el directorio del build aislado y una ruta JSON absoluta nueva para la evidencia.
 
 ## Comprobaciones pendientes con cuenta o recursos reales
 
@@ -45,3 +52,4 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 | Catálogo de HP con Terra y verificación posterior de la instalación | Acceso al portal, un paquete compatible confirmado y autorización para instalarlo en un entorno de prueba. |
 
 - Cuatro pruebas específicas de Linux quedaron omitidas en la suite de Windows. La integración nativa de Codex, quinta omisión de la compuerta, se ejecutó por separado con éxito.
+- En ejecuciones del navegador con perfiles temporales apareció un aviso de SQLite al actualizar el respaldo. Los recorridos comprobados terminaron. Falta determinar si el aviso también se reproduce con un perfil persistente.
