@@ -3,6 +3,10 @@
 ### Requirement: Interacción dentro del navegador integrado
 El chat SHALL resolver las acciones de la pestaña mediante el controlador del navegador. La consola de actividad SHALL reflejar los pasos del turno. El agente visual externo SHALL quedar disponible para acciones explícitas fuera de la pestaña.
 
+#### Scenario: Estado de carga de una página externa
+- **WHEN** la pestaña activa empieza y termina de cargar un documento externo
+- **THEN** el navegador anuncia la carga durante la transición y retira el anuncio al terminar
+
 #### Scenario: Selector y diálogo en el catálogo de un fabricante
 - **WHEN** un catálogo solicita una versión del sistema o muestra un diálogo sobre el contenido
 - **THEN** el agente puede identificar sus controles y seleccionar la opción observada en la pestaña respetando las guardas del sitio. La interacción ordinaria no activa el orbe externo

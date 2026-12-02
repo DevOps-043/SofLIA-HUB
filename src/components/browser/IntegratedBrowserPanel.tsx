@@ -845,10 +845,13 @@ export function IntegratedBrowserPanel(props: {
           </div>
         )}
         {state.isLoading && !showShellHome && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-accent/15">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-accent/15">
             <div className="h-full w-1/3 animate-pulse rounded-full bg-accent" />
           </div>
         )}
+        <div role="status" className="sr-only">
+          {state.isLoading && !showShellHome ? 'Cargando página…' : null}
+        </div>
         {networkFailure && showShellNetworkError ? <div className="absolute overflow-y-auto" style={{ left: viewportInsetLeft, right: viewportInsetRight, top: viewportInsetTop, bottom: viewportInsetBottom }}>
           <BrowserNetworkErrorPage {...networkFailure}
             onRetry={() => navigate(state.url)}
@@ -856,7 +859,7 @@ export function IntegratedBrowserPanel(props: {
             onBack={state.canGoBack ? () => void run(integratedBrowserService.goBack) : undefined} />
         </div> : showShellHome ? <div className="absolute inset-y-0" style={{ left: viewportInsetLeft, right: viewportInsetRight, top: viewportInsetTop, bottom: viewportInsetBottom }}>
           <BrowserHomePage key={state.activeTabId ?? 'initial-home'} onNavigate={navigateFromHome} />
-        </div> : <div className="grid h-full place-items-center text-sm text-gray-400 dark:text-white/30">Preparando navegador seguro...</div>}
+        </div> : null}
       </div>
       </div>
       {managementTab && (
