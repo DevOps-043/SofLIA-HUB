@@ -919,6 +919,9 @@ describe lo que no llegó al turno. De ahí se derivan las guardas concretas.
 - Un medio rechazado —formato no admitido, sobre el límite del proveedor,
   fuera del presupuesto del turno— se comunica al modelo como medio ausente,
   no se omite en silencio.
+- OpenAI recibe los archivos de texto, PDF, Word, Excel y CSV adjuntos al chat
+  en el contenido del turno, aparte de las imágenes. Su contenido se considera
+  evidencia. El envío admite hasta 16 documentos y 12 MB de datos codificados por turno.
 - El costo de un turno con video es acotado y visible: la degradación es
   ordenada —baja la resolución, luego acorta la ventana conservando el
   instante actual, y solo entonces excluye un medio— y el sobre de envío
