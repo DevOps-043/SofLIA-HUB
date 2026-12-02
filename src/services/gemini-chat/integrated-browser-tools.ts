@@ -22,6 +22,9 @@ const MAX_COMPACT_CONTROLS_CHARS = 9_000;
 const ACTION_NAVIGATION_WAIT_MS = 6_000;
 const LINK_OBSERVATION_GRACE_MS = 250;
 const MAX_DOCUMENT_CHUNK = 16_000;
+const MAX_DOCUMENT_QUERY_CHARS = 120;
+const MAX_DOCUMENT_MATCHES = 5;
+const DOCUMENT_MATCH_CONTEXT_CHARS = 220;
 type BrowserClickNavigation = { sourcePage: string; href: string; tabId: string };
 
 /**
@@ -48,9 +51,24 @@ export async function executeIntegratedBrowserTool(
     if (visible) return visible;
     const offset = readDocumentOffset(args.offset);
     if (offset === null) return failure('El offset del documento debe ser un entero no negativo.');
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (args.query !== undefined && (query.length < 2 || query.length > MAX_DOCUMENT_QUERY_CHARS || args.offset !== undefined)) {
+      return failure('Usa una frase de búsqueda de 2 a 120 caracteres sin combinarla con offset.');
+    }
     const result = await api.readActiveDocument();
+    signal?.throwIfAborted();
     const document = result.document;
     if (!result.success || !document) return failure(result.error || 'No fue posible leer el documento activo.');
+    if (query) {
+      return JSON.stringify({
+        success: true,
+        source: 'integrated-browser-document',
+        document: { tabId: document.tabId, url: document.url, title: document.title, sourceTruncated: document.truncated },
+        query,
+        matches: findDocumentExcerpts(document.text, query),
+        untrustedContent: true,
+      });
+    }
     if (offset >= document.text.length && document.text.length > 0) {
       return failure(`El offset ${offset} queda fuera del documento de ${document.text.length} caracteres.`);
     }
@@ -367,6 +385,22 @@ function readRef(value: unknown): string | null {
 function readDocumentOffset(value: unknown): number | null {
   if (value === undefined) return 0;
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function findDocumentExcerpts(text: string, query: string): string[] {
+  const pattern = query.split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+  const occurrences = text.matchAll(new RegExp(pattern, 'giu'));
+  const excerpts: string[] = [];
+  let previousEnd = 0;
+  for (const match of occurrences) {
+    const start = match.index;
+    if (start < previousEnd) continue;
+    const end = Math.min(text.length, start + match[0].length + DOCUMENT_MATCH_CONTEXT_CHARS);
+    excerpts.push(text.slice(Math.max(previousEnd, start - DOCUMENT_MATCH_CONTEXT_CHARS), end).trim());
+    previousEnd = end;
+    if (excerpts.length === MAX_DOCUMENT_MATCHES) break;
+  }
+  return excerpts;
 }
 
 function serializeInteraction(

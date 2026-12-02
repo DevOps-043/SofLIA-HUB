@@ -78,6 +78,10 @@ Guardar una edición SHALL actualizar el mensaje con su identidad original y des
 ### Requirement: Navegación y descargas verificables
 El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todavía esté cerrado. SHALL comprobar el estado de una descarga con el registro del navegador antes de tratarla como completa.
 
+#### Scenario: Localizar texto para comprobar una versión
+- **WHEN** el agente necesita un dato puntual en el documento autorizado de la pestaña activa
+- **THEN** puede buscar una frase literal sin desplazar la página y recibe fragmentos acotados, la identidad del documento y el indicador de extracción truncada. Una búsqueda vacía indica falta de evidencia y no confirma compatibilidad
+
 #### Scenario: Detener una navegación del agente
 - **WHEN** la persona detiene el turno mientras carga una página en el navegador integrado
 - **THEN** el navegador detiene la carga, conserva el último documento y omite los errores de Chromium asociados a esa cancelación. Las cargas posteriores conservan su propia señalización de errores
