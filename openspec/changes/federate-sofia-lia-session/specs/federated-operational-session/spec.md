@@ -45,6 +45,11 @@ El sistema SHALL canjear el token de un solo uso por una sesión Lia ordinaria y
 - **WHEN** el correo SOFIA verificado ya corresponde a un usuario Lia
 - **THEN** la sesión resultante usa el mismo UUID Lia y mantiene acceso a sus conversaciones existentes bajo RLS
 
+#### Scenario: Actualización del perfil auxiliar de Lia
+- **WHEN** el cliente recibe una sesión de Lia válida
+- **THEN** actualiza únicamente el perfil existente de ese UUID, mediante la política de actualización del propietario
+- **AND** si el perfil no está disponible, mantiene la sesión y registra la incidencia para diagnóstico de aprovisionamiento
+
 #### Scenario: Usuario Lia faltante
 - **WHEN** el correo autorizado todavía no existe en Lia
 - **THEN** el backend lo crea de forma idempotente sin una contraseña compartida y emite la sesión correspondiente

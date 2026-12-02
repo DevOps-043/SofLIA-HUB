@@ -4,7 +4,7 @@ import { normalizeEmail } from './helpers';
 
 export async function syncLiaProfile(liaSession: Session | null): Promise<void> {
   const liaUser = liaSession?.user;
-  if (!liaUser?.id || typeof (supabase as any).from !== 'function') return;
+  if (!liaUser?.id || typeof supabase.from !== 'function') return;
 
   const metadata = (liaUser.user_metadata || {}) as Record<string, any>;
   const email = normalizeEmail(liaUser.email) || liaUser.email || null;
@@ -15,11 +15,17 @@ export async function syncLiaProfile(liaSession: Session | null): Promise<void> 
     null;
   const avatarUrl = metadata.avatar_url || metadata.picture || null;
 
-  const { error } = await supabase
+  // Lia crea el perfil al registrar la cuenta. La sesión del Hub solo puede actualizarlo.
+  const { data, error } = await supabase
     .from('profiles')
-    .upsert({ id: liaUser.id, email, full_name: fullName, avatar_url: avatarUrl }, { onConflict: 'id' });
+    .update({ email, full_name: fullName, avatar_url: avatarUrl })
+    .eq('id', liaUser.id)
+    .select('id')
+    .maybeSingle();
 
   if (error) {
-    console.warn('No se pudo sincronizar el perfil base de Lia:', error.message);
+    console.warn('No se pudo sincronizar el perfil base de Lia.', error.code);
+  } else if (!data) {
+    console.warn('El perfil de Lia no está disponible para actualizar en esta sesión.');
   }
 }
