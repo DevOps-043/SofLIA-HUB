@@ -22,6 +22,7 @@ const MAX_COMPACT_CONTROLS_CHARS = 9_000;
 const ACTION_NAVIGATION_WAIT_MS = 6_000;
 const LINK_OBSERVATION_GRACE_MS = 250;
 const MAX_DOCUMENT_CHUNK = 16_000;
+type BrowserClickNavigation = { sourcePage: string; href: string; tabId: string };
 
 /**
  * Controles cuyo efecto no es reversible desde la propia pagina. El agente
@@ -166,7 +167,7 @@ export async function executeIntegratedBrowserTool(
       untrustedContent: true,
     });
     const downloadAttempt = previousDownloads && await observeNewBrowserDownloads(previousDownloads, signal);
-    const observation = await readDomAfterAction(signal, previousDownloads ? undefined : review.href && review.sourcePage);
+    const observation = await readDomAfterAction(signal, previousDownloads || !review.href ? undefined : review);
     signal?.throwIfAborted();
     return serializeInteraction(result, observation, downloadAttempt && { ...downloadAttempt, sourcePage: review.sourcePage }, review.sourcePage, option);
   }
@@ -334,7 +335,7 @@ async function requireVisibleBrowser(action: string): Promise<string | null> {
   return null;
 }
 
-async function reviewBrowserClick(ref: string, reason: unknown, option?: string): Promise<{ error: string } | { requireFullAccess: boolean; sourcePage: string; href: string }> {
+async function reviewBrowserClick(ref: string, reason: unknown, option?: string): Promise<{ error: string } | (BrowserClickNavigation & { requireFullAccess: boolean })> {
   const cached = await integratedBrowserService.getDomObservation(false);
   if (!cached.success) return { error: failure(describeDomError(cached), 'dom') };
   const observation = cached.observation ? cached : await integratedBrowserService.getDomObservation();
@@ -344,17 +345,17 @@ async function reviewBrowserClick(ref: string, reason: unknown, option?: string)
   if (option !== undefined && (control.tag !== 'select' || !control.options?.some(label => normalizeBrowserOptionLabel(label)?.toLowerCase() === option.toLowerCase()))) {
     return { error: failure('La etiqueta no aparece en las opciones observadas de ese selector. Lee el diálogo antes de continuar.', 'target') };
   }
-  const sourcePage = observation.observation.dom.url;
+  const { tabId, dom: { url: sourcePage } } = observation.observation;
   const label = [control.name, control.text, control.type, option].filter(Boolean).join(' ').trim();
-  if (!label || !DESTRUCTIVE_CONTROL_PATTERN.test(label)) return { requireFullAccess: false, sourcePage, href: sanitizeObservedUrl(control.href) };
-  if (await isFullComputerAccess()) return { requireFullAccess: true, sourcePage, href: '' };
+  if (!label || !DESTRUCTIVE_CONTROL_PATTERN.test(label)) return { requireFullAccess: false, sourcePage, tabId, href: sanitizeObservedUrl(control.href) };
+  if (await isFullComputerAccess()) return { requireFullAccess: true, sourcePage, tabId, href: '' };
 
   const motive = typeof reason === 'string' && reason.trim() ? `\nMotivo: ${reason.trim().slice(0, 200)}` : '';
   const confirmed = await requestUserConfirmation(
     'click_browser_element',
     `Hacer clic en un control con efecto irreversible dentro del navegador integrado.\nControl: ${label.slice(0, 160)}${motive}`,
   );
-  return confirmed ? { requireFullAccess: false, sourcePage, href: '' } : { error: failure('Acción cancelada por el usuario.') };
+  return confirmed ? { requireFullAccess: false, sourcePage, tabId, href: '' } : { error: failure('Acción cancelada por el usuario.') };
 }
 
 function readRef(value: unknown): string | null {
@@ -421,14 +422,28 @@ function serializeObservation(result: IntegratedBrowserObservationResponse, erro
   });
 }
 
-async function readDomAfterAction(signal?: AbortSignal, sourceLinkPage?: string): Promise<IntegratedBrowserObservationResponse> {
+async function readDomAfterAction(signal?: AbortSignal, link?: BrowserClickNavigation): Promise<IntegratedBrowserObservationResponse> {
   const deadline = Date.now() + ACTION_NAVIGATION_WAIT_MS;
   try {
     let result = await integratedBrowserService.getDomObservation();
-    if (sourceLinkPage && result.observation?.dom.url === sourceLinkPage && !result.state?.isLoading && !result.state?.error) {
+    if (link && result.observation?.dom.url === link.sourcePage && !isPageLoading(result) && !result.state?.error) {
       // Chromium puede publicar el inicio del enlace después del acuse de entrada.
       await sleepWithSignal(LINK_OBSERVATION_GRACE_MS, signal);
       result = await integratedBrowserService.getDomObservation();
+    }
+    if (link && !result.observation && !result.state?.error && !isPageLoading(result)
+      && result.observationStatus?.enabled !== false && link.href !== sanitizeObservedUrl(link.sourcePage)) {
+      // La lectura iniciada al confirmar el clic puede perder el documento. Solo se
+      // vuelve a leer el destino observado en la misma pestaña con la autorización vigente.
+      signal?.throwIfAborted();
+      const current = await integratedBrowserService.getState();
+      if (current.success && current.state?.isVisible && !current.state.error && current.state.activeTabId === link.tabId
+        && sanitizeObservedUrl(current.state.url) === link.href) {
+        await sleepWithSignal(LINK_OBSERVATION_GRACE_MS, signal);
+        const next = await integratedBrowserService.getDomObservation();
+        signal?.throwIfAborted();
+        if (next.observation?.tabId === link.tabId && sanitizeObservedUrl(next.observation.dom.url) === link.href) return next;
+      }
     }
     while (isPageLoading(result) && Date.now() < deadline) {
       await sleepWithSignal(250, signal);
