@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { BrowserWindow } from 'electron';
 import { getAuthState, onAuthStateChange } from '../main/auth-state';
 import { getSofiaSessionUserId } from '../main/sofia-session';
-import { getHubSessionUserId } from '../main/hub-session';
+import { getHubSessionUserId, onHubSessionIdentityChange } from '../main/hub-session';
 import { getSessionOpenAIClient } from '../ai-provider/session-client';
 import { getSofiaClient } from '../iris/clients';
 import { getHubDbClient } from '../hub-db-client';
@@ -74,8 +74,10 @@ export async function initializeBackgroundTeams(input: { getWindow(): BrowserWin
       return { file, hash: artifact.hash };
     } });
   const unbindViewer = registerArtifactViewerHandlers(viewer, input.getWindow);
-  const removeAuth = onAuthStateChange(() => { viewer.clear(); service.invalidate(); });
-  const close = () => { removeAuth(); unbindViewer(); unbind(); service.close(); app.off('before-quit', close); };
+  const invalidate = () => { viewer.clear(); service.invalidate(); };
+  const removeAuth = onAuthStateChange(invalidate);
+  const removeHubIdentity = onHubSessionIdentityChange(invalidate);
+  const close = () => { removeAuth(); removeHubIdentity(); unbindViewer(); unbind(); service.close(); app.off('before-quit', close); };
   app.once('before-quit', close);
   return close;
 }

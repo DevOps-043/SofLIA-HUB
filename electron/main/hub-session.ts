@@ -1,4 +1,5 @@
 import { discardHubDbClient, getHubDbClient } from '../hub-db-client';
+import { createLogger } from '../utils/logger';
 import {
   clearHubRefreshToken,
   hasStoredHubSession,
@@ -31,9 +32,25 @@ export type HubSessionResult = 'aplicada' | 'sin-sesion' | 'rechazada' | 'no-dis
 let currentUserId: string | null = null;
 let refreshListenerBound = false;
 let generation = 0;
+const identityListeners = new Set<() => void>();
+const log = createLogger('hub-session');
 
 export function getHubSessionUserId(): string | null {
   return currentUserId;
+}
+
+export function onHubSessionIdentityChange(listener: () => void): () => void {
+  identityListeners.add(listener);
+  return () => { identityListeners.delete(listener); };
+}
+
+function setHubSessionUserId(userId: string | null): void {
+  if (currentUserId === userId) return;
+  currentUserId = userId;
+  for (const listener of identityListeners) {
+    try { listener(); }
+    catch { log.warn('Un suscriptor no pudo actualizar la identidad de Lia.'); }
+  }
 }
 
 /**
@@ -79,7 +96,7 @@ export async function applyHubSession(
       return 'rechazada';
     }
 
-    currentUserId = data.session?.user?.id ?? userId ?? null;
+    setHubSessionUserId(data.session?.user?.id ?? userId ?? null);
     bindRefreshPersistence();
     // Se guarda el token vigente tras `setSession`: puede haberse renovado ya.
     saveHubRefreshToken(data.session?.refresh_token || refreshToken);
@@ -113,11 +130,11 @@ export async function restoreHubSession(): Promise<HubSessionResult> {
       // sin sesion. Conservarlo solo produciria un fallo por consulta.
       console.warn('[HubSession] La sesion guardada ya no es valida; se descarta.');
       clearHubRefreshToken();
-      currentUserId = null;
+      setHubSessionUserId(null);
       return 'rechazada';
     }
 
-    currentUserId = data.session.user?.id ?? null;
+    setHubSessionUserId(data.session.user?.id ?? null);
     bindRefreshPersistence();
     saveHubRefreshToken(data.session.refresh_token);
     console.log('[HubSession] Sesion restaurada: los agentes de canal operan con identidad.');
@@ -132,7 +149,7 @@ export async function restoreHubSession(): Promise<HubSessionResult> {
 export async function revokeHubSession(): Promise<void> {
   generation += 1;
   clearHubRefreshToken();
-  currentUserId = null;
+  setHubSessionUserId(null);
   refreshListenerBound = false;
   try {
     await discardHubDbClient();
@@ -147,6 +164,7 @@ export function resetHubSessionForTests(): void {
   generation += 1;
   currentUserId = null;
   refreshListenerBound = false;
+  identityListeners.clear();
 }
 
 /** Mensaje de error sin arrastrar el objeto entero a la traza. */

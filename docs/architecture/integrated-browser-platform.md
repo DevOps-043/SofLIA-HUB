@@ -96,6 +96,9 @@ verifican por separado. [Contrato y evidencia](../../openspec/changes/isolate-br
 
 ### Errores de carga
 
+La barra de progreso y el anuncio accesible de carga siguen el estado de la
+pestaña activa. El anuncio se retira al terminar la carga del documento externo.
+
 En vista única, los fallos de red reconocidos del documento principal muestran
 una explicación y el código de Chromium en el área de la página. El usuario
 puede reintentar la URL que falló, editar la dirección o volver si hay historial.

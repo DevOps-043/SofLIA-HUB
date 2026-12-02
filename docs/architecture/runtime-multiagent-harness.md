@@ -52,6 +52,13 @@ organización validada y generación de sesión. La admisión compara el actor y
 organización esperados con el contexto actual; estos campos del renderer son
 precondiciones, no autoridad. La guarda se repite antes de herramientas y tras
 esperas. Cambiar de sesión u organización interrumpe los trabajos anteriores.
+La vinculación o revocación posterior de Lia también invalida los trabajos y
+las vistas previas del contexto anterior. El panel recibe el mismo aviso de
+cambio y vuelve a consultar los trabajos con la identidad vigente.
+
+La solicitud de trabajar «en segundo plano» conserva el ejecutor duradero
+cuando el encargo es apto. Referencias a un video o a una marca de tiempo
+conservan la ruta supervisada cuando necesitan observar la pestaña.
 
 El historial se cifra con safeStorage y se guarda atómicamente. Si falta cifrado,
 la modalidad duradera se rechaza. Los archivos entregables son documentos

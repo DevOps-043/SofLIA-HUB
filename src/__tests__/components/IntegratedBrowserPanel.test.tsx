@@ -46,6 +46,19 @@ function openTool(name: 'Historial' | 'Contraseñas' | 'Extensiones' | 'Herramie
 }
 
 describe('IntegratedBrowserPanel', () => {
+  it('anuncia la carga de la página externa solo mientras está en curso', async () => {
+    const loading = { ...state, isLoading: true, tabs: [{ ...state.tabs[0], isLoading: true }] };
+    vi.mocked(api.open).mockResolvedValue({ success: true, state: loading });
+    render(<IntegratedBrowserPanel />);
+
+    const viewport = screen.getByTestId('integrated-browser-viewport');
+    expect(await within(viewport).findByText('Cargando página…')).toHaveAttribute('role', 'status');
+    act(() => vi.mocked(api.onStateChanged).mock.calls.forEach(([callback]) => callback(state)));
+
+    expect(within(viewport).queryByText('Cargando página…')).not.toBeInTheDocument();
+    expect(within(viewport).queryByText('Preparando navegador seguro...')).not.toBeInTheDocument();
+  });
+
   it('presenta el fallo de red en español y permite recuperar la pestaña sin reintentos automáticos', async () => {
     const url = 'https://prueba.invalid/';
     const error = `ERR_NAME_NOT_RESOLVED (-105) loading '${url}'`;

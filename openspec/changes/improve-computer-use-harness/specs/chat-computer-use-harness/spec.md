@@ -3,6 +3,14 @@
 ### Requirement: Interacción dentro del navegador integrado
 El chat SHALL resolver las acciones de la pestaña mediante el controlador del navegador. La consola de actividad SHALL reflejar los pasos del turno. El agente visual externo SHALL quedar disponible para acciones explícitas fuera de la pestaña.
 
+#### Scenario: Estado de carga de una página externa
+- **WHEN** la pestaña activa empieza y termina de cargar un documento externo
+- **THEN** el navegador anuncia la carga durante la transición y retira el anuncio al terminar
+
+#### Scenario: Trabajo solicitado en segundo plano sin referencia a la pestaña
+- **WHEN** el usuario pide una tarea apta para el equipo ejecutor en segundo plano
+- **THEN** el enrutador conserva la ejecución en segundo plano. Una marca de tiempo de video sigue admitiendo observación de la pestaña
+
 #### Scenario: Selector y diálogo en el catálogo de un fabricante
 - **WHEN** un catálogo solicita una versión del sistema o muestra un diálogo sobre el contenido
 - **THEN** el agente puede identificar sus controles y seleccionar la opción observada en la pestaña respetando las guardas del sitio. La interacción ordinaria no activa el orbe externo
@@ -32,6 +40,10 @@ El chat SHALL mostrar una actividad desplegable con las evaluaciones, las accion
 #### Scenario: Una acción del navegador falla o queda por verificar
 - **WHEN** el controlador integrado identifica una etapa fallida o sin confirmar
 - **THEN** la actividad muestra su descripción de un catálogo cerrado. El historial guarda únicamente la clave de ese detalle y descarta los datos de la página y el error original
+
+#### Scenario: La identidad de Lia llega después de la sesión SOFIA
+- **WHEN** cambia la identidad de Lia después de que el panel de Archivos haya solicitado los trabajos
+- **THEN** main invalida el contexto y las vistas previas anteriores, y el panel vuelve a consultar los trabajos del ámbito autorizado
 
 ### Requirement: Permisos locales en el compositor
 El chat SHALL ofrecer **Aprobar por mí** y **Acceso completo** desde el menú `+`. Aprobar por mí SHALL evaluar las acciones de bajo riesgo en main y pedir revisión para el resto. Acceso completo SHALL requerir autorización explícita al activarlo y reutilizar ese permiso en las operaciones locales de Computer Use, Desktop Agent y el navegador integrado sin pedir revisión por acción.
