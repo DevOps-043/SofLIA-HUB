@@ -125,6 +125,8 @@ descargada y agrupa solicitudes duplicadas. Su IPC acepta sólo la ventana
 principal y su frame principal. La respuesta exitosa significa solicitud
 aceptada, no instalación concluida: fallos posteriores se comunican por los
 eventos del actualizador. El renderer muestra los errores y cancelaciones.
+La notificación flotante también muestra un rechazo devuelto por la solicitud
+de descarga o de reintento. Cada vista retira sus propias suscripciones.
 
 La barrera no cubre cierre forzado del proceso, apagado/reinicio o logout de
 Windows, ni promete vaciar todos los stores de la aplicación. Electron no emite

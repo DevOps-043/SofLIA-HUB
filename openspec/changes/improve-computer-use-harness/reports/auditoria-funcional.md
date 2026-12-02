@@ -83,6 +83,7 @@ Pruebas del 1 y 2 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resu
 
 ## Errores corregidos durante la integración
 
+- La notificación de actualización ignoraba los rechazos de descarga y reintento devueltos directamente por IPC. Ahora muestra el error aunque no llegue un evento y retira sólo sus propias suscripciones al cerrar. Las dos regresiones fallaron antes del cambio. Pasaron 32 pruebas focalizadas de renderer y main.
 - La prueba del instalador Windows copiaba Python pero omitía el modelo básico de Vosk. El verificador `afterPack` detuvo la generación al no encontrar `conf/model.conf`. Ahora la prueba usa el preparador de la distribución para descargar y verificar el modelo en el temporal y emplea el modo local sin firma en el empaquetador y la entrada visual. La distribución publicada conserva sus verificaciones de firma. Pasaron las 67 pruebas focalizadas del build aislado.
 - Windows devolvió `EPERM` durante la publicación del archivo de políticas del navegador. Se amplió el margen máximo de espera a 1,26 s para bloqueos transitorios. Cada intento vuelve a comprobar el archivo y la autorización. La regresión cubre cinco bloqueos antes de un guardado correcto y siete intentos fallidos conservando el principal.
 - La prueba de orden de arranque cargaba servicios ajenos al caso y agotaba el plazo con Node 24. Ahora sustituye esos servicios. La prueba de cancelación de WhatsApp espera la señal de entrada al cargador simulado en lugar de sondear por tiempo. Las cuatro suites de regresión pasaron 54 pruebas.
