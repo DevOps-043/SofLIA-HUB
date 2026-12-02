@@ -130,12 +130,14 @@ export function useVoicePassivePanel() {
     if (testingMic) return;
     const version = lifecycle.current;
     setTestingMic(true);
-    setMicResult({ tone: 'info', message: 'Habla ahora durante 3 segundos…' });
+    setMicResult({ tone: 'info', message: 'Si autorizas la prueba, habla durante tres segundos.' });
     try {
       const result = await voicePassiveService.testMic(micDevice);
       if (version !== lifecycle.current) return;
       if (!result.success) {
-        setMicResult({ tone: 'warn', message: result.error ?? 'No se pudo probar el micrófono.' });
+        setMicResult(result.code === 'approval_cancelled' && !result.uncertain
+          ? { tone: 'info', message: 'Se canceló la prueba de micrófono.' }
+          : { tone: 'warn', message: result.error ?? 'No se pudo probar el micrófono.' });
       } else if (result.hasSignal) {
         setMicResult({ tone: 'ok', message: `Se detecta tu voz correctamente (pico ${result.peak}).` });
       } else {

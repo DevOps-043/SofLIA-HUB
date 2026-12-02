@@ -105,7 +105,7 @@ export function ListeningCard({ panel }: { panel: VoicePassivePanel }) {
             onClick={testMic}
             className="sm:w-auto shrink-0"
           >
-            {testingMic ? 'Escuchando…' : 'Probar micrófono'}
+            {testingMic ? 'Prueba de micrófono…' : 'Probar micrófono'}
           </Button>
         </div>
 
@@ -117,6 +117,7 @@ export function ListeningCard({ panel }: { panel: VoicePassivePanel }) {
 
         {micResult && (
           <p
+            role="status"
             className={cn(
               'flex items-start gap-1.5 text-xs',
               micResult.tone === 'ok' ? 'text-success'
