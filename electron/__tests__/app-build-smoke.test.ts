@@ -51,9 +51,9 @@ describe('empaquetado Windows aislado sin instalación ni publicación', () => {
     expect(isInstallerSource(file)).toBe(false);
   });
   it('fija NSIS x64, publicación desactivada y conserva recursos sin firmar', () => {
-    expect(installerArguments).toEqual(['--win', 'nsis', '--x64', '--publish', 'never', '--config.win.signExecutable=false']);
+    expect(installerArguments).toEqual(['--win', 'nsis', '--x64', '--publish', 'never', '--config.win.signExecutable=false', '--config.win.forceCodeSigning=false']);
     expect(Object.isFrozen(installerArguments)).toBe(true);
-    expect(installerEnvironment({ PATH: 'C:/node', GH_TOKEN: 'privado', CSC_LINK: 'privado', CSC_IDENTITY_AUTO_DISCOVERY: 'true', NODE_OPTIONS: 'externo', PYTHONPATH: 'externo' }))
+    expect(installerEnvironment({ PATH: 'C:/node', GH_TOKEN: 'privado', CSC_LINK: 'privado', CSC_IDENTITY_AUTO_DISCOVERY: 'true', NODE_OPTIONS: 'externo', PYTHONPATH: 'externo', SOFLIA_UNSIGNED_QA: '1' }))
       .toEqual({ PATH: 'C:/node', CSC_IDENTITY_AUTO_DISCOVERY: 'false' });
   });
   it('deriva un único artefacto esperado sin aceptar traversal', () => {

@@ -18,6 +18,10 @@ publicar si falta configuración, hay firma inválida o artefactos no verificado
 - **WHEN** el build de publicación carece de identidad o deja un PE sin firma válida
 - **THEN** falla antes de subir instaladores
 
+#### Scenario: Verificación local del empaquetado
+- **WHEN** se ejecuta la prueba aislada del instalador Windows
+- **THEN** prepara el mismo modelo básico verificado, valida los recursos en el paquete y genera artefactos de prueba sin firma. Los artefactos se inspeccionan sin ejecutarlos y el modo de prueba queda fuera de la distribución
+
 ### Requirement: Reparación confiable
 La reparación Windows MUST verificar firma y editor del contenedor antes de
 ejecutarlo y MUST extraer en un directorio de perfil sin escapar ni seguir enlaces.

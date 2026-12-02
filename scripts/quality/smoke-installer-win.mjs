@@ -10,8 +10,12 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildEnvironment, compileApp, prepareBuildSandbox, projectRoot, runBuildCommand } from './smoke-app-build.mjs';
 import { buildInstallerShell } from '../build-installer-shell.mjs';
+import { prepareVoiceModel } from '../voice-engine-model.mjs';
 
-export const installerArguments = Object.freeze(['--win', 'nsis', '--x64', '--publish', 'never', '--config.win.signExecutable=false']);
+export const installerArguments = Object.freeze([
+  '--win', 'nsis', '--x64', '--publish', 'never',
+  '--config.win.signExecutable=false', '--config.win.forceCodeSigning=false',
+]);
 
 export function installerEnvironment(source) {
   return { ...buildEnvironment(source), CSC_IDENTITY_AUTO_DISCOVERY: 'false' };
@@ -90,6 +94,8 @@ async function main() {
     });
     report.stage = 'python';
     report.python = copyPythonRuntime(path.join(sandbox, 'python-runtime'));
+    report.stage = 'modelo español';
+    await prepareVoiceModel(sandbox);
     const env = installerEnvironment(process.env);
     report.stage = 'compilación';
     assert.equal(await compileApp(sandbox, env), 0, 'Falló la compilación aislada de la aplicación.');
@@ -97,7 +103,7 @@ async function main() {
     assert.equal(await runBuildCommand(sandbox, ['scripts/generate-bitmaps.js'], env), 0, 'Falló la generación de identidad del instalador.');
     report.stage = 'empaquetado';
     const builder = path.join(sandbox, 'node_modules', 'electron-builder', 'cli.js');
-    assert.equal(await runBuildCommand(sandbox, [builder, ...installerArguments], env), 0, 'Falló el empaquetado Windows sin publicación.');
+    assert.equal(await runBuildCommand(sandbox, [builder, ...installerArguments], { ...env, SOFLIA_UNSIGNED_QA: '1' }), 0, 'Falló el empaquetado Windows sin publicación.');
     report.stage = 'verificación de artefacto';
     const { version } = JSON.parse(fs.readFileSync(path.join(sandbox, 'package.json'), 'utf8'));
     const require = createRequire(import.meta.url);
@@ -111,7 +117,7 @@ async function main() {
     report.dependenciesChecked = Object.keys(dependencies).length + 2;
     report.artifact = await inspectInstaller(path.join(sandbox, installerArtifact(version)));
     report.stage = 'interfaz propia';
-    const shell = await buildInstallerShell({ root: sandbox });
+    const shell = await buildInstallerShell({ root: sandbox, unsignedQa: true });
     report.shell = { ...await inspectInstaller(shell.file), report: shell.report };
     report.packaged = true;
     report.exitCode = 0;
