@@ -89,6 +89,7 @@ type MockIntegratedBrowserView = {
   setVisible: ReturnType<typeof vi.fn>;
     webContents: {
       focus: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
       close: ReturnType<typeof vi.fn>;
       emit: (event: string, ...args: unknown[]) => boolean;
       listenerCount: (event: string) => number;
@@ -4474,6 +4475,34 @@ describe('IntegratedBrowserService', () => {
       await expect(navigation).rejects.toThrow(/cancelada/i);
       expect(service.getState().agentControlling).toBe(false);
     } finally { finish?.(initial.dom); await navigation.catch(() => undefined); collect.mockRestore(); service.detachWindow(); }
+  });
+
+  it('conserva la página anterior cuando detener una carga nativa devuelve ERR_FAILED', async () => {
+    const service = newService(); service.attachWindow(new BrowserWindow());
+    const previousUrl = 'https://example.com/documento';
+    const pendingUrl = 'https://example.com/pendiente';
+    await service.open(previousUrl);
+    service.setViewport({ x: 100, y: 100, width: 800, height: 600 });
+    const contents = browserViewHarness.instances[0].webContents;
+    const controller = new AbortController();
+    let fail!: (error: Error) => void;
+    contents.loadURL.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { fail = reject; }));
+    const navigation = service.navigateForChat(pendingUrl, controller.signal).catch(error => error);
+    try {
+      await vi.waitFor(() => expect(fail).toBeTypeOf('function'));
+      contents.emit('did-start-navigation', {}, pendingUrl, false, true);
+      controller.abort();
+      contents.emit('did-fail-load', {}, -2, 'ERR_FAILED', pendingUrl, true);
+      fail(new Error(`ERR_FAILED (-2) loading '${pendingUrl}'`));
+      expect((await navigation).message).toMatch(/cancelada/i);
+      expect(contents.stop).toHaveBeenCalledOnce();
+      expect(service.getState()).toMatchObject({ url: previousUrl, error: null, isLoading: false, agentControlling: false });
+
+      const failedUrl = 'https://prueba.invalid/';
+      contents.emit('did-start-navigation', {}, failedUrl, false, true);
+      contents.emit('did-fail-load', {}, -105, 'ERR_NAME_NOT_RESOLVED', failedUrl, true);
+      expect(service.getState()).toMatchObject({ url: failedUrl, error: 'ERR_NAME_NOT_RESOLVED' });
+    } finally { service.detachWindow(); }
   });
 
   it('detiene una carga nativa atascada y devuelve el control del navegador', async () => {

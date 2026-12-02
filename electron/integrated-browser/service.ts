@@ -204,6 +204,7 @@ type BrowserTabRuntime = {
   visualRevision: number;
   documentToken: string;
   loadSequence: number;
+  cancelledLoadSequence?: number;
   awaitingNavigationStart: string | null;
   passiveCaptureNotBefore: number;
   lastDeferAt: number;
@@ -3315,7 +3316,7 @@ export class IntegratedBrowserService extends EventEmitter {
     // Un marco que no carga deja a la pagina a medias sin decir por que. El
     // codigo -3 es una cancelacion ordinaria y no se registra.
     contents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-      if (errorCode === -3) return;
+      if (errorCode === -3 || (isMainFrame && tab.cancelledLoadSequence === tab.loadSequence)) return;
       const ambito = isMainFrame ? 'documento' : 'marco';
       console.warn(`[Navegador][Carga] ${ambito} fallido (${errorCode} ${errorDescription}): ${describeBlockedUrl(validatedURL)}`);
     });
@@ -3527,7 +3528,7 @@ export class IntegratedBrowserService extends EventEmitter {
     });
     contents.on('did-fail-load', (_event, errorCode, errorDescription, url, isMainFrame) => {
       if (!isCurrentView()) return;
-      if (!isMainFrame || errorCode === -3) return;
+      if (!isMainFrame || errorCode === -3 || tab.cancelledLoadSequence === tab.loadSequence) return;
       tab.loading = false;
       tab.error = safeErrorMessage(errorDescription || `Error de navegacion (${errorCode}).`);
       if (identifyBrowserNetworkFailure(tab.error) && isAllowedBrowserUrl(url)) tab.url = url;
@@ -3588,7 +3589,7 @@ export class IntegratedBrowserService extends EventEmitter {
       if (current() && tab.loading) { tab.loading = false; this.snapshotTab(tab); this.emitState(); }
     }).catch((error: unknown) => {
       // Un destino nuevo o un perfil reemplazado no recibe errores de esta carga.
-      if (current() && !isSupersededNavigation(error)) this.recordError(error, tab.id);
+      if (current() && tab.cancelledLoadSequence !== sequence && !isSupersededNavigation(error)) this.recordError(error, tab.id);
       if (!isSupersededNavigation(error)) throw error;
     }).finally(() => {
       if (tab.loadSequence === sequence) tab.awaitingNavigationStart = null;
@@ -3606,9 +3607,21 @@ export class IntegratedBrowserService extends EventEmitter {
       tab.loading = false;
       this.emitState();
     };
+    const cancelCurrentLoad = () => {
+      if (!current()) return;
+      // Chromium puede devolver ERR_FAILED al detener una carga en curso.
+      tab.cancelledLoadSequence = sequence;
+      tab.awaitingNavigationStart = null;
+      tab.loading = false;
+      tab.error = null;
+      this.snapshotTab(tab);
+      this.requireTabView(tab).setBackgroundColor(isBrowserHomeUrl(tab.url) ? '#00000000' : '#ffffff');
+      this.setNavigationSafety(tab, tab.url, this.localNavigationVerdict(tab.url));
+      stopCurrentLoad();
+    };
     try {
-      agentOpening.signal?.addEventListener('abort', stopCurrentLoad, { once: true });
-      if (agentOpening.signal?.aborted) stopCurrentLoad();
+      agentOpening.signal?.addEventListener('abort', cancelCurrentLoad, { once: true });
+      if (agentOpening.signal?.aborted) cancelCurrentLoad();
       await Promise.race([loading, new Promise<never>((_resolve, reject) => {
         onProcessGone = () => reject(new Error('La pestaña se cerró inesperadamente durante la navegación.'));
         contents.once('render-process-gone', onProcessGone);
@@ -3621,7 +3634,7 @@ export class IntegratedBrowserService extends EventEmitter {
     } finally {
       clearTimeout(timer);
       if (onProcessGone) contents.removeListener('render-process-gone', onProcessGone);
-      agentOpening.signal?.removeEventListener('abort', stopCurrentLoad);
+      agentOpening.signal?.removeEventListener('abort', cancelCurrentLoad);
     }
   }
 
