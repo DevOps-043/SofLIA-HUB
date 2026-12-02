@@ -14,6 +14,7 @@ vi.mock('../../services/gemini-chat/tool-dispatch', () => ({
 }));
 
 const { sendOpenAIMessageStream } = await import('../../services/openai-chat/send-message-stream');
+const { resolveChatAttachmentMime } = await import('../../shared/chat-attachment-formats');
 
 /** Emite los deltas de texto que el proveedor entregaria en el canal visible. */
 function responseStream(deltas: string[]) {
@@ -43,6 +44,33 @@ function params(overrides: Record<string, unknown> = {}) {
 }
 
 describe('canal visible de OpenAI', () => {
+  it('envía los documentos de chat como archivos, conserva imágenes y avisa de un documento inválido', async () => {
+    openAiMocks.create.mockReturnValueOnce(responseStream(['Leído.']));
+    const textFile = 'data:text/plain;charset=utf-8;base64,QUJD';
+    const pdf = 'data:application/pdf;base64,REVG';
+    const word = 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,R0hJ';
+    const image = 'data:image/png;base64,QUJD';
+    const onMediaEnvelope = vi.fn();
+
+    const result = await sendOpenAIMessageStream(params({ options: {
+      images: [textFile, pdf, word, image, 'data:text/plain;base64,inválido'], onMediaEnvelope,
+    } }));
+    await expect(collect(result.stream)).resolves.toBe('Leído.');
+
+    expect(openAiMocks.create.mock.lastCall?.[0].input[0].content).toEqual([
+      { type: 'input_text', text: expect.stringContaining('Un documento adjunto no se pudo leer.') },
+      { type: 'input_file', filename: 'adjunto-1.txt', file_data: 'data:text/plain;base64,QUJD' },
+      { type: 'input_file', filename: 'adjunto-2.pdf', file_data: pdf },
+      { type: 'input_file', filename: 'adjunto-3.docx', file_data: word },
+      { type: 'input_image', image_url: image, detail: 'auto' },
+    ]);
+    expect(onMediaEnvelope).toHaveBeenCalledWith(expect.objectContaining({
+      sent: expect.arrayContaining([{ kind: 'inline', mimeType: 'text/plain' }]),
+      rejected: [{ reason: 'formato-no-admitido', detail: 'Un documento adjunto no se pudo leer.' }],
+    }));
+    expect(resolveChatAttachmentMime({ name: 'prueba.CSV', type: 'application/octet-stream' })).toBe('text/csv');
+  });
+
   it('OAS-001: no muestra el andamiaje de una llamada emitida como texto', async () => {
     // Reproduce el reporte: el modelo escribio la llamada en el canal visible
     // en vez de emitirla como item, repartida en varios deltas.

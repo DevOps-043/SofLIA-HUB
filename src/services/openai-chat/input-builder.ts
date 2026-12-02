@@ -1,4 +1,4 @@
-import type { ResponseInput } from 'openai/resources/responses/responses';
+import type { ResponseInput, ResponseInputFile } from 'openai/resources/responses/responses';
 import type { ConversationMessage } from '../gemini-chat/types';
 
 /**
@@ -17,17 +17,17 @@ export function buildOpenAIHistory(history: ConversationMessage[]): ResponseInpu
 }
 
 /**
- * Turno del usuario. Las imagenes llegan como data URLs desde el chat y la
- * Responses API las acepta tal cual en `image_url`.
+ * Turno del usuario con las imágenes y los documentos ya preparados para Responses.
  */
-export function buildUserMessage(text: string, images?: string[]): ResponseInput[number] {
+export function buildUserMessage(text: string, images?: string[], files: ResponseInputFile[] = []): ResponseInput[number] {
   const imageUrls = (images || []).filter((image) => /^data:[^;]+;base64,/.test(image));
-  if (imageUrls.length === 0) return { role: 'user', content: text };
+  if (imageUrls.length === 0 && files.length === 0) return { role: 'user', content: text };
 
   return {
     role: 'user',
     content: [
       { type: 'input_text', text },
+      ...files,
       ...imageUrls.map((imageUrl) => ({ type: 'input_image' as const, image_url: imageUrl, detail: 'auto' as const })),
     ],
   };

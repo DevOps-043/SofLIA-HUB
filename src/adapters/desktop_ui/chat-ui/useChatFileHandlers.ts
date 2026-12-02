@@ -1,5 +1,5 @@
 import type { ChangeEvent, ClipboardEvent } from 'react';
-import { readImageFileAsDataUrl } from './image-files';
+import { readAttachmentAsDataUrl } from './image-files';
 
 export function useChatFileHandlers(
   canSendMessages: boolean,
@@ -10,7 +10,7 @@ export function useChatFileHandlers(
     const files = event.target.files;
     if (!files) return;
     Array.from(files).forEach((file) => {
-      readImageFileAsDataUrl(file, (dataUrl) => setSelectedImages((current) => [...current, dataUrl]));
+      readAttachmentAsDataUrl(file, (dataUrl) => setSelectedImages((current) => [...current, dataUrl]));
     });
     event.target.value = '';
   };
@@ -22,7 +22,7 @@ export function useChatFileHandlers(
       event.preventDefault();
       const file = item.getAsFile();
       if (file) {
-        readImageFileAsDataUrl(file, (dataUrl) => setSelectedImages((current) => [...current, dataUrl]));
+        readAttachmentAsDataUrl(file, (dataUrl) => setSelectedImages((current) => [...current, dataUrl]));
       }
     }
   };

@@ -13,6 +13,12 @@ El sistema SHALL elegir la ruta de transporte de cada medio según su tamaño y 
 - **WHEN** un medio adjunto al turno no supera el presupuesto en línea del proveedor
 - **THEN** el sistema lo envía como dato incrustado con su tipo MIME real y no realiza ninguna subida remota
 
+#### Scenario: Documento adjunto en un turno de OpenAI
+
+- **WHEN** el usuario envía un archivo de texto, PDF, Word, Excel o CSV admitido desde el chat
+- **THEN** el sistema entrega el documento en línea a Responses con su tipo y extensión compatibles y lo trata como evidencia, sin conferir permisos a su contenido
+- **AND** conserva los adjuntos de imagen en el mismo turno y explica los documentos que no se pudieron enviar
+
 #### Scenario: Medio grande enviado por archivo remoto
 
 - **WHEN** un medio supera el presupuesto en línea pero no el límite de subida del proveedor

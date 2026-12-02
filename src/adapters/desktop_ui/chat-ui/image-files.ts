@@ -1,4 +1,6 @@
-export function readImageFileAsDataUrl(
+import { resolveChatAttachmentMime } from '../../../shared/chat-attachment-formats';
+
+export function readAttachmentAsDataUrl(
   file: File,
   onLoaded: (dataUrl: string) => void,
 ): void {
@@ -6,5 +8,6 @@ export function readImageFileAsDataUrl(
   reader.onload = () => {
     onLoaded(String(reader.result || ''));
   };
-  reader.readAsDataURL(file);
+  const mimeType = resolveChatAttachmentMime(file);
+  reader.readAsDataURL(mimeType === file.type ? file : file.slice(0, file.size, mimeType));
 }
