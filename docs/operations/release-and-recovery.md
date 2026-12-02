@@ -57,7 +57,9 @@ primera lectura de Excel podía bloquear su importación nativa desde un worker.
 El trabajo de documentos sigue ejecutándose fuera del lector de comandos.
 
 El smoke Windows crea un temporal con fuentes sin `.env`, una **copia física**
-de las dependencias y una copia validada del runtime. La junction usada por el
+de las dependencias y una copia validada del runtime. El mismo preparador
+de la distribución descarga y verifica por SHA-256 el modelo básico de voz
+en ese temporal. La junction usada por el
 smoke de compilación no sirve aquí: npm puede considerarla un árbol externo y
 electron-builder omitir transitivas. Se verifica `npm ls`, los recursos de ambos
 sidecars, el ASAR y el EXE con SHA256. `installer-report.json` conserva la fase
