@@ -50,6 +50,7 @@ Pruebas del 1 y 2 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resu
 | Integración con Codex | `codex-runtime-native.test.ts` con el ejecutable instalado | Contrato de arranque y sesión efímera aprobados sin inferencia ni credenciales. |
 | Compilación | `npm run app:smoke:build` | Compilación de app y runtimes aprobada con configuración aislada. La repetición sobre `04f8499f` terminó con código 0 sin copiar archivos de entorno. La sonda `driver-catalog.cjs` del mismo build volvió a verificar la selección, la descarga única y el contenido en la misma pestaña. |
 | Empaquetado Windows x64 | `npm run installer:smoke:win` con el cambio `063202ea` | La repetición terminó con código 0 y verificó Python, ambos sidecars, Vosk y 42 dependencias en el ASAR. Generó `Setup.exe` e `Install.exe` sin firma y comprobó sus SHA-256, incluido el del motor incorporado en la entrada visual. El ensayo no ejecutó los EXE ni publicó artefactos. |
+| Arranque de los archivos empaquetados | Electron 44.9.3 con el `app.asar` y los recursos extraídos del empaquetado Windows, perfil temporal y red HTTP bloqueada | Se abrió la pantalla de inicio de sesión desde el ASAR. Tab pasó del campo de usuario al de contraseña. El envío de datos ficticios mostró el aviso de configuración SOFIA ausente. Los dos sidecars del mismo paquete respondieron al ping, rechazaron un comando desconocido y cerraron con código 0. El ensayo cargó el ASAR mediante Electron local, sin abrir el ejecutable distribuido. |
 
 ## Recorridos con la sesión real del Hub
 
