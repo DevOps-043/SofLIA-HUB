@@ -98,7 +98,7 @@ export function Sidebar(props: SidebarProps) {
         {(foldersOpen || projectsOpen) && (
           <div className="fixed inset-0 z-40" onClick={() => { setFoldersOpen(false); setProjectsOpen(false); }} />
         )}
-        <aside className="w-full h-15 flex-shrink-0 p-1.5 bg-background dark:bg-background-dark text-gray-700 dark:text-white transition-all z-30">
+        <aside className={`w-full h-15 flex-shrink-0 p-1.5 bg-background dark:bg-background-dark text-gray-700 dark:text-white transition-all ${foldersOpen || projectsOpen ? 'z-50' : 'z-30'}`}>
           <div className="h-full overflow-visible rounded-2xl border border-gray-200/85 bg-white/80 shadow-[0_4px_20px_rgba(10,37,64,0.06)] backdrop-blur-xl dark:border-white/[0.07] dark:bg-[rgba(10,13,18,0.92)] dark:shadow-[0_4px_25px_rgba(0,0,0,0.3)]">
             <div className="flex h-full flex-row items-center justify-between px-3 gap-4">
               
@@ -137,6 +137,8 @@ export function Sidebar(props: SidebarProps) {
                 <div className="relative shrink-0">
                   <button
                     onClick={() => { setFoldersOpen(!foldersOpen); setProjectsOpen(false); }}
+                    aria-label="Carpetas"
+                    aria-expanded={foldersOpen}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all duration-200 ${
                       foldersOpen
                         ? 'bg-accent/10 border-accent/20 text-accent font-bold shadow-sm'
@@ -152,7 +154,10 @@ export function Sidebar(props: SidebarProps) {
                   {foldersOpen && (
                     <div className="absolute bottom-full left-0 mb-2.5 z-50 w-72 bg-white/95 dark:bg-[#161B22]/95 border border-gray-200/60 dark:border-white/[0.08] rounded-2xl shadow-2xl p-3 max-h-[70vh] overflow-y-auto sidebar-scrollbar backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-150">
                       <div className="flex flex-col gap-1">
-                        <FolderSection props={{ ...props, isOpen: true }} />
+                        <FolderSection props={{ ...props, isOpen: true, onOpenProject: folderId => {
+                          setFoldersOpen(false);
+                          props.onOpenProject(folderId);
+                        } }} />
                       </div>
                     </div>
                   )}
@@ -163,6 +168,7 @@ export function Sidebar(props: SidebarProps) {
                   <button
                     onClick={() => { setProjectsOpen(!projectsOpen); setFoldersOpen(false); }}
                     aria-label="Proyectos"
+                    aria-expanded={projectsOpen}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all duration-200 ${
                       projectsOpen
                         ? 'bg-accent/10 border-accent/20 text-accent font-bold shadow-sm'
@@ -178,7 +184,10 @@ export function Sidebar(props: SidebarProps) {
                   {projectsOpen && (
                     <div className="absolute bottom-full left-0 mb-2.5 z-50 w-72 bg-white/95 dark:bg-[#161B22]/95 border border-gray-200/60 dark:border-white/[0.08] rounded-2xl shadow-2xl p-3 max-h-[70vh] overflow-y-auto sidebar-scrollbar backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-150">
                       <div className="flex flex-col gap-1">
-                        <UnifiedProjectsSection props={{ ...props, isOpen: true }} />
+                        <UnifiedProjectsSection props={{ ...props, isOpen: true, onOpenUnifiedProject: (workspaceId, projectId) => {
+                          setProjectsOpen(false);
+                          props.onOpenUnifiedProject?.(workspaceId, projectId);
+                        } }} />
                       </div>
                     </div>
                   )}

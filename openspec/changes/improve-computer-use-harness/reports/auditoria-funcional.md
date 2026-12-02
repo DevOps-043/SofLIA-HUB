@@ -36,13 +36,16 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 
 | Recorrido | Resultado observado |
 | --- | --- |
+| Inicio de sesión | Con el Hub recién iniciado y en la pantalla de acceso, se envió el formulario una vez. El Hub abrió la sesión y mostró los controles de chat y proyectos. |
 | Chat de SofLIA Pro y navegador integrado | Con la sesión activa, el turno abrió la página oficial del HP 240R G9 y devolvió el encabezado, el título de la pestaña y la URL. Se contrastaron con la dirección y el contenido del navegador. La actividad mostró 19 entradas, dos intentos fallidos de navegación y una interacción por verificar, seguidos por una lectura y la respuesta final. No se solicitaron descargas ni instalaciones. |
 | Actividad ante un fallo de navegación | En la instancia nueva se solicitó una navegación a un dominio reservado `.invalid`. Chromium devolvió `ERR_NAME_NOT_RESOLVED (-105)`. La actividad mostró el estado Falló y la descripción de la etapa de carga. SofLIA cerró el turno y explicó el error. Pasaron 76 pruebas focalizadas de actividad, navegador y enrutamiento. |
 | Edición y persistencia del chat | Se editó y reenvió el mensaje de auditoría. Se comprobó un solo mensaje editado, ninguna copia del original y una respuesta nueva. Tras cambiar de vista y abrir el chat de nuevo, los tres conteos se mantuvieron. |
 | Agente de escritorio con Acceso completo | SofLIA abrió Calculadora de Windows, ingresó `2 + 2 =`, devolvió `4` y dejó la aplicación abierta. Se comprobó el `4` directamente en la ventana de Calculadora. No hizo falta aprobar la acción manualmente. El turno seguía activo a los 79 s y se observó cerrado a los 110 s. |
 | Reinicio y permisos | Se cerró la ventana, se detuvo la instancia Electron anterior y se inició otro proceso de desarrollo. Volvieron a aparecer los proyectos y ambos chats de auditoría sin volver a introducir credenciales. El menú `+` conservó Acceso completo y marcó los privilegios del sistema como sin verificar. |
 | Proyecto existente | Se abrieron Resumen, Tareas, Archivos y Páginas web. Las listas terminaron de cargar. El proyecto mostró la opción de Drive desactivada y explicó cómo conectar una cuenta de Google. La revisión se realizó sin editar el proyecto. |
+| Navegación desde la barra inferior | El clic en un proyecto existente abrió su espacio de trabajo. Se comprobó que el menú se cerró, que el botón Todos los proyectos volvió al Hub y que las vistas Chats del proyecto, Hitos, Ciclos, Equipos, Métricas y Actividad se abrieron. |
 | Ajustes y conexiones | Ajustes abrió desde el menú de organización. Cargaron Apariencia y voz, WhatsApp y Conexiones API. WhatsApp figuró sin conectar y Google Workspace inactivo. |
+| Ubicación de la barra | En Apariencia y voz se verificó el cambio de Izquierda a Derecha y luego a Abajo. La barra inferior se conservó al iniciar un proceso nuevo e iniciar sesión. Tras la prueba, se restauró Izquierda y se comprobó visualmente en el Hub. |
 
 ## Errores corregidos durante la integración
 
@@ -59,6 +62,7 @@ Pruebas del 1 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resultad
 - La prueba con `.invalid` produjo el fallo de DNS esperado, pero el navegador mostraba una barra técnica y un área de contenido en blanco. La vista única ahora presenta el motivo en español y deja el código de Chromium como referencia. En Electron se verificó que **Editar dirección** selecciona la URL fallida y que al abrir el catálogo de HP se retira el aviso y se vuelve a mostrar la página. Pasaron 358 pruebas focalizadas del navegador y sus herramientas.
 - Tras algunas recompilaciones de desarrollo, el arranque se cortaba al intentar llamar exportaciones ausentes del bundle CommonJS antes de restaurar la sesión. También se reprodujeron dos compiladores escribiendo `main.js` después de recargar la configuración de Vite. El servidor ahora cierra los watchers anteriores antes de iniciar los nuevos y publica la huella de main una vez escrita su salida. Main de desarrollo se emite en un solo archivo. Se verificaron cuatro reinicios automáticos entre cambios de configuración y fuente y sus restauraciones. Cada uno registró un PID nuevo, una sola escritura de main, sesión SOFIA aplicada y la lista real de proyectos cargada. Pasaron 83 pruebas de arranque y autenticación y cuatro del coordinador de reinicios.
 - Una recompilación de preload recargó la sesión en el mismo PID. La espera automática del listado agotó 60 s en la primera pasada. Tras retirar la sonda, se comprobó el listado real en ese mismo PID con el botón Actualizar proyectos. También se abrió la pestaña Inicio del navegador tras recargar la configuración. El build de producción aislado terminó con sus fragmentos y sin archivos `.env`.
+- En la barra inferior, la capa que permite cerrar los menús con un clic fuera quedaba por encima de la barra y capturaba la selección de un proyecto. Ahora la barra queda encima de esa capa mientras está abierto el menú de proyectos o carpetas y el menú se cierra al elegir un elemento. Los controles anuncian su estado expandido y la opción activa de apariencia anuncia su selección. Pasaron 42 pruebas focalizadas de navegación, carpetas y ajustes.
 
 Para repetir las sondas del navegador compilado, ejecuta `npm run app:smoke:build` y usa Electron con el archivo de prueba bajo `test/manual/browser-native/`, el directorio del build aislado y una ruta JSON absoluta nueva para la evidencia.
 
@@ -66,7 +70,6 @@ Para repetir las sondas del navegador compilado, ejecuta `npm run app:smoke:buil
 
 | Recorrido pendiente | Recurso necesario |
 | --- | --- |
-| Envío de credenciales desde una sesión cerrada | La sesión ya estaba activa cuando comenzó la revisión. Se comprobó su restauración tras reiniciar, queda pendiente enviar el formulario desde una sesión cerrada. |
 | Proyectos y recursos con un proveedor real | Un proyecto de prueba y una cuenta de Drive o OneDrive habilitada para ese proyecto. |
 | Acciones de integraciones externas | Datos de prueba y permisos propios de cada integración. Incluye correo, WhatsApp, calendario y reuniones con participantes externos. |
 | Voz y Aula con dispositivos | Una sesión de prueba con el micrófono y la cámara seleccionados. |

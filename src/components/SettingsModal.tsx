@@ -193,6 +193,7 @@ export function InterfaceSettingsBlock() {
             <button
               key={pos}
               type="button"
+              aria-pressed={active}
               onClick={() => handlePositionChange(pos)}
               className={`px-4 py-3 rounded-2xl text-xs font-semibold border transition-all duration-200 flex flex-col items-center gap-2.5 ${
                 active

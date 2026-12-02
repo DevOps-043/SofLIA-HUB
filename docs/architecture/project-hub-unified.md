@@ -8,7 +8,7 @@ IRIS verifica ahora el ámbito de la sesión desde las bases antes de aplicar RL
 
 Project Hub/IRIS es la fuente de verdad de proyectos nuevos, tareas, miembros, evidencia compartida y analítica. Lia conserva carpetas de chats, conversaciones, transcripciones completas, minutas y decisiones de aprobación. Solo cruzan hacia IRIS resúmenes aprobados, hashes, referencias y extractos breves.
 
-Las carpetas existentes aparecen como **Carpetas heredadas** y no se migran. La sección **Proyectos** usa los clientes Supabase existentes desde main, sin contactar al servidor web de Project Hub ni canjear su sesión. El registro se crea directamente en IRIS y su propietario forma parte de esa misma escritura.
+Las carpetas existentes aparecen como **Carpetas heredadas** y no se migran. La sección **Proyectos** usa los clientes Supabase existentes desde main, sin contactar al servidor web de Project Hub ni canjear su sesión. El registro se crea directamente en IRIS y su propietario forma parte de esa misma escritura. En la barra inferior, el menú queda por encima del fondo que lo descarta. Seleccionar un proyecto lo abre en la vista principal y cierra el menú.
 
 ## Creación contextual y ubicación
 
