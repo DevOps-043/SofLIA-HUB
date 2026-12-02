@@ -377,6 +377,37 @@ describe('herramientas deterministas del navegador integrado', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it.each([true, false])('renueva la lectura del enlace solamente si sigue en la misma pestaña (%s)', async sameTab => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const source = observation();
+      const href = 'https://github.com/example/descargas';
+      source.observation.dom.controls[0].href = href;
+      const destination = observation();
+      destination.observation.dom.url = href;
+      destination.observation.dom.text = 'Archivo verificado';
+      const nextState = { success: true, state: { isVisible: true, url: href, activeTabId: sameTab ? 'tab-1' : 'tab-2' } };
+      api.getState.mockResolvedValueOnce(source).mockResolvedValueOnce(nextState);
+      api.getObservation.mockResolvedValueOnce(source)
+        .mockResolvedValueOnce({ success: false, error: 'El contexto de lectura cambió.' })
+        .mockResolvedValueOnce(destination);
+
+      const operation = executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1' });
+      await vi.advanceTimersByTimeAsync(500);
+      const result = JSON.parse(await operation);
+      expect(api.clickElement).toHaveBeenCalledOnce();
+      if (sameTab) {
+        expect(result).toMatchObject({ success: true, destinationChanged: true, dom: { text: 'Archivo verificado' } });
+        expect(api.getObservation).toHaveBeenCalledTimes(3);
+      } else {
+        expect(result).toMatchObject({ success: true, errorStage: 'dom', domUnavailable: 'El contexto de lectura cambió.' });
+        expect(result.dom).toBeUndefined();
+        expect(api.getObservation).toHaveBeenCalledTimes(2);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
   it('renueva el DOM para revisar un clic y lo bloquea si la referencia ya no existe', async () => {
     const api = installBrowserApi();
     api.getObservation.mockResolvedValueOnce({ success: true, observation: null });

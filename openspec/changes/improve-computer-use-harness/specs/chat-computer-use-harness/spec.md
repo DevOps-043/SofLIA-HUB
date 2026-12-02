@@ -94,6 +94,10 @@ El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todav�
 - **WHEN** el agente pide revelar un enlace por su etiqueta o ruta en la página activa
 - **THEN** se busca con límites dentro de la página y, si coincide un enlace renderizado, se desplaza hasta él y se devuelve una referencia DOM actual. El desplazamiento aplica la política de interacción del sitio. Una referencia anterior nunca debe identificar otro nodo por ocupar su posición en la lista
 
+#### Scenario: Lectura interrumpida por el destino de un enlace
+- **WHEN** el clic abre el destino observado en la misma pestaña y el cambio de documento invalida la lectura posterior al clic
+- **THEN** el harness pide una lectura nueva con las autorizaciones vigentes y solo devuelve el documento esperado. El clic se ejecuta una sola vez
+
 #### Scenario: Abrir la primera página de una tarea
 - **WHEN** el chat navega a un destino autorizado con el panel cerrado
 - **THEN** abre el panel, conserva el destino y devuelve una observación de la pestaña o un fallo explícito
