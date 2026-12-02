@@ -59,6 +59,10 @@ El sistema SHALL abrir el proyecto en un apartado propio distinto del chat, sust
 - **WHEN** el usuario abre un proyecto autorizado desde la lista
 - **THEN** aparece su resumen con identidad y contexto correctos en la superficie principal, sin compositor de chat ni pestañas o ventanas nuevas
 
+#### Scenario: Abrir desde la barra inferior
+- **WHEN** el usuario elige un proyecto en el menú Proyectos de la barra inferior
+- **THEN** la opción recibe el clic, abre el apartado del proyecto y cierra el menú. Un clic fuera del menú lo cierra sin abrir un proyecto
+
 #### Scenario: Navegar secciones y volver desde un recurso
 - **WHEN** el usuario abre un archivo, página o chat vinculado y vuelve al proyecto
 - **THEN** navega en la misma superficie mediante menú vertical y breadcrumb, conservando filtros y posición, sin abrir otra pestaña o ventana

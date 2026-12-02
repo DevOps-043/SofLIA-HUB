@@ -1,12 +1,22 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UnifiedSettingsModal } from '../../components/UnifiedSettingsModal';
+import { InterfaceSettingsBlock } from '../../components/SettingsModal';
 import { UserMenu } from '../../components/sidebar/UserMenu';
 import SelectDropdown from '../../components/ui/SelectDropdown';
 vi.mock('../../components/unified-settings/SettingsContent', () => ({ SettingsContent: () => <><input aria-label="Campo de prueba" /><SelectDropdown aria-label="Versión de prueba" value="actual" onChange={vi.fn()} options={[{value:"actual",label:"Actual"},{value:"anterior",label:"Anterior"}]} /></> }));
-afterEach(() => { Reflect.deleteProperty(window, 'updater'); vi.restoreAllMocks(); });
+afterEach(() => { localStorage.removeItem('sofLia_sidebarPosition'); Reflect.deleteProperty(window, 'updater'); vi.restoreAllMocks(); });
 const props = { isOpen: true, userId: 'fixture', userSettings: null, onSaveSettings: vi.fn(), sofiaContext: null, apiKey: '' };
 describe('interacción de ajustes', () => {
+ it('anuncia la posición activa de la barra y conserva la selección al volver a abrir Ajustes', () => {
+  const view = render(<InterfaceSettingsBlock />);
+  expect(screen.getByRole('button', { name: 'Izquierda', pressed: true })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Derecha' }));
+  view.unmount();
+  render(<InterfaceSettingsBlock />);
+  expect(screen.getByRole('button', { name: 'Derecha', pressed: true })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Izquierda', pressed: false })).toBeInTheDocument();
+ });
  it('Escape cierra primero el selector sin cerrar Configuración', () => {
   const close = vi.fn(); render(<UnifiedSettingsModal {...props} onClose={close} />);
   const dropdown = screen.getByRole('combobox', { name: 'Versión de prueba' });

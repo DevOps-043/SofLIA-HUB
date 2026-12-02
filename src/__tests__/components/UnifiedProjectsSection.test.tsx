@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { UnifiedProjectsSection } from '../../components/sidebar/UnifiedProjectsSection';
-import { createDefaultProps } from './Sidebar.fixture';
+import { createDefaultProps, Sidebar } from './Sidebar.fixture';
 
 const organizationA = '62beba2e-d36c-4b2e-a308-4885c53fd7d7';
 const organizationB = 'c66c432f-1e7b-427c-8124-bef8f5ed053d';
@@ -42,6 +42,19 @@ async function chooseDrive() {
 afterEach(() => { vi.useRealTimers(); delete (window as Window & { projectHubApi?: unknown }).projectHubApi; });
 
 describe('Creación de proyectos dentro de la aplicación', () => {
+  it('abre el proyecto elegido desde la barra inferior y cierra su menú', async () => {
+    const { bridge, props } = setup();
+    bridge.listProjects.mockResolvedValue({ success: true, data: [project] });
+    render(<Sidebar {...props} position="bottom" />);
+    const trigger = screen.getByRole('button', { name: 'Proyectos', expanded: false });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(await screen.findByRole('button', { name: /Proyecto API/ }));
+    expect(props.onOpenUnifiedProject).toHaveBeenCalledExactlyOnceWith(workspaceA, project.project_id);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /Proyecto API/ })).not.toBeInTheDocument();
+  });
+
   it('un reintento explícito sin cambios conserva la operación tras rechazo confirmado', async () => {
     const { bridge, props } = setup();
     bridge.createConfigured.mockResolvedValueOnce({ success: false, error: 'Rechazo confirmado' });
