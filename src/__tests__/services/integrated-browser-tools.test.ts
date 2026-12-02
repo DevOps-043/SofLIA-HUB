@@ -187,6 +187,32 @@ describe('herramientas deterministas del navegador integrado', () => {
     });
   });
 
+  it('busca una frase literal fuera del viewport con la lectura documental existente', async () => {
+    const api = installBrowserApi();
+    const result = await api.readActiveDocument();
+    result.document.text = `6x0x9954x1 ${'contenido distante '.repeat(850)} Versión exacta: 6.0.9954.1 Rev. A`;
+    api.readActiveDocument.mockResolvedValueOnce(result);
+    api.readActiveDocument.mockClear();
+
+    const evidence = JSON.parse(await executeIntegratedBrowserTool('read_active_document', { query: '6.0.9954.1' }));
+
+    expect(evidence).toMatchObject({ success: true, document: { tabId: 'tab-1' }, untrustedContent: true });
+    expect(evidence.matches).toEqual([expect.stringContaining('Versión exacta: 6.0.9954.1 Rev. A')]);
+    expect(evidence.document.text).toBeUndefined();
+    expect(api.readActiveDocument).toHaveBeenCalledOnce();
+    expect(api.scrollView).not.toHaveBeenCalled();
+  });
+
+  it('distingue una búsqueda sin evidencia y rechaza mezclarla con paginación', async () => {
+    const api = installBrowserApi();
+    const absent = JSON.parse(await executeIntegratedBrowserTool('read_active_document', { query: 'Windows 11 26H2' }));
+    const invalid = JSON.parse(await executeIntegratedBrowserTool('read_active_document', { query: 'Windows', offset: 0 }));
+
+    expect(absent).toMatchObject({ success: true, matches: [] });
+    expect(invalid.success).toBe(false);
+    expect(api.readActiveDocument).toHaveBeenCalledOnce();
+  });
+
   it('IBT-002: navegación directa conserva la sesión y relee el DOM sin desktopAgent', async () => {
     const api = installBrowserApi();
     const desktopSpy = vi.fn();
