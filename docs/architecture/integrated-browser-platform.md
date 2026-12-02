@@ -216,6 +216,8 @@ y una prueba nativa de ventana, abridor, sesión y gobernanza, además de Huddle
 
 Orbe reconoce comandos españoles con prefijo literal `navegador`: siguiente/
 anterior pestaña, estado de tarea, pausar, reanudar, detener y tomar control.
+Si se cancela un turno durante la carga, la pestaña conserva el último documento
+y omite los errores de Chromium asociados a esa cancelación.
 Frases no reconocidas con ese prefijo reciben ayuda, no se envían al modelo.
 Reanudar pregunta en main y valida de nuevo el recibo. Estado no locuta
 títulos/URL. Usa el runtime de voz y el supervisor existentes.

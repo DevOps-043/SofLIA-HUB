@@ -78,6 +78,10 @@ Guardar una edición SHALL actualizar el mensaje con su identidad original y des
 ### Requirement: Navegación y descargas verificables
 El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todavía esté cerrado. SHALL comprobar el estado de una descarga con el registro del navegador antes de tratarla como completa.
 
+#### Scenario: Detener una navegación del agente
+- **WHEN** la persona detiene el turno mientras carga una página en el navegador integrado
+- **THEN** el navegador detiene la carga, conserva el último documento y omite los errores de Chromium asociados a esa cancelación. Las cargas posteriores conservan su propia señalización de errores
+
 #### Scenario: Fallo de red en una pestaña integrada
 - **WHEN** la carga principal de una pestaña integrada termina con un error de red reconocido
 - **THEN** la interfaz explica el error en español, muestra un código de diagnóstico acotado y ofrece acciones de recuperación iniciadas por el usuario. La vista única sustituye la superficie vacía por la explicación. Los bloqueos de seguridad conservan su intersticial y los errores de marcos secundarios no sustituyen la página
