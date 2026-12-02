@@ -18,6 +18,10 @@ Capturar MUST requerir grant vigente en main y aprobación humana del alcance. E
 - **WHEN** se restaura una preferencia enabled y se cancela la revisión
 - **THEN** no se abre captura y queda disponible activar explícitamente la sesión
 
+#### Scenario: Prueba de micrófono cancelada antes de capturar
+- **WHEN** Ajustes solicita una prueba de micrófono y la persona cancela la revisión
+- **THEN** Ajustes indica que la prueba se canceló sin haber mostrado la captura como iniciada y permite repetirla
+
 #### Scenario: Ruta alternativa
 - **WHEN** ajustes, Orbe o un callback intentan iniciar captura sin grant
 - **THEN** la guardia main impide el comando nativo

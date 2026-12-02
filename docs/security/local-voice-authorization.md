@@ -39,9 +39,11 @@ aprobada cubre dictado; dictado aprobado no concede escucha pasiva. Cambiar la
 configuración exige aprobación correspondiente; durante dictado se rechaza cambiarla.
 
 Las pruebas de micrófono requieren revisión temporal de 3 segundos; no conceden
-escucha ni dictado. Python privado y Vosk pequeño se preparan automáticamente,
-sin abrir el micrófono; modelo grande y voces opcionales mantienen revisión
-nativa antes de descargar. Detener/deshabilitar revoca intención pendiente y
+escucha ni dictado. Ajustes muestra el progreso de la solicitud sin afirmar que
+el micrófono ya está capturando. Al cancelar antes de la captura, informa que
+la prueba se canceló y permite iniciarla de nuevo. Python privado y Vosk pequeño
+se preparan automáticamente sin abrir el micrófono. El modelo grande y las voces
+opcionales requieren revisión antes de la descarga. Detener/deshabilitar revoca intención pendiente y
 elimina el consentimiento recordado de la cuenta actual sin esperar aprobación.
 Los controles muestran **Detener captura de voz** incluso
 durante una solicitud pendiente. Preferencias reversibles sin captura y

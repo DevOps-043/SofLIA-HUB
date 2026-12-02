@@ -1,8 +1,8 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVoicePassivePanel } from '../../components/voice-settings/useVoicePassivePanel';
 import { ListeningCard } from '../../components/voice-settings/ListeningCard';
-import type { VoicePassiveSnapshot } from '../../shared/local-voice';
+import type { MicProbeSnapshot, VoicePassiveSnapshot } from '../../shared/local-voice';
 const { service } = vi.hoisted(() => ({ service: { isAvailable: () => true, getStatus: vi.fn(), listMicDevices: vi.fn(), start: vi.fn(), stop: vi.fn(), setConfig: vi.fn(), installModel: vi.fn(), testMic: vi.fn() } }));
 vi.mock('../../services/voice-passive-service', () => ({ voicePassiveService: service }));
 function snapshot(): VoicePassiveSnapshot {
@@ -34,6 +34,23 @@ describe('Ajustes de autorización de voz', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(12000); }); expect(service.getStatus).toHaveBeenCalledOnce();
     await act(async () => { finish(snapshot()); });
     await act(async () => { await vi.advanceTimersByTimeAsync(4000); }); expect(service.getStatus).toHaveBeenCalledTimes(2); hook.unmount();
+  });
+  it('distingue la solicitud de prueba de la captura y permite reintentar tras cancelar', async () => {
+    let finish!: (result: MicProbeSnapshot) => void;
+    service.testMic.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    service.testMic.mockResolvedValueOnce({ success: true, hasSignal: true, peak: 0.4 });
+    render(<Panel />);
+    const button = screen.getByRole('button', { name: 'Probar micrófono' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(service.testMic).toHaveBeenCalledExactlyOnceWith(null);
+    expect(screen.getByRole('button', { name: 'Prueba de micrófono…' })).toBeDisabled();
+    expect(screen.getByText('Si autorizas la prueba, habla durante tres segundos.').closest('[role="status"]')).toBeInTheDocument();
+    await act(async () => { finish({ success: false, code: 'approval_cancelled' }); });
+    expect(screen.getByText('Se canceló la prueba de micrófono.')).toBeInTheDocument();
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(await screen.findByText('Se detecta tu voz correctamente (pico 0.4).')).toBeInTheDocument();
   });
   it('un estado denegado retira la configuración mostrada', async () => {
     const hook = renderHook(() => useVoicePassivePanel());
