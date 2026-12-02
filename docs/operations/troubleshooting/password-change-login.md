@@ -29,6 +29,8 @@ SOFIA es la única autenticación visible. Después de validar el login y la mem
 
 El cliente canjea el hash inmediatamente y recibe una sesión Lia ordinaria. Una cuenta Lia existente conserva su UUID y, por tanto, la propiedad/RLS de sus conversaciones. Si falta, `generateLink` crea el usuario de forma idempotente sin compartir una contraseña.
 
+La sincronización auxiliar actualiza el perfil existente de ese UUID con la sesión ordinaria de Lia. Si falta el perfil, el cliente conserva la sesión y registra el incidente. El aprovisionamiento corresponde al backend de Lia.
+
 El cliente contrasta la sesión Lia con el correo de la sesión Auth SOFIA.
 El correo del perfil puede quedar desactualizado tras un cambio. Electron
 recibe los tokens de la sesión SOFIA ya aceptada mientras se recupera Lia,
