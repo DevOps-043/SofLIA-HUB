@@ -52,4 +52,28 @@ describe('errores visibles de instalación', () => {
     expect(result.current.state).toMatchObject({ phase: 'error', error: 'Salida cancelada' });
     unmount();
   });
+
+  it('la notificación muestra los rechazos de descarga y reintento sin eventos', async () => {
+    installBridge();
+    window.updater.downloadUpdate = vi.fn(async () => ({ success: false, error: 'Descarga interrumpida' }));
+    window.updater.checkForUpdates = vi.fn(async () => ({ success: false, error: 'Red no disponible' }));
+    const { result } = renderHook(() => useUpdateNotification());
+    await act(async () => { await result.current.handleDownload(); });
+    expect(result.current.state).toMatchObject({ phase: 'error', error: 'Descarga interrumpida' });
+    await act(async () => { await result.current.retry(); });
+    expect(result.current.state).toMatchObject({ phase: 'error', error: 'Red no disponible' });
+  });
+
+  it('libera sólo las suscripciones propias de la notificación', () => {
+    installBridge();
+    const disposers = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
+    window.updater.onUpdateAvailable = vi.fn(() => disposers[0]);
+    window.updater.onDownloadProgress = vi.fn(() => disposers[1]);
+    window.updater.onUpdateDownloaded = vi.fn(() => disposers[2]);
+    window.updater.onError = vi.fn(() => disposers[3]);
+    const { unmount } = renderHook(() => useUpdateNotification());
+    unmount();
+    for (const dispose of disposers) expect(dispose).toHaveBeenCalledOnce();
+    expect(window.updater.removeListeners).not.toHaveBeenCalled();
+  });
 });

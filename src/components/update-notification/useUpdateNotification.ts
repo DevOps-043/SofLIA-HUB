@@ -19,25 +19,40 @@ export function useUpdateNotification() {
   }, []);
 
   useEffect(() => {
-    if (typeof window.updater === 'undefined') return;
-    window.updater.onUpdateAvailable((info: UpdateAvailableInfo) => {
-      patch({ version: info.version, releaseNotes: info.releaseNotes, phase: 'available', dismissed: false });
-    });
-    window.updater.onDownloadProgress((progress: DownloadProgress) => {
-      patch({ phase: 'downloading', progress: progress.percent });
-    });
-    window.updater.onUpdateDownloaded(() => patch({ phase: 'ready' }));
-    window.updater.onError((err) => patch({ error: err.message, phase: 'error' }));
-    return () => window.updater.removeListeners();
+    const bridge = window.updater;
+    if (!bridge) return;
+    const subscriptions = [
+      bridge.onUpdateAvailable((info: UpdateAvailableInfo) => {
+        patch({ version: info.version, releaseNotes: info.releaseNotes, phase: 'available', dismissed: false, error: null });
+      }),
+      bridge.onDownloadProgress((progress: DownloadProgress) => {
+        patch({ phase: 'downloading', progress: progress.percent, error: null });
+      }),
+      bridge.onUpdateDownloaded(() => patch({ phase: 'ready', error: null })),
+      bridge.onError((err) => patch({ error: err.message, phase: 'error' })),
+    ];
+    return () => { for (const unsubscribe of subscriptions) unsubscribe?.(); };
   }, [patch]);
 
   const setPhase = useCallback((phase: UpdatePhase) => patch({ phase }), [patch]);
   const handleDownload = useCallback(async () => {
+    const fallback = 'No se pudo descargar la actualización.';
     try {
-      patch({ phase: 'downloading', progress: 0 });
-      await window.updater.downloadUpdate();
-    } catch (err: any) {
-      patch({ error: err.message, phase: 'error' });
+      patch({ phase: 'downloading', progress: 0, error: null });
+      const result = await window.updater.downloadUpdate();
+      if (!result.success) patch({ phase: 'error', error: result.error || fallback });
+    } catch (error) {
+      patch({ error: error instanceof Error ? error.message : fallback, phase: 'error' });
+    }
+  }, [patch]);
+  const retry = useCallback(async () => {
+    const fallback = 'No se pudieron buscar actualizaciones.';
+    patch({ error: null, phase: 'hidden' });
+    try {
+      const result = await window.updater.checkForUpdates();
+      if (!result.success) patch({ phase: 'error', error: result.error || fallback });
+    } catch (error) {
+      patch({ phase: 'error', error: error instanceof Error ? error.message : fallback });
     }
   }, [patch]);
 
@@ -52,9 +67,6 @@ export function useUpdateNotification() {
     },
     handleDismiss: () => patch({ dismissed: true }),
     toggleNotes: () => patch({ showNotes: !state.showNotes }),
-    retry: () => {
-      patch({ error: null, phase: 'hidden' });
-      window.updater.checkForUpdates();
-    },
+    retry,
   };
 }

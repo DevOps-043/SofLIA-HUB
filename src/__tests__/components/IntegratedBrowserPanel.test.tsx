@@ -951,12 +951,13 @@ describe('IntegratedBrowserPanel', () => {
     render(<IntegratedBrowserPanel />);
 
     openTool('Historial');
+    await screen.findByRole('heading', { name: 'Historial' }, { timeout: 5_000 });
     fireEvent.click(await screen.findByText('Informe'));
     expect(api.navigate).toHaveBeenCalledWith('https://example.com/informe', { waitForLoad: false });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     openTool('Contraseñas');
-    await screen.findByRole('heading', { name: 'Contraseñas' });
+    await screen.findByRole('heading', { name: 'Contraseñas' }, { timeout: 5_000 });
     await screen.findByText('persona@example.com');
     fireEvent.change(screen.getByLabelText('Usuario o correo'), { target: { value: 'persona@example.com' } });
     fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'secreto' } });

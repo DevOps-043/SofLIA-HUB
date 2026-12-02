@@ -12,6 +12,9 @@ La interfaz SHALL distinguir no comprobado de al día y mostrar fallos de consul
 #### Scenario: Servicio sin consultar
 - **WHEN** el actualizador está idle o no disponible
 - **THEN** no afirma que la versión instalada sea la última
+#### Scenario: Fallo de descarga o reintento desde la notificación
+- **WHEN** main rechaza la descarga o la nueva consulta mediante la respuesta a la solicitud
+- **THEN** la notificación muestra el error y mantiene disponible Reintentar aunque main no emita un evento adicional
 ### Requirement: Iconografía y movimiento accesible
 Menú, ajustes y navegador SHALL compartir iconos de Proyectos con respuesta hover, foco y pulsación, respetando movimiento reducido y disabled.
 #### Scenario: Movimiento reducido
