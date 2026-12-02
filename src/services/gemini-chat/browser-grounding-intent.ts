@@ -71,9 +71,10 @@ export function normalizeBrowserGroundingText(text: string): string {
  * no tenia acceso a la imagen teniendo la pestaña delante.
  */
 export function hasVideoSceneReference(text: string): boolean {
-  const namesVideo = /\b(video|clip|pelicula|serie|escena|reproduccion|reproduciendo|fotograma|frame|minuto|segundo)\b/.test(text);
+  const namesVideo = /\b(video|clip|pelicula|serie|escena|reproduccion|reproduciendo|fotograma|frame)\b/.test(text);
+  const namesTimestamp = /\b(?:minuto|segundo)\s+\d+\b/.test(text);
   const asksAboutScene = /\b(que (esta )?(pasa|pasando|sucede|ocurre|hace|hacen|dice|dicen|muestra|muestran|aparece|aparecen|sale|salen)|quien (es|sale|aparece|habla)|de que (habla|trata)|que trae puesto|como (es|se ve)|cuantos?|donde (esta|estan))\b/.test(text);
-  return namesVideo || asksAboutScene;
+  return namesVideo || namesTimestamp || asksAboutScene;
 }
 
 function hasExplicitVisualReference(text: string): boolean {

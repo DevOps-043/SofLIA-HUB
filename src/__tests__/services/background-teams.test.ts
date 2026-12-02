@@ -36,12 +36,15 @@ it.each(['navigation', 'stop'] as const)('la presentación conserva el origen cu
   else expect(control).not.toHaveBeenCalled();
 });
 
-it('admite un trabajo y termina el turno sin esperar a los agentes', async () => {
+it.each([
+  'Usa multiagentes para crear dos propuestas',
+  'Prueba de auditoría. Trabaja en segundo plano con un equipo de agentes. Propongan dos nombres para una tienda ficticia de plantas y guarden la síntesis en un archivo Markdown. No investiguen en internet ni usen datos reales.',
+])('admite un trabajo y termina el turno sin esperar a los agentes: %s', async task => {
   const context = vi.fn(async () => ({ success: true, data: { scope: { userId: 'actor', organizationId: null }, jobs: [], persistence: 'encrypted' } }));
   const start = vi.fn(async () => ({ success: true, data: { id: 'equipo-real', status: 'running' } }));
   window.backgroundTeams = { context, start } as unknown as BackgroundTeamsBridge;
-  const stream = await sendMessageStream('Usa multiagentes para crear dos propuestas', [], { model: 'gemini-3.8-flash',
-    backgroundRequest: { messageId: '4bc25420-46e1-4a93-9886-faf34152758a', task: 'Usa multiagentes para crear dos propuestas', conversationId: 'chat-a', organizationId: null } });
+  const stream = await sendMessageStream(task, [], { model: 'gemini-3.8-flash',
+    backgroundRequest: { messageId: '4bc25420-46e1-4a93-9886-faf34152758a', task, conversationId: 'chat-a', organizationId: null } });
   let text = ''; for await (const chunk of stream.stream) text += chunk;
   expect(stream.backgroundJobId).toBe('equipo-real'); expect(text).toContain('seguir conversando');
   expect(start).toHaveBeenCalledWith(expect.objectContaining({ conversationId: 'chat-a', allowResearch: true }));

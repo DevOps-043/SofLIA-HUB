@@ -55,4 +55,10 @@ describe('clasificación contextual del navegador', () => {
     expect(isVisiblePageContentRequest('Resume el siguiente texto en tres puntos')).toBe(false);
     expect(isVisiblePageContentRequest('dame un resumen de la historia de Roma')).toBe(false);
   });
+
+  it('reconoce una marca de tiempo sin interpretar la ejecución en segundo plano como video', () => {
+    expect(classifyBrowserGroundingIntent('Trabaja en segundo plano y prepara tres propuestas')).toBe('none');
+    expect(classifyBrowserGroundingIntent('Describe el segundo 30')).toBe('read-current');
+    expect(classifyBrowserGroundingIntent('Compara el minuto 2:15 con el minuto 3:00')).toBe('read-current');
+  });
 });

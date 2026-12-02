@@ -45,7 +45,7 @@ import {
   restoreSofiaSession,
   revokeSofiaSession,
 } from '../main/sofia-session';
-import { applyHubSession, getHubSessionUserId, resetHubSessionForTests, revokeHubSession } from '../main/hub-session';
+import { applyHubSession, getHubSessionUserId, onHubSessionIdentityChange, resetHubSessionForTests, revokeHubSession } from '../main/hub-session';
 
 function session(userId: string, refreshToken = 'refresh-nuevo') {
   return { user: { id: userId }, refresh_token: refreshToken, access_token: 'acceso-verificado' };
@@ -156,5 +156,27 @@ describe('sesion SOFIA del proceso main', () => {
     expect(discardHub).toHaveBeenCalledOnce();
     expect(store.save).not.toHaveBeenCalled();
     expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('avisa cuando Lia completa la vinculación o revoca la identidad efectiva', async () => {
+    const notice = vi.fn(getHubSessionUserId);
+    const unbind = onHubSessionIdentityChange(notice);
+    let finish!: (value: { data: { session: ReturnType<typeof session> }; error: null }) => void;
+    auth.setSession.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const tokens = { accessToken: 'acceso-ficticio', refreshToken: 'refresh-ficticio' };
+    const linking = applyHubSession(tokens, 'user-1');
+
+    expect(notice).not.toHaveBeenCalled();
+    finish({ data: { session: session('user-1') }, error: null });
+    expect(await linking).toBe('aplicada');
+    expect(notice).toHaveNthReturnedWith(1, 'user-1');
+    expect(await applyHubSession(tokens, 'user-1')).toBe('aplicada');
+    expect(notice).toHaveBeenCalledOnce();
+    await revokeHubSession();
+    expect(notice).toHaveNthReturnedWith(2, null);
+
+    unbind();
+    expect(await applyHubSession(tokens, 'user-1')).toBe('aplicada');
+    expect(notice).toHaveBeenCalledTimes(2);
   });
 });
