@@ -1854,20 +1854,22 @@ describe('IntegratedBrowserService', () => {
       await service.open('https://example.com/catalogo');
       service.setViewport({ x: 0, y: 0, width: 800, height: 600 });
       const contents = browserViewHarness.instances[0].webContents;
-      const entered = Promise.withResolvers<void>();
-      const frames = Promise.withResolvers<void>();
+      let started!: () => void;
+      let finish!: () => void;
+      const entered = new Promise<void>(resolve => { started = resolve; });
+      const frames = new Promise<void>(resolve => { finish = resolve; });
       Object.assign(contents, {
         executeJavaScriptInIsolatedWorld: vi.fn(() => {
-          entered.resolve();
-          return frames.promise;
+          started();
+          return frames;
         }),
       });
       const completed = vi.fn();
       const wheel = service.scrollView('down', 5).then(completed);
-      await entered.promise;
+      await entered;
       expect(contents.sendInputEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'mouseWheel', deltaY: -500 }));
       expect(completed).not.toHaveBeenCalled();
-      frames.resolve();
+      finish();
       await wheel;
       expect(completed).toHaveBeenCalledOnce();
     } finally {
