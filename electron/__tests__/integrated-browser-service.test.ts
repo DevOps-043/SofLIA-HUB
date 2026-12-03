@@ -1847,6 +1847,36 @@ describe('IntegratedBrowserService', () => {
     } finally { clock.mockRestore(); service.detachWindow(); }
   });
 
+  it('espera la actualización visual antes de confirmar el desplazamiento', async () => {
+    const service = new IntegratedBrowserService();
+    service.attachWindow(new BrowserWindow());
+    try {
+      await service.open('https://example.com/catalogo');
+      service.setViewport({ x: 0, y: 0, width: 800, height: 600 });
+      const contents = browserViewHarness.instances[0].webContents;
+      let started!: () => void;
+      let finish!: () => void;
+      const entered = new Promise<void>(resolve => { started = resolve; });
+      const frames = new Promise<void>(resolve => { finish = resolve; });
+      Object.assign(contents, {
+        executeJavaScriptInIsolatedWorld: vi.fn(() => {
+          started();
+          return frames;
+        }),
+      });
+      const completed = vi.fn();
+      const wheel = service.scrollView('down', 5).then(completed);
+      await entered;
+      expect(contents.sendInputEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'mouseWheel', deltaY: -500 }));
+      expect(completed).not.toHaveBeenCalled();
+      finish();
+      await wheel;
+      expect(completed).toHaveBeenCalledOnce();
+    } finally {
+      service.detachWindow();
+    }
+  });
+
   it('interactua por referencia del DOM y rechaza referencias vencidas', async () => {
     const service = new IntegratedBrowserService();
     service.attachWindow(new BrowserWindow());
