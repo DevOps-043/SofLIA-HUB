@@ -22,6 +22,37 @@ function fixture(downloaded = true) {
 beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); updater.quitAndInstall.mockReset(); });
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
+describe('recuperación del actualizador al reanudarse la red', () => {
+  const message = 'La conexión de red se suspendió. Reintenta cuando vuelva la conexión.';
+
+  it('publica una explicación en el evento y el estado, y la retira al consultar con éxito', async () => {
+    const { service, events } = fixture(false);
+    const notify = vi.fn();
+    service.on('error', notify);
+    updater.checkForUpdates.mockRejectedValueOnce(new Error('net::ERR_NETWORK_IO_SUSPENDED'));
+
+    expect(await service.checkForUpdates()).toMatchObject({ state: 'error', error: message });
+    expect(notify).toHaveBeenCalledExactlyOnceWith({ message });
+
+    updater.checkForUpdates.mockImplementationOnce(async () => {
+      events.emit('checking-for-update');
+      events.emit('update-not-available');
+    });
+    expect(await service.checkForUpdates()).toMatchObject({ state: 'not-available', error: null });
+  });
+
+  it('devuelve la misma explicación al fallar una descarga por IPC', async () => {
+    const { service } = fixture(false);
+    registerUpdaterHandlers(service, () => null);
+    const download = vi.mocked(ipcMain.handle).mock.calls.find(([channel]) => channel === 'updater:download-update')![1];
+    updater.downloadUpdate.mockRejectedValueOnce(Object.assign(new Error('Operación suspendida'), {
+      code: 'ERR_NETWORK_IO_SUSPENDED',
+    }));
+
+    await expect(download({} as IpcMainInvokeEvent)).resolves.toEqual({ success: false, error: message });
+  });
+});
+
 describe('instalación después del guardado', () => {
   it('no instala sin descarga o sin protección de cierre', async () => {
     const f = fixture(false);

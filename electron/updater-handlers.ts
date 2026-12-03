@@ -3,6 +3,7 @@
  */
 import { ipcMain, type BrowserWindow } from 'electron'
 import type { UpdaterService } from './updater-service'
+import { updaterErrorMessage } from './updater/error-message'
 
 export function registerUpdaterHandlers(
   updaterService: UpdaterService,
@@ -13,8 +14,8 @@ export function registerUpdaterHandlers(
     try {
       const status = await updaterService.checkForUpdates()
       return { success: true, ...status }
-    } catch (err: any) {
-      return { success: false, error: err.message }
+    } catch (err) {
+      return { success: false, error: updaterErrorMessage(err, 'No se pudieron buscar actualizaciones.') }
     }
   })
 
@@ -22,8 +23,8 @@ export function registerUpdaterHandlers(
     try {
       await updaterService.downloadUpdate()
       return { success: true }
-    } catch (err: any) {
-      return { success: false, error: err.message }
+    } catch (err) {
+      return { success: false, error: updaterErrorMessage(err, 'No se pudo descargar la actualización.') }
     }
   })
 

@@ -90,6 +90,7 @@ Pruebas del 1 y 2 de diciembre de 2026 en Windows, con Electron 44.9.3. Los resu
 
 ## Errores corregidos durante la integración
 
+- Al abrir Pulse Hub 0.9.9 instalado en Windows se vio el aviso de actualización con `net::ERR_NETWORK_IO_SUSPENDED` y el botón Reintentar. El servicio ahora explica que la red se suspendió y cuándo conviene reintentar. Dos regresiones reprodujeron el mensaje incorrecto antes del cambio. Después pasaron 34 pruebas del servicio, IPC y vistas, incluida la recuperación al consultar con éxito. La falla se observó en el cliente instalado y la recuperación se comprobó con el actualizador simulado.
 - El comando de rueda podía devolver el DOM del viewport anterior. El servicio ahora espera el fin del desplazamiento o una salida acotada y conserva las guardas de pestaña, documento, sesión y política. El build aislado de la corrección terminó con código 0. En Electron se comprobó que cambiar de pestaña durante la animación invalida el acuse de la pestaña anterior.
 - La notificación de actualización ignoraba los rechazos de descarga y reintento devueltos directamente por IPC. Ahora muestra el error aunque no llegue un evento y retira sólo sus propias suscripciones al cerrar. Las dos regresiones fallaron antes del cambio. Pasaron 32 pruebas focalizadas de renderer y main.
 - Una ejecución de la compuerta agotó la espera de la visita en una prueba del historial. La prueba aislada pasó al repetirla. Ahora la prueba espera a que abra cada gestor antes de comprobar sus datos y acciones. Pasaron las 67 pruebas del panel del navegador.

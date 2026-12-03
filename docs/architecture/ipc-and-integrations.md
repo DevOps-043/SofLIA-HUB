@@ -387,6 +387,11 @@ Errores/cancelaciones se devuelven saneados; el wrapper renderer los convierte
 en error visible. El permiso de omitir guardado sólo existe en el diálogo
 nativo: no se expone un canal de bypass ni control de `commitShutdown`.
 
+Cuando Chromium suspende la red durante una consulta o descarga, el
+actualizador traduce `ERR_NETWORK_IO_SUSPENDED` antes de publicar el estado,
+emitir el evento de error o devolver el rechazo por IPC. La notificación y
+el panel de Ajustes reciben la indicación de reintentar al recuperar la red.
+
 1. El renderer llama un wrapper de `src/services` o una API `window.*` tipada.
 2. `electron/preload/*-apis.ts` usa `safeInvoke`, `safeSend` o `safeOn`.
 3. `safe-ipc.ts` valida canal y sanitiza cada argumento.

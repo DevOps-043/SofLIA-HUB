@@ -1,5 +1,6 @@
 import type { ProgressInfo, UpdateInfo } from 'electron-updater';
 import { normalizeReleaseNotes } from './release-notes';
+import { updaterErrorMessage } from './error-message';
 import type { UpdaterEventHandlers } from './events';
 import type { UpdaterState, UpdaterStatus } from './types';
 
@@ -45,10 +46,10 @@ export class UpdaterRuntime {
     this.emit('status-changed', this.getStatus());
   }
 
-  handleError(error: Error): void {
+  handleError(error: unknown): void {
     this.state = 'error';
-    this.errorMessage = error.message;
-    this.emit('error', { message: error.message });
+    this.errorMessage = updaterErrorMessage(error, 'El servicio de actualizaciones no pudo completar la operación.');
+    this.emit('error', { message: this.errorMessage });
     this.emit('status-changed', this.getStatus());
   }
 
