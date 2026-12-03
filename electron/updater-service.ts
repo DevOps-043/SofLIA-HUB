@@ -47,7 +47,7 @@ export class UpdaterService extends EventEmitter {
   async checkForUpdates(): Promise<UpdaterStatus> {
     try {
       await autoUpdater.checkForUpdates();
-    } catch (err: any) {
+    } catch (err) {
       this.runtime.handleError(err);
     }
     return this.getStatus();

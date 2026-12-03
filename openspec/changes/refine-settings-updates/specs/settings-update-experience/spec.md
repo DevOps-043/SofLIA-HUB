@@ -15,6 +15,10 @@ La interfaz SHALL distinguir no comprobado de al día y mostrar fallos de consul
 #### Scenario: Fallo de descarga o reintento desde la notificación
 - **WHEN** main rechaza la descarga o la nueva consulta mediante la respuesta a la solicitud
 - **THEN** la notificación muestra el error y mantiene disponible Reintentar aunque main no emita un evento adicional
+#### Scenario: Red suspendida durante una actualización
+- **WHEN** la consulta o la descarga falla con `ERR_NETWORK_IO_SUSPENDED`
+- **THEN** el servicio explica en español que la red se suspendió e indica reintentar al recuperar la conexión
+- **AND** la notificación y Ajustes presentan el mismo mensaje y permiten volver a consultar
 ### Requirement: Iconografía y movimiento accesible
 Menú, ajustes y navegador SHALL compartir iconos de Proyectos con respuesta hover, foco y pulsación, respetando movimiento reducido y disabled.
 #### Scenario: Movimiento reducido
