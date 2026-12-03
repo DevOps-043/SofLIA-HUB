@@ -155,6 +155,9 @@ y acuses de supervisión conservan su actualización explícita. Escribir teclas
 ordinarias no recorre todos los frames buscando selecciones vacías; selección
 real, deselección, Ctrl/Meta+A, navegación con Shift y mouseUp siguen atendidos.
 Una lectura tardía se descarta si cambió documento, pestaña, perfil o control.
+El desplazamiento por rueda espera hasta dos cuadros o 120 ms antes de devolver
+el acuse. Así la lectura inmediata puede observar el cambio del viewport y el
+servicio revalida el contexto antes de devolver control al agente.
 
 La barra de direcciones liga cada sugerencia al texto consultado: al editar deja
 de mostrar resultados anteriores inmediatamente. Agrupa las consultas durante

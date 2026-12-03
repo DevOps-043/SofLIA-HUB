@@ -90,6 +90,10 @@ Guardar una edición SHALL actualizar el mensaje con su identidad original y des
 ### Requirement: Navegación y descargas verificables
 El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todavía esté cerrado. SHALL comprobar el estado de una descarga con el registro del navegador antes de tratarla como completa.
 
+#### Scenario: Leer después de usar la rueda del navegador
+- **WHEN** el agente desplaza la pestaña visible con la rueda
+- **THEN** main da al documento una espera acotada para actualizar la vista antes de confirmar la acción y rechaza la observación si cambió el contexto
+
 #### Scenario: Localizar texto para comprobar una versión
 - **WHEN** el agente necesita un dato puntual en el documento autorizado de la pestaña activa
 - **THEN** puede buscar una frase literal sin desplazar la página y recibe fragmentos acotados, la identidad del documento y el indicador de extracción truncada. Una búsqueda vacía indica falta de evidencia y no confirma compatibilidad

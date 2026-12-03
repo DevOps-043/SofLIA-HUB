@@ -1847,6 +1847,34 @@ describe('IntegratedBrowserService', () => {
     } finally { clock.mockRestore(); service.detachWindow(); }
   });
 
+  it('espera la actualización visual antes de confirmar el desplazamiento', async () => {
+    const service = new IntegratedBrowserService();
+    service.attachWindow(new BrowserWindow());
+    try {
+      await service.open('https://example.com/catalogo');
+      service.setViewport({ x: 0, y: 0, width: 800, height: 600 });
+      const contents = browserViewHarness.instances[0].webContents;
+      const entered = Promise.withResolvers<void>();
+      const frames = Promise.withResolvers<void>();
+      Object.assign(contents, {
+        executeJavaScriptInIsolatedWorld: vi.fn(() => {
+          entered.resolve();
+          return frames.promise;
+        }),
+      });
+      const completed = vi.fn();
+      const wheel = service.scrollView('down', 5).then(completed);
+      await entered.promise;
+      expect(contents.sendInputEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'mouseWheel', deltaY: -500 }));
+      expect(completed).not.toHaveBeenCalled();
+      frames.resolve();
+      await wheel;
+      expect(completed).toHaveBeenCalledOnce();
+    } finally {
+      service.detachWindow();
+    }
+  });
+
   it('interactua por referencia del DOM y rechaza referencias vencidas', async () => {
     const service = new IntegratedBrowserService();
     service.attachWindow(new BrowserWindow());

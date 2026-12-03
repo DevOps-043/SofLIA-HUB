@@ -84,7 +84,7 @@ import {
   WRITING_PANEL_BEACON,
   type BrowserWritingResult,
 } from './writing-panel';
-import { runInAgentWorldOn } from './agent-world';
+import { AGENT_WORLD_ID, runInAgentWorldOn } from './agent-world';
 import { IntegratedBrowserBootstrap } from './browser-bootstrap';
 import { collectIntegratedBrowserDom } from './page-observation';
 import { describeResolutionFailure, resolveBrowserElement, sendBrowserClick, type BrowserElementTarget } from './page-interaction';
@@ -2550,7 +2550,7 @@ export class IntegratedBrowserService extends EventEmitter {
     return this.auditAgentOperation('scroll', () => this.scrollViewInternal(rawDirection, rawAmount));
   }
   private async scrollViewInternal(rawDirection: unknown, rawAmount: unknown): Promise<void> {
-    const assertTarget = await this.authorizeAgentAccess('act');
+    const assertTarget = await this.authorizeAgentAccess('act', undefined, undefined, false);
     assertTarget();
     const direction = rawDirection === undefined ? 'down' : rawDirection;
     if (direction !== 'up' && direction !== 'down' && direction !== 'left' && direction !== 'right') {
@@ -2571,6 +2571,20 @@ export class IntegratedBrowserService extends EventEmitter {
       deltaY: direction === 'down' ? -delta : direction === 'up' ? delta : 0,
       canScroll: true,
     });
+    if (typeof contents.executeJavaScriptInIsolatedWorld === 'function') {
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          contents.executeJavaScriptInIsolatedWorld(AGENT_WORLD_ID, [{
+            code: 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))',
+          }]),
+          new Promise<void>(resolve => { timeout = setTimeout(resolve, WHEEL_RENDER_WAIT_MS); }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    assertTarget();
     this.noteInteraction();
   }
 
@@ -5482,6 +5496,7 @@ function removeHeader(headers: Record<string, unknown>, name: string): void {
 }
 
 const AGENT_NAVIGATION_LOAD_TIMEOUT_MS = 25_000;
+const WHEEL_RENDER_WAIT_MS = 120;
 const PERMISSION_PROMPT_TIMEOUT_MS = 120_000;
 
 /**
