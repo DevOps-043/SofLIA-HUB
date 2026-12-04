@@ -37,8 +37,25 @@ export function setConfirmationHandler(handler: ConfirmationHandler | null) {
  * las de Computer Use. Sin handler ni API disponibles la respuesta es negativa:
  * una accion irreversible nunca procede por omision.
  */
-export async function requestUserConfirmation(toolName: string, description: string): Promise<boolean> {
-  if (confirmationHandler) return (await withAvatarPermission(() => confirmationHandler!(toolName, description))) === true;
+export async function requestUserConfirmation(toolName: string, description: string, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return false;
+  const handler = confirmationHandler;
+  if (handler && !signal) return (await withAvatarPermission(() => handler(toolName, description))) === true;
+  if (handler && signal) {
+    let cancel!: () => void;
+    const cancelled = new Promise<false>(resolve => { cancel = () => resolve(false); });
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      const decision = await withAvatarPermission(
+        () => Promise.race([handler(toolName, description, { signal }), cancelled]), signal,
+      );
+      return !signal.aborted && decision === true;
+    } finally {
+      signal.removeEventListener('abort', cancel);
+    }
+  }
+  // El diálogo nativo genérico carece de cancelación desde la herramienta.
+  if (signal) return false;
   const api = window.computerUse;
   if (!api) return false;
   const result = await withAvatarPermission(() => api.confirmAction(description));

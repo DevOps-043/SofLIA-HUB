@@ -9,6 +9,7 @@ export const TURN_ACTIVITY_DETAILS = {
   dom: 'Faltó una lectura verificable de la página.',
   target: 'El elemento ya no se pudo identificar en la página.',
   interaction: 'El navegador no pudo realizar la acción en el elemento.',
+  confirmation: 'La acción quedó sin autorización.',
   'download-observation': 'El navegador no confirmó la descarga.',
   loading: 'La página seguía cargando.',
 } as const;

@@ -464,10 +464,40 @@ describe('herramientas deterministas del navegador integrado', () => {
 
     const result = JSON.parse(await executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-9' }));
 
-    expect(confirm).toHaveBeenCalledWith('click_browser_element', expect.stringContaining('Eliminar definitivamente'));
+    expect(confirm).toHaveBeenCalledWith('click_browser_element', expect.stringContaining('Eliminar definitivamente'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(api.clickElement).not.toHaveBeenCalled();
     expect(result).toMatchObject({ success: false, error: 'Acción cancelada por el usuario.' });
     setConfirmationHandler(null);
+  });
+
+  it.each(['click_browser_element', 'type_in_browser_element'])('retira la autorización de %s al vencer y descarta una aprobación tardía', async (tool) => {
+    vi.useFakeTimers();
+    const api = installBrowserApi();
+    const observed = observation();
+    observed.observation.dom.controls[0].name = 'Enviar';
+    api.getObservation.mockResolvedValueOnce(observed);
+    let reviewSignal: AbortSignal | undefined;
+    let approve!: (decision: true) => void;
+    const review = new Promise<true>(resolve => { approve = resolve; });
+    setConfirmationHandler((_tool, _description, options) => {
+      reviewSignal = options?.signal;
+      return review;
+    });
+    try {
+      const action = executeIntegratedBrowserTool(tool, { ref: 'dom-1', text: 'Consulta de prueba', submit: true });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reviewSignal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(reviewSignal?.aborted).toBe(true);
+      expect(JSON.parse(await action)).toMatchObject({ success: false, errorStage: 'confirmation', error: expect.stringMatching(/venció/) });
+      approve(true);
+      await Promise.resolve();
+      expect(api.clickElement).not.toHaveBeenCalled();
+      expect(api.typeInElement).not.toHaveBeenCalled();
+    } finally {
+      approve(true);
+      vi.useRealTimers();
+    }
   });
 
   it('IBT-009: escritura, desplazamiento y retroceso quedan fuera de Computer Use', async () => {
@@ -500,7 +530,7 @@ describe('herramientas deterministas del navegador integrado', () => {
       submit: true,
     }));
 
-    expect(confirm).toHaveBeenCalledWith('type_in_browser_element', expect.stringContaining('Resumen ejecutivo'));
+    expect(confirm).toHaveBeenCalledWith('type_in_browser_element', expect.stringContaining('Resumen ejecutivo'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(api.typeInElement).not.toHaveBeenCalled();
     expect(result).toMatchObject({ success: false, error: 'Acción cancelada por el usuario.' });
   });
