@@ -54,6 +54,12 @@ Cada operación limita el workspace al contexto activo y comprueba acceso al pro
 
 La propiedad del proyecto se registra en `created_by_user_id`; las lecturas la presentan como integrante propietario sin exigir una segunda inserción. Los colaboradores adicionales se guardan en `pm_project_members`. Tareas, hitos, documentos, miembros y referencias usan las tablas existentes; tareas siguen necesitando equipo/estados. Una operación compuesta puede dejar un efecto parcial y devuelve `uncertain/recoveryRequired`, sin compensar con borrados ni reenviar automáticamente. La importación de reuniones usa únicamente el RPC transaccional existente: si los permisos de la base no lo permiten, informa el error y no usa una clave de servicio ni cambia grants.
 
+El editor de tareas habilita el guardado al verificar el equipo y un estado utilizable. Un proyecto sin equipo indica dónde asignarlo. Si el equipo existe pero faltan las fases, la interfaz indica que deben configurarse antes de guardar.
+
+La lectura del equipo distingue el permiso de asignarlo, derivado del rol del proyecto, del permiso de crear uno, que requiere administración de la organización y un proyecto sin equipo. La asignación comprueba el acceso al equipo elegido y la revisión vigente antes de escribir.
+
+Las listas de integrantes de proyectos y equipos cargan el perfil desde la relación de `user_id` de la membresía. IRIS también relaciona la cuenta de quien invitó a esa persona, por lo que las dos consultas seleccionan explícitamente la primera relación.
+
 Los archivos nuevos permanecen en equipo/Drive/OneDrive. Las descargas históricas consultan metadatos y solicitan una URL firmada directamente a Storage, con las validaciones de contenido/destino existentes. El transporte permite únicamente la ruta de firma del bucket `project-files` en el origen IRIS configurado, conserva la autorización de IRIS y retira las cabeceras de Learning; no sigue redirecciones ni amplía las políticas del servidor. La subida heredada a Storage no se activa en esta instancia.
 
 Este cambio no modifica políticas RLS, grants ni secretos. La autorización de main cubre estos canales; no corrige los accesos heredados ni demuestra aislamiento global de la base. La [auditoría IRIS](../reports/iris-access-2026-10-22.md) conserva sus hallazgos y requiere una remediación separada. La disponibilidad del esquema y permisos desplegados se valida por respuesta de la base, sin ejecutar migraciones automáticamente.

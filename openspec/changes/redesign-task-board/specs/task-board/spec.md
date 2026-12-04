@@ -28,6 +28,7 @@ El tablero MUST representar carga, error, vacío y resultados parciales, sin inv
 #### Scenario: Proyecto sin estados configurados
 - **WHEN** no existen opciones de estado
 - **THEN** se muestra un tablero vacío de orientación y no permite guardar movimientos hacia columnas artificiales.
+- **AND** el editor deja Guardar tarea deshabilitado mientras falte un estado utilizable e indica si se necesita asignar un equipo o configurar fases.
 
 ### Requirement: Flujo completo e iconografía
 El tablero MUST representar Backlog, Pendientes, Por hacer, En curso, En revisión, Completadas y Canceladas, además de conservar los estados personalizados. Pendientes MUST distinguirse por el nombre de su estado sin crear otro valor del enum de persistencia. La navegación del proyecto y las fases MUST usar siluetas diferenciadas y adaptarse al tema.

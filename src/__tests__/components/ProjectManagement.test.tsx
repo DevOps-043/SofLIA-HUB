@@ -21,6 +21,19 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();delete (window as Window & {proje
 const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
 async function choose(label:string,value:string){fireEvent.click(screen.getByRole('combobox',{name:label}));fireEvent.click(await screen.findByRole('option',{name:value}));}
 describe('Gestión de tareas en la misma interfaz',()=>{
+ it('explica cómo habilitar las tareas de un proyecto sin equipo y desactiva el guardado', async () => {
+  bridge.getTaskOptions.mockResolvedValue(ok({ statuses: [], can_manage_statuses: false }));
+  render(<ProjectTasks {...props} hasTeam={false} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Nueva tarea' }));
+  fill('Título de la tarea', 'Borrador de auditoría');
+  expect(screen.getByText(/Asigna un equipo principal en Equipos/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveTextContent('Sin equipo asignado');
+  const save = screen.getByRole('button', { name: 'Guardar tarea' });
+  expect(save).toBeDisabled();
+  fireEvent.submit(save.closest('form')!);
+  expect(bridge.createTask).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Título de la tarea')).toHaveValue('Borrador de auditoría');
+ });
  it('abre una ventana fuera del tablero y devuelve el foco al cerrar',async()=>{
   render(<ProjectTasks {...props}/>);await screen.findByText(/Aún no hay tareas visibles/);
   const trigger=screen.getByRole('button',{name:'Nueva tarea'});trigger.focus();fireEvent.click(trigger);
@@ -98,6 +111,14 @@ describe('Hitos y documentos',()=>{
 describe('Equipos y colaboradores',()=>{
  const project={project_id:p,workspace_id:w,project_key:'QA',project_name:'Proyecto',project_status:'active',priority_level:'medium',health_status:'on_track',completion_percentage:0,updated_at:date,team_id:id};
  const teamProps={...props,project,members:{loading:false,data:[]}};
+ it('ofrece asignar un equipo sin mostrar edición ni creación cuando no corresponde', async () => {
+  bridge.getProjectTeam.mockResolvedValue(ok({ team: null, available: [], can_manage: true, can_create: false, can_assign: true }));
+  render(<ProjectTeam {...teamProps} project={{ ...project, team_id: null }} />);
+  expect(await screen.findByText(/No hay equipos disponibles para asignar/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Asignar equipo' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Editar equipo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Crear equipo' })).toBeNull();
+ });
  it('muestra el equipo real y permite seleccionar personas por nombre',async()=>{bridge.getProjectTeam.mockResolvedValue(ok({team:{team_id:id,name:'Equipo de diseño',owner_id:id},members:[],directory:[{user:{user_id:user,display_name:'Ana'}}],available:[],can_manage:true}));render(<ProjectTeam {...teamProps}/>);await screen.findByText('Equipo de diseño');await choose('Nuevo integrante','Ana');fireEvent.click(screen.getByRole('button',{name:'Añadir al equipo'}));await waitFor(()=>expect(bridge.addTeamMember).toHaveBeenCalledWith({workspaceId:w,projectId:p,teamId:id,userId:user,role:'member'}));});
  it('un equipo privado sin acceso no expone su lista ni formularios',async()=>{bridge.getProjectTeam.mockResolvedValue(ok({team:null,members:[],directory:[],restricted:true,can_manage:false}));render(<ProjectTeam {...teamProps} canManage={false}/>);await screen.findByText(/Necesitas acceso al equipo/);expect(screen.queryByRole('button',{name:'Añadir al equipo'})).toBeNull();expect(screen.queryByRole('button',{name:'Crear equipo'})).toBeNull();expect(screen.queryByRole('button',{name:'Editar equipo'})).toBeNull();});
  it('el propietario no tiene acciones para degradarse o retirarse del equipo',async()=>{bridge.getProjectTeam.mockResolvedValue(ok({team:{team_id:id,name:'Equipo',owner_id:user},members:[{member_id:id,user_id:user,role:'owner',user:{display_name:'Ana'}}],can_manage:true,directory:[]}));render(<ProjectTeam {...teamProps}/>);await screen.findByText('Propietario');expect(screen.queryByRole('button',{name:'Retirar del equipo'})).toBeNull();});

@@ -24,6 +24,9 @@ function client(host: string) {
     const body = init?.body ? JSON.parse(String(init.body)) as Row | Row[] : undefined;
     calls.push({ url, method, body });
     if (table === failTable) return Response.json({ code: failCode, message: 'mensaje sensible que no debe salir' }, { status: 403 });
+    if (['pm_project_members', 'team_members'].includes(table) && url.searchParams.get('select')?.includes('user:account_users(')) {
+      return Response.json({ code: 'PGRST201', message: 'Relación ambigua' }, { status: 300 });
+    }
     const matches = (row: Row) => [...url.searchParams].every(([field, value]) => {
       if (value.startsWith('eq.')) return String(row[field]) === value.slice(3);
       if (value === 'is.null') return row[field] == null;
@@ -69,6 +72,21 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); resetAuthStateForTests(); });
 
 describe('Proyectos mediante la base de datos directa', () => {
+  it('expone la asignación sólo a quienes administran el proyecto y conserva la restricción de crear equipos', async () => {
+    const target = { workspaceId: workspace, projectId };
+    tables.teams = [{ team_id: other, workspace_id: workspace, owner_id: actor, status: 'active', visibility: 'private' }];
+    expect(await api.getProjectTeam(target, auth)).toMatchObject({
+      success: true,
+      data: { can_assign: true, can_create: false, available: [{ team_id: other }] },
+    });
+    tables.pm_projects[0].created_by_user_id = other;
+    tables.pm_project_members = [{ project_id: projectId, user_id: actor, project_role: 'viewer', membership_status: 'active' }];
+    expect(await api.getProjectTeam(target, auth)).toMatchObject({
+      success: true,
+      data: { can_assign: false, can_create: false },
+    });
+    expect((await api.assignProjectTeam({ ...target, teamId: other }, auth)).success).toBe(false);
+  });
   function taskTeam(owner = actor) {
     tables.pm_projects[0].team_id = other;
     tables.teams = [{ team_id: other, workspace_id: workspace, owner_id: owner, status: 'active' }];
@@ -247,7 +265,16 @@ describe('Proyectos mediante la base de datos directa', () => {
   it('mantiene al creador como propietario sin depender de una segunda inserción', async () => {
     const result = await api.listMembers({ workspaceId: workspace, projectId }, auth);
     expect(result).toMatchObject({ success: true, data: [{ project_role: 'owner', user_id: actor }] });
+    expect(calls.some(call => call.url.pathname.endsWith('/pm_project_members') && call.url.searchParams.get('select')?.includes('account_users!pm_project_members_user_id_fkey('))).toBe(true);
     expect(calls.some(call => call.method === 'POST')).toBe(false);
+  });
+  it('consulta el perfil de cada integrante por la relación de usuario del equipo', async () => {
+    taskTeam();
+    tables.team_members = [{ team_id: other, user_id: actor, role: 'owner', is_active: true }];
+    expect(await api.getProjectTeam({ workspaceId: workspace, projectId }, auth)).toMatchObject({
+      success: true, data: { members: [{ user_id: actor }] },
+    });
+    expect(calls.some(call => call.url.pathname.endsWith('/team_members') && call.url.searchParams.get('select')?.includes('account_users!team_members_user_id_fkey('))).toBe(true);
   });
   it('no añade colaboradores de otro workspace', async () => {
     expect(await api.addMember({ workspaceId: workspace, projectId, userId: other, role: 'member' }, auth)).toMatchObject({ success: false, code: 'INVALID_REFERENCE' });

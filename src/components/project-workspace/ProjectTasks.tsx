@@ -61,6 +61,7 @@ const empty: Draft = {
 function ProjectTaskPanel({
   workspaceId,
   projectId,
+  hasTeam = true,
   canWrite,
   canManage = false,
   onRefresh,
@@ -68,6 +69,7 @@ function ProjectTaskPanel({
 }: {
   workspaceId: string;
   projectId: string;
+  hasTeam?: boolean;
   state: DataState<DataRecord[]>;
   canWrite: boolean;
   canManage?: boolean;
@@ -93,6 +95,7 @@ function ProjectTaskPanel({
     "issue_id",
   );
   const [options, setOptions] = useState<DataRecord>({}),
+    [optionsReady, setOptionsReady] = useState(false),
     [optionError, setOptionError] = useState(""),
     [optionRevision, setOptionRevision] = useState(0);
   const [editing, setEditing] = useState<DataRecord | null>(null),
@@ -108,6 +111,16 @@ function ProjectTaskPanel({
   const configuredStatuses = rows(options.statuses);
   const defaultStatus = configuredStatuses.find(row => row.is_default === true && row.is_closed !== true) || configuredStatuses.find(row => taskStageFor(text(row.name), text(row.status_type)) === 'todo') || configuredStatuses.find(row => row.is_closed !== true);
   const selectedStatus = draft.status_id || text(defaultStatus?.status_id) || 'stage:todo';
+  const statusOption = statusChoices.find(option => option.value === selectedStatus);
+  const canSelectStatus = hasTeam && optionsReady && statusChoices.some(option => !option.disabled);
+  const keepsExistingStatus = Boolean(editing?.issue_id && text(editing.status_id) === selectedStatus);
+  const canSaveStatus = hasTeam && optionsReady && (keepsExistingStatus || Boolean(statusOption && !statusOption.disabled));
+  const statusPlaceholder = hasTeam ? 'Selecciona un estado' : 'Sin equipo asignado';
+  const statusHint = !hasTeam
+    ? 'Asigna un equipo principal en Equipos para poder guardar tareas.'
+    : optionsReady && !canSelectStatus
+      ? 'El equipo aún no tiene estados disponibles. Un administrador del equipo debe configurar las fases.'
+      : '';
   useEffect(() => {
     let active = true;
     void projectHubApi
@@ -115,6 +128,7 @@ function ProjectTaskPanel({
       .then((result) => {
         if (active) {
           setOptions(record(result.data));
+          setOptionsReady(result.success);
           setOptionError(
             result.success
               ? ""
@@ -149,9 +163,13 @@ function ProjectTaskPanel({
     setDraft(next);
     setEditing(task);
   };
+  const reloadOptions = () => {
+    setOptionsReady(false);
+    setOptionRevision(value => value + 1);
+  };
   const refresh = () => {
     list.reload();
-    setOptionRevision(value => value + 1);
+    reloadOptions();
     onRefresh();
   };
   const newTask = (statusId?: string) => {
@@ -163,11 +181,9 @@ function ProjectTaskPanel({
     void mutation.run(() => projectHubApi.updateTask(workspaceId, projectId, text(task.issue_id), { status_id: statusId, expected_updated_at: text(task.updated_at) || undefined }), refresh);
   };
   const save = () => {
-    if (!canWrite || mutation.busy || !draft.title.trim()) return;
+    if (!canWrite || mutation.busy || !draft.title.trim() || !canSaveStatus) return;
     if (draft.started_at && draft.due_date && draft.started_at > draft.due_date) { setValidationError('La fecha de inicio debe ser anterior o igual a la fecha límite.'); return; }
     if (resourcesChanged && resources.some(item => !taskResource.safeParse(item).success)) { setValidationError('Revisa el nombre y el enlace HTTP o HTTPS de cada recurso.'); return; }
-    const statusOption = statusChoices.find(option => option.value === selectedStatus);
-    if (statusOption?.disabled) { setValidationError('Selecciona un estado disponible. Si faltan estados, pide a un administrador del equipo que los configure.'); return; }
     setValidationError('');
     const task: ProjectHubInputs["updateTask"]["updates"] = {
       label_ids: labels,
@@ -211,13 +227,14 @@ function ProjectTaskPanel({
   return (
     <div className="project-tasks-panel">
       <TaskToolbar filters={filterValues} onFilters={setFilterValues} view={view} onView={setView} options={options} count={list.state.data?.length || 0} partial={list.hasMore} loading={list.state.loading} canWrite={canWrite} busy={mutation.busy} onCreate={() => newTask()} onRefresh={() => { setEditing(null); refresh(); }} />
+      {statusHint && !editing && <p className="task-results-note">{statusHint}</p>}
       {optionError && !editing && (
         <p className="text-sm text-secondary">
           {optionError}{" "}
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setOptionRevision((value) => value + 1)}
+            onClick={reloadOptions}
           >
             Reintentar opciones
           </Button>
@@ -261,8 +278,8 @@ function ProjectTaskPanel({
             </Field>
             <TaskResources value={resources} onChange={value => { setResources(value); setResourcesChanged(true); }} disabled={!canWrite || mutation.busy} legacy={legacyResources} onOpenWeb={onOpenWeb} />
             </section><aside className="task-editor-planning" aria-label="Planificación de la tarea"><h3><ProjectGlyph name="cycles" size={17} />Planificación</h3>
-              <div className="min-w-0 text-xs text-secondary"><span>Estado</span><SelectDropdown aria-label="Estado" className="mt-1" value={selectedStatus} onChange={field('status_id')} options={statusChoices} disabled={!canWrite || mutation.busy} placeholder="Selecciona un estado" /></div>
-              {!configuredStatuses.length && options.can_manage_statuses !== true && !optionError && <p className="task-editor-hint">El equipo aún no tiene estados disponibles. Un administrador del equipo debe configurar las fases.</p>}
+              <div className="min-w-0 text-xs text-secondary"><span>Estado</span><SelectDropdown aria-label="Estado" className="mt-1" value={canSelectStatus && !statusOption?.disabled ? selectedStatus : ''} onChange={field('status_id')} options={statusChoices} disabled={!canWrite || mutation.busy || !canSelectStatus} placeholder={statusPlaceholder} /></div>
+              {statusHint && <p className="task-editor-hint">{statusHint}</p>}
               <div className="min-w-0 text-xs text-secondary"><span>Dificultad</span><SelectDropdown aria-label="Dificultad" className="mt-1" value={taskDifficultyFor(draft.estimate_points === '' ? null : Number(draft.estimate_points))} onChange={value => { const choice = taskDifficultyOptions.find(option => option.value === value); field('estimate_points')(choice?.points == null ? '' : String(choice.points)); }} options={taskDifficultyOptions.map(option => ({ value: option.value, label: option.label }))} disabled={!canWrite || mutation.busy} /><p className="mt-1 text-[11px]">Elige el esfuerzo estimado para completar la tarea.</p></div>
               <Choice
                 label="Responsable"
@@ -384,12 +401,12 @@ function ProjectTaskPanel({
             </fieldset>
               </div></details>
             </aside></div>
-            <div className="task-editor-feedback"><MutationNotice message={mutation.message} />{validationError && <p role="alert">{validationError}</p>}{optionError && <div role="alert">{optionError}<Button type="button" size="sm" variant="ghost" onClick={() => setOptionRevision(value => value + 1)}>Reintentar opciones</Button></div>}</div>
+            <div className="task-editor-feedback"><MutationNotice message={mutation.message} />{validationError && <p role="alert">{validationError}</p>}{optionError && <div role="alert">{optionError}<Button type="button" size="sm" variant="ghost" onClick={reloadOptions}>Reintentar opciones</Button></div>}</div>
             <div className="task-editor-footer">
               <span>{editing.issue_id ? 'Los cambios se guardan al confirmar.' : 'Tu siguiente paso empieza aquí.'}</span>
               <div>
               {canWrite && (
-                <Button type="submit" size="sm" disabled={mutation.busy}>
+                <Button type="submit" size="sm" disabled={mutation.busy || !canSaveStatus}>
                   Guardar tarea
                 </Button>
               )}
@@ -435,7 +452,7 @@ function ProjectTaskPanel({
       {list.state.loading ? <div role="status" className="task-board-loading"><span />Cargando tareas…</div> : <>
         {list.state.error && <div role="alert" className="task-board-notice"><p>{list.state.error}</p><Button size="sm" variant="ghost" onClick={refresh}>Reintentar tareas</Button></div>}
         {list.state.data && <>
-          {list.state.data?.length === 0 && <p className="task-results-note">Aún no hay tareas visibles con estos filtros.{Object.values(filterValues).some(Boolean) ? ' Cambia o limpia los filtros para ver más.' : canWrite ? ' Crea la primera desde cualquier columna.' : ''}</p>}
+          {list.state.data?.length === 0 && <p className="task-results-note">Aún no hay tareas visibles con estos filtros.{Object.values(filterValues).some(Boolean) ? ' Cambia o limpia los filtros para ver más.' : canWrite && canSelectStatus ? ' Crea la primera desde un estado disponible.' : ''}</p>}
           <TaskBoard tasks={list.state.data || []} statuses={rows(options.statuses)} people={userRows(options.assignees)} view={view} canWrite={canWrite} busy={mutation.busy} onOpen={edit} onCreate={newTask} onMove={moveTask} />
         </>}
         {list.hasMore && <p className="task-results-note">Mostrando las tareas cargadas. Carga más para completar este resultado.</p>}
