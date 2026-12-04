@@ -153,6 +153,8 @@ La migración agrega una operación acotada de alta, conserva el rechazo de escr
 
 La prueba con PGlite comprueba la reejecución y reversión de la migración, roles sin ámbito, aislamiento por espacio, privacidad del equipo y su lista, revisión obsoleta, repetición, fallos intermedios y persistencia del resultado. Usa las funciones de alcance de la migración de proyectos con una sesión ficticia local. La revisión de metadatos del entorno real confirmó RLS activa en ambas tablas y un esquema compatible con los campos de alta. Falta la autorización para desplegar y repetir el recorrido con la sesión real. La edición de un equipo y el mantenimiento de integrantes requieren su propia verificación de escritura.
 
+Pasaron 52 comprobaciones de PostgreSQL efímero, 69 pruebas dirigidas del cliente y 7871 pruebas en `npm run verify:pr`, con cinco omitidas. La cobertura de líneas fue del 64,81 % en 2781 fuentes productivas.
+
 ## Comprobaciones pendientes con cuenta o recursos reales
 
 | Recorrido pendiente | Recurso necesario |
