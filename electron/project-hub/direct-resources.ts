@@ -3,6 +3,7 @@ import { directData, directWrite, type DirectProjectContext, type ProjectRow } f
 import { directPage } from './direct-projects';
 import { ProjectHubError } from './session-contract';
 import { linkedDocument, milestoneFields } from '../../src/shared/project-management';
+import { isExplicitBrowserBookmark } from './browser-bookmark';
 
 const object = z.record(z.string(), z.unknown());
 export function directRecord(value: unknown): ProjectRow { return object.parse(value ?? {}); }
@@ -53,7 +54,15 @@ export async function directEvidence(context: DirectProjectContext, project: Pro
   if (method === 'POST') {
     const { projectHubEvidenceCreate } = await import('../../src/shared/project-hub');
     const input = projectHubEvidenceCreate.parse(body);
-    const evidence = await directWrite(table().insert({ workspace_id: context.workspace.id, project_id: project.project_id, evidence_type: input.type, source_system: input.source_system, external_reference: input.external_reference, version: input.version ?? 1, title: input.title, summary: input.summary, content_hash: input.content_hash, metadata: input.metadata ?? {}, created_by_user_id: context.actorId }).select('*').single(), context);
+    const evidence = await directWrite(table().insert({ workspace_id: context.workspace.id, project_id: project.project_id, evidence_type: input.type, source_system: input.source_system, external_reference: input.external_reference, version: input.version ?? 1, title: input.title, summary: input.summary, content_hash: input.content_hash, metadata: input.metadata ?? {}, created_by_user_id: context.actorId }).select('*').single(), context).catch(async (error: unknown) => {
+      const bookmark = { workspaceId: context.workspace.id, projectId: project.project_id, evidence: body };
+      if (!(error instanceof ProjectHubError) || error.code !== 'CONFLICT' || !isExplicitBrowserBookmark(bookmark)) throw error;
+      const existing = await directData(table().select('*').eq('workspace_id', context.workspace.id).eq('project_id', project.project_id)
+        .eq('evidence_type', 'link').eq('source_system', 'soflia-browser').eq('external_reference', input.external_reference).eq('version', 1).is('archived_at', null).maybeSingle(), context);
+      // La referencia admite sólo 500 caracteres. La URL completa verifica cuál de las páginas se guardó.
+      if (existing?.metadata?.saved_from !== 'browser' || existing.metadata.url !== input.metadata?.url) throw error;
+      return existing;
+    });
     const items = input.items?.length ? await directWrite(context.iris.from('pm_project_evidence_items').insert(input.items.map(({ type, ...item }) => ({ ...item, item_type: type, evidence_id: evidence.evidence_id }))).select('*'), context) : [];
     return { data: { ...evidence, pm_project_evidence_items: items } };
   }

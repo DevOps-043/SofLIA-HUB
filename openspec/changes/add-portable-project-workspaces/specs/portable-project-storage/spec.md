@@ -111,6 +111,11 @@ El sistema SHALL reutilizar el patrón de Sidebar del Hub con margen exterior, b
 ### Requirement: Navegador dentro del contexto del proyecto
 El sistema SHALL abrir o reutilizar el navegador integrado desde el icono lateral conservando el contexto de proyecto, las conversaciones autorizadas y el regreso al panel. SHALL NOT crear ventanas o pestañas por entrar a este apartado ni guardar automáticamente las páginas visitadas como recursos compartidos.
 
+#### Scenario: Guardar de nuevo una página ya registrada
+- **WHEN** el usuario guarda un marcador y la inserción encuentra una referencia duplicada
+- **THEN** el servicio confirma el guardado si verifica un enlace activo con la misma URL completa y el mismo origen en ese proyecto
+- **AND** conserva el registro anterior y devuelve el conflicto si la coincidencia se limita a la referencia truncada
+
 #### Scenario: Abrir navegador y crear conversación
 - **WHEN** el usuario entra al navegador del proyecto y pulsa Nuevo chat
 - **THEN** la conversación se crea dentro de ese proyecto y volver restaura el contexto anterior del panel sin cambiar de proyecto
