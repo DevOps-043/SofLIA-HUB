@@ -147,6 +147,14 @@ Para repetir las sondas del navegador compilado, ejecuta `npm run app:smoke:buil
 - Antes de habilitar el alta en el Hub, la ruta de escritura debe validar la identidad de Learning en IRIS, la administración del espacio y del proyecto y la revisión vigente. La creación, el ingreso del propietario, los estados iniciales y la asignación deben completarse en una sola transacción. La lectura debe comprobar la visibilidad de los equipos privados y sus integrantes. Las pruebas deben cubrir solicitudes sin sesión, roles insuficientes, equipos de otra organización, edición concurrente y ejecución repetida después de una respuesta incierta.
 - La inspección también encontró permisos de lectura y escritura para `anon` y `authenticated` con RLS desactivada en `task_issues`, `task_statuses` y `pm_milestones`. El hallazgo procede del catálogo, sin leer filas de negocio. Revisar el aislamiento de estas tablas con sus consumidores antes de habilitar el recorrido completo de tareas. La auditoría no modificó políticas, permisos ni datos de IRIS.
 
+### Corrección preparada para el alta
+
+La migración agrega una operación acotada de alta, conserva el rechazo de escrituras directas a equipos y aplica políticas de lectura para equipos e integrantes activos. La nueva petición manda la revisión y los datos del equipo. El actor y el rol nacen del verificador de Learning en IRIS. Un conflicto exige actualizar el proyecto antes de repetir. La autorización en la aplicación precede a la petición y mantiene el mismo canal IPC. [Migración y orden de despliegue](../../../../docs/architecture/project-hub-unified.md)
+
+La prueba con PGlite comprueba la reejecución y reversión de la migración, roles sin ámbito, aislamiento por espacio, privacidad del equipo y su lista, revisión obsoleta, repetición, fallos intermedios y persistencia del resultado. Usa las funciones de alcance de la migración de proyectos con una sesión ficticia local. La revisión de metadatos del entorno real confirmó RLS activa en ambas tablas y un esquema compatible con los campos de alta. Falta la autorización para desplegar y repetir el recorrido con la sesión real. La edición de un equipo y el mantenimiento de integrantes requieren su propia verificación de escritura.
+
+Pasaron 52 comprobaciones de PostgreSQL efímero, 69 pruebas dirigidas del cliente y 7871 pruebas en `npm run verify:pr`, con cinco omitidas. La cobertura de líneas fue del 64,81 % en 2781 fuentes productivas.
+
 ## Comprobaciones pendientes con cuenta o recursos reales
 
 | Recorrido pendiente | Recurso necesario |

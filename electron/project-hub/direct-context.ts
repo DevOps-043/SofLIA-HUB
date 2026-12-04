@@ -50,6 +50,7 @@ export async function directData<T>(operation: PromiseLike<{ data: T; error: { c
   await context.check(); const result = await operation; await context.check();
   if (result.error) {
     if (result.error.code === '23505') throw new ProjectHubError('CONFLICT', 'Ya existe un registro con esos datos. Actualiza antes de repetir.');
+    if (result.error.code === 'PT409') throw new ProjectHubError('CONFLICT', 'El proyecto cambió o ya tiene equipo o tareas. Actualiza antes de repetir.');
     if (result.error.code === 'PT401') throw new ProjectHubError('NOT_AUTHENTICATED', 'Inicia sesión en Learning para acceder a los proyectos.');
     if (result.error.code === 'PT403') throw new ProjectHubError('WORKSPACE_FORBIDDEN', 'No tienes una membresía activa en esta organización.');
     if (result.error.code === 'PT503') throw new ProjectHubError('DATABASE_UNAVAILABLE', 'No se pudo comprobar el acceso al proyecto. Inténtalo de nuevo.');
