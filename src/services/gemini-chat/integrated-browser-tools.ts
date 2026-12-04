@@ -20,6 +20,7 @@ import type {
 const MAX_DOM_RESULT_CHARS = 15_000;
 const MAX_COMPACT_CONTROLS_CHARS = 9_000;
 const ACTION_NAVIGATION_WAIT_MS = 6_000;
+const BROWSER_CONFIRMATION_WAIT_MS = 25_000;
 const LINK_OBSERVATION_GRACE_MS = 250;
 const MAX_DOCUMENT_CHUNK = 16_000;
 const MAX_DOCUMENT_QUERY_CHARS = 120;
@@ -165,7 +166,7 @@ export async function executeIntegratedBrowserTool(
     if (args.option !== undefined && (!option || args.wait_for_download === true)) {
       return failure('Seleccionar requiere una opción exacta y se realiza por separado de la descarga.', 'interaction');
     }
-    const review = await reviewBrowserClick(ref, args.reason, option);
+    const review = await reviewBrowserClick(ref, args.reason, option, signal);
     if ('error' in review) return review.error;
     let previousDownloads: ReadonlySet<string> | undefined;
     if (args.wait_for_download === true) {
@@ -200,11 +201,12 @@ export async function executeIntegratedBrowserTool(
     const submit = args.submit === true;
     const requireFullAccess = submit && await isFullComputerAccess();
     if (submit && !requireFullAccess) {
-      const confirmed = await requestUserConfirmation(
+      const reviewError = await confirmBrowserInteraction(
         'type_in_browser_element',
         `Escribir y enviar contenido mediante Enter en el navegador integrado.\nContenido: ${args.text.slice(0, 500)}`,
+        signal,
       );
-      if (!confirmed) return failure('Acción cancelada por el usuario.');
+      if (reviewError) return reviewError;
     }
     signal?.throwIfAborted();
     const result = requireFullAccess
@@ -353,7 +355,7 @@ async function requireVisibleBrowser(action: string): Promise<string | null> {
   return null;
 }
 
-async function reviewBrowserClick(ref: string, reason: unknown, option?: string): Promise<{ error: string } | (BrowserClickNavigation & { requireFullAccess: boolean })> {
+async function reviewBrowserClick(ref: string, reason: unknown, option?: string, signal?: AbortSignal): Promise<{ error: string } | (BrowserClickNavigation & { requireFullAccess: boolean })> {
   const cached = await integratedBrowserService.getDomObservation(false);
   if (!cached.success) return { error: failure(describeDomError(cached), 'dom') };
   const observation = cached.observation ? cached : await integratedBrowserService.getDomObservation();
@@ -369,11 +371,34 @@ async function reviewBrowserClick(ref: string, reason: unknown, option?: string)
   if (await isFullComputerAccess()) return { requireFullAccess: true, sourcePage, tabId, href: '' };
 
   const motive = typeof reason === 'string' && reason.trim() ? `\nMotivo: ${reason.trim().slice(0, 200)}` : '';
-  const confirmed = await requestUserConfirmation(
+  const reviewError = await confirmBrowserInteraction(
     'click_browser_element',
-    `Hacer clic en un control con efecto irreversible dentro del navegador integrado.\nControl: ${label.slice(0, 160)}${motive}`,
+    `Hacer clic en un control que podría producir un cambio o enviar información.\nControl: ${label.slice(0, 160)}${motive}`,
+    signal,
   );
-  return confirmed ? { requireFullAccess: false, sourcePage, tabId, href: '' } : { error: failure('Acción cancelada por el usuario.') };
+  return reviewError ? { error: reviewError } : { requireFullAccess: false, sourcePage, tabId, href: '' };
+}
+
+async function confirmBrowserInteraction(tool: string, description: string, signal?: AbortSignal): Promise<string | undefined> {
+  signal?.throwIfAborted();
+  const expiration = new AbortController();
+  const reviewSignal = signal ? AbortSignal.any([signal, expiration.signal]) : expiration.signal;
+  const timer = setTimeout(() => expiration.abort(), BROWSER_CONFIRMATION_WAIT_MS);
+  try {
+    const confirmed = await requestUserConfirmation(tool, description, reviewSignal);
+    signal?.throwIfAborted();
+    if (confirmed) return undefined;
+    return JSON.stringify({
+      success: false,
+      errorStage: 'confirmation',
+      error: expiration.signal.aborted
+        ? 'La espera de autorización venció antes de realizar la acción.'
+        : 'Acción cancelada por el usuario.',
+      instruction: 'Aclara que la acción quedó sin autorización. No repitas la solicitud ni intentes esa misma acción por otra vía durante este turno.',
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function readRef(value: unknown): string | null {

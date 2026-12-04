@@ -90,6 +90,11 @@ Guardar una edición SHALL actualizar el mensaje con su identidad original y des
 ### Requirement: Navegación y descargas verificables
 El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todavía esté cerrado. SHALL comprobar el estado de una descarga con el registro del navegador antes de tratarla como completa.
 
+#### Scenario: Vence la confirmación de una interacción
+- **WHEN** expira o se cancela la espera de confirmación para un clic o envío en el navegador
+- **THEN** la interfaz retira la revisión y una decisión tardía no ejecuta la interacción
+- **AND** el vencimiento se comunica como falta de autorización antes de realizar la acción
+
 #### Scenario: Leer después de usar la rueda del navegador
 - **WHEN** el agente desplaza la pestaña visible con la rueda
 - **THEN** main da al documento una espera acotada para actualizar la vista antes de confirmar la acción y rechaza la observación si cambió el contexto
