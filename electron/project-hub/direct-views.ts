@@ -25,7 +25,7 @@ export async function directTeamView(context: DirectProjectContext, project: Pro
   const admin = ['owner', 'admin'].includes(context.role);
   const visible = (teams ?? []).filter(row => admin || row.visibility !== 'private' || row.owner_id === context.actorId || ownTeams?.some(member => member.team_id === row.team_id));
   const team = visible.find(row => row.team_id === project.team_id) ?? null;
-  const members = team ? await directData(context.iris.from('team_members').select('*,user:account_users(user_id,display_name,email,avatar_url)').eq('team_id', team.team_id).eq('is_active', true).limit(1001), context) : [];
+  const members = team ? await directData(context.iris.from('team_members').select('*,user:account_users!team_members_user_id_fkey(user_id,display_name,email,avatar_url)').eq('team_id', team.team_id).eq('is_active', true).limit(1001), context) : [];
   const manager = admin || team?.owner_id === context.actorId || ownTeams?.some(row => row.team_id === team?.team_id && ['owner', 'admin'].includes(row.role)) === true;
   const canAssign = ['owner', 'admin'].includes(String(project.role));
   const directory = canAssign ? await directData(context.iris.from('workspace_members').select('user_id,user:account_users(user_id,display_name,email,avatar_url)').eq('workspace_id', context.workspace.id).eq('is_active', true).limit(1001), context) : [];
@@ -73,7 +73,7 @@ export async function directReadCollection(context: DirectProjectContext, projec
     return directPage(query, context, params, 'title');
   }
   if (collection === 'members') {
-    const page = await directPage(context.iris.from('pm_project_members').select('*,user:account_users(user_id,display_name,email,avatar_url)').eq('project_id', projectId).eq('membership_status', 'active').order('joined_at').order('member_id'), context, params);
+    const page = await directPage(context.iris.from('pm_project_members').select('*,user:account_users!pm_project_members_user_id_fkey(user_id,display_name,email,avatar_url)').eq('project_id', projectId).eq('membership_status', 'active').order('joined_at').order('member_id'), context, params);
     const project = await directData(context.iris.from('pm_projects').select('created_by_user_id,created_at').eq('workspace_id', context.workspace.id).eq('project_id', projectId).single(), context);
     if (!project) throw new ProjectHubError('NOT_FOUND', 'El proyecto ya no está disponible.');
     if (!params.get('cursor') && !page.data.some(row => row.user_id === project.created_by_user_id)) {
