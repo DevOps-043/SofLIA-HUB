@@ -289,9 +289,9 @@ export function ProjectTeam({
                   </Button>
                 </div>
                 <p className="text-xs text-secondary">
-                  Los cambios del equipo se reflejan en todos los proyectos que
-                  lo utilizan. Al crear un equipo, después podrás asignarlo
-                  aquí.
+                  {creating
+                    ? "El equipo nuevo quedará asignado a este proyecto."
+                    : "Los cambios se reflejan en todos los proyectos que usan este equipo."}
                 </p>
               </form>
             </Card>

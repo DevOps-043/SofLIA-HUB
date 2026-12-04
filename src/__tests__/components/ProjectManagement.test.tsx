@@ -21,6 +21,19 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();delete (window as Window & {proje
 const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
 async function choose(label:string,value:string){fireEvent.click(screen.getByRole('combobox',{name:label}));fireEvent.click(await screen.findByRole('option',{name:value}));}
 describe('Gestión de tareas en la misma interfaz',()=>{
+ it('explica cómo habilitar las tareas de un proyecto sin equipo y desactiva el guardado', async () => {
+  bridge.getTaskOptions.mockResolvedValue(ok({ statuses: [], can_manage_statuses: false }));
+  render(<ProjectTasks {...props} hasTeam={false} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Nueva tarea' }));
+  fill('Título de la tarea', 'Borrador de auditoría');
+  expect(screen.getByText(/Asigna un equipo principal en Equipos/)).toBeVisible();
+  expect(screen.getByRole('combobox', { name: 'Estado' })).toHaveTextContent('Sin equipo asignado');
+  const save = screen.getByRole('button', { name: 'Guardar tarea' });
+  expect(save).toBeDisabled();
+  fireEvent.submit(save.closest('form')!);
+  expect(bridge.createTask).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('Título de la tarea')).toHaveValue('Borrador de auditoría');
+ });
  it('abre una ventana fuera del tablero y devuelve el foco al cerrar',async()=>{
   render(<ProjectTasks {...props}/>);await screen.findByText(/Aún no hay tareas visibles/);
   const trigger=screen.getByRole('button',{name:'Nueva tarea'});trigger.focus();fireEvent.click(trigger);

@@ -27,8 +27,16 @@ export async function directTeamView(context: DirectProjectContext, project: Pro
   const team = visible.find(row => row.team_id === project.team_id) ?? null;
   const members = team ? await directData(context.iris.from('team_members').select('*,user:account_users(user_id,display_name,email,avatar_url)').eq('team_id', team.team_id).eq('is_active', true).limit(1001), context) : [];
   const manager = admin || team?.owner_id === context.actorId || ownTeams?.some(row => row.team_id === team?.team_id && ['owner', 'admin'].includes(row.role)) === true;
-  const directory = ['owner', 'admin'].includes(String(project.role)) ? await directData(context.iris.from('workspace_members').select('user_id,user:account_users(user_id,display_name,email,avatar_url)').eq('workspace_id', context.workspace.id).eq('is_active', true).limit(1001), context) : [];
-  return { data: { team, members: (members ?? []).slice(0, 1000), available: visible, directory: (directory ?? []).slice(0, 1000), restricted: !!project.team_id && !team, workspace_role: context.role, can_manage: manager, can_create: admin, partial: (members?.length ?? 0) > 1000 || (directory?.length ?? 0) > 1000 } };
+  const canAssign = ['owner', 'admin'].includes(String(project.role));
+  const directory = canAssign ? await directData(context.iris.from('workspace_members').select('user_id,user:account_users(user_id,display_name,email,avatar_url)').eq('workspace_id', context.workspace.id).eq('is_active', true).limit(1001), context) : [];
+  return {
+    data: {
+      team, members: (members ?? []).slice(0, 1000), available: visible, directory: (directory ?? []).slice(0, 1000),
+      restricted: !!project.team_id && !team, workspace_role: context.role, can_manage: manager,
+      can_assign: canAssign, can_create: canAssign && admin && !project.team_id,
+      partial: (members?.length ?? 0) > 1000 || (directory?.length ?? 0) > 1000,
+    },
+  };
 }
 export async function directAnalytics(context: DirectProjectContext, projectId: string) {
   const tasks = await directData(context.iris.from('task_issues').select('issue_id,due_date,assignee_id,task_statuses(status_type,is_closed),task_priorities(level)').eq('project_id', projectId).is('archived_at', null).limit(5001), context) as ProjectRow[] | null;

@@ -69,6 +69,21 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); resetAuthStateForTests(); });
 
 describe('Proyectos mediante la base de datos directa', () => {
+  it('expone la asignación sólo a quienes administran el proyecto y conserva la restricción de crear equipos', async () => {
+    const target = { workspaceId: workspace, projectId };
+    tables.teams = [{ team_id: other, workspace_id: workspace, owner_id: actor, status: 'active', visibility: 'private' }];
+    expect(await api.getProjectTeam(target, auth)).toMatchObject({
+      success: true,
+      data: { can_assign: true, can_create: false, available: [{ team_id: other }] },
+    });
+    tables.pm_projects[0].created_by_user_id = other;
+    tables.pm_project_members = [{ project_id: projectId, user_id: actor, project_role: 'viewer', membership_status: 'active' }];
+    expect(await api.getProjectTeam(target, auth)).toMatchObject({
+      success: true,
+      data: { can_assign: false, can_create: false },
+    });
+    expect((await api.assignProjectTeam({ ...target, teamId: other }, auth)).success).toBe(false);
+  });
   function taskTeam(owner = actor) {
     tables.pm_projects[0].team_id = other;
     tables.teams = [{ team_id: other, workspace_id: workspace, owner_id: owner, status: 'active' }];

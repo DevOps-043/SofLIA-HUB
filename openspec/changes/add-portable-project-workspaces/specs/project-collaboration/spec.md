@@ -103,6 +103,11 @@ El sistema SHALL asociar desde la creación todas las conversaciones iniciadas d
 ### Requirement: Gestión funcional con contratos reales de Project Hub
 El panel SHALL gestionar tareas, documentos, hitos y el equipo principal usando las tablas verificadas de IRIS. Asignar un equipo SHALL NOT conceder por sí solo acceso a proyectos, archivos ni chats.
 
+#### Scenario: Acciones de equipo disponibles según los permisos del proyecto
+- **WHEN** la interfaz consulta el equipo principal del proyecto
+- **THEN** el servicio informa si el rol del proyecto permite asignarlo y si la organización permite crearlo para un proyecto sin equipo
+- **AND** las escrituras vuelven a validar el rol, la revisión y el acceso al equipo elegido
+
 #### Scenario: Editar una tarea completa
 - **WHEN** un colaborador con escritura guarda estado, prioridad, responsable, vencimiento, estimación, ciclo, subtarea o etiquetas
 - **THEN** se comprueban workspace, proyecto, equipo y revisión; tarea e historial se guardan en una transacción rechazando referencias ajenas y ciclos

@@ -132,6 +132,7 @@ function ProjectDashboard(props: Props) {
           <ProjectTasks
             workspaceId={props.workspaceId}
             projectId={props.projectId}
+            hasTeam={Boolean(project.team_id)}
             onOpenWeb={props.onOpenWeb}
             state={data.tasks}
             canWrite={write}
