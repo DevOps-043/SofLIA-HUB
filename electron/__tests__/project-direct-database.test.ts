@@ -24,6 +24,7 @@ function client(host: string) {
     const body = init?.body ? JSON.parse(String(init.body)) as Row | Row[] : undefined;
     calls.push({ url, method, body });
     if (table === failTable) return Response.json({ code: failCode, message: 'mensaje sensible que no debe salir' }, { status: 403 });
+    if (table === 'hub_create_project_team_v1') return Response.json({ team_id: other, name: (body as Row).p_name });
     if (['pm_project_members', 'team_members'].includes(table) && url.searchParams.get('select')?.includes('user:account_users(')) {
       return Response.json({ code: 'PGRST201', message: 'Relación ambigua' }, { status: 300 });
     }
@@ -72,6 +73,29 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); resetAuthStateForTests(); });
 
 describe('Proyectos mediante la base de datos directa', () => {
+  it('crea y asigna un equipo con una sola petición y deja que IRIS derive la identidad', async () => {
+    tables.organization_users[0].role = 'admin';
+    const request = { workspaceId: workspace, projectId, team: { name: 'Equipo privado' } };
+    expect(await api.createProjectTeam(request, auth)).toMatchObject({ success: true, data: { team_id: other } });
+    const writes = calls.filter(call => call.method !== 'GET');
+    expect(writes.map(call => [call.method, call.url.pathname, call.body])).toEqual([
+      ['POST', '/rest/v1/rpc/hub_create_project_team_v1', {
+        p_workspace: workspace, p_project: projectId, p_revision: '2026-10-24T12:00:00Z',
+        p_name: 'Equipo privado', p_description: null, p_visibility: 'private',
+      }],
+    ]);
+  });
+
+  it('distingue un conflicto confirmado al crear el equipo de una escritura incierta', async () => {
+    tables.organization_users[0].role = 'admin';
+    failTable = 'hub_create_project_team_v1';
+    failCode = 'PT409';
+    const result = await api.createProjectTeam({ workspaceId: workspace, projectId, team: { name: 'Equipo privado' } }, auth);
+    expect(result).toMatchObject({ success: false, code: 'CONFLICT' });
+    expect(result.uncertain).toBeUndefined();
+    expect(calls.filter(call => call.method !== 'GET')).toHaveLength(1);
+  });
+
   it('expone la asignación sólo a quienes administran el proyecto y conserva la restricción de crear equipos', async () => {
     const target = { workspaceId: workspace, projectId };
     tables.teams = [{ team_id: other, workspace_id: workspace, owner_id: actor, status: 'active', visibility: 'private' }];

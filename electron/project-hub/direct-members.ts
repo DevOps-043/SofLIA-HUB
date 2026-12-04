@@ -45,9 +45,15 @@ export async function directTeamMutation(context: DirectProjectContext, project:
     const { teamFields } = await import('../../src/shared/project-management');
     const input = teamFields.parse(body.team);
     if (project.team_id) throw new ProjectHubError('CONFLICT', 'El proyecto ya tiene equipo. Actualiza su configuración antes de crear otro.');
-    const team = await directWrite(iris.from('teams').insert({ ...input, slug: `equipo-${crypto.randomUUID()}`, workspace_id: context.workspace.id, owner_id: context.actorId, status: 'active' }).select('*').single(), context);
-    await directWrite(iris.from('pm_projects').update({ team_id: team.team_id, updated_at: new Date().toISOString() }).eq('workspace_id', context.workspace.id).eq('project_id', project.project_id).eq('updated_at', project.updated_at).select('project_id').single(), context);
-    return { data: team };
+    const team = await directWrite(iris.rpc('hub_create_project_team_v1', {
+      p_workspace: context.workspace.id,
+      p_project: project.project_id,
+      p_revision: project.updated_at,
+      p_name: input.name,
+      p_description: input.description ?? null,
+      p_visibility: input.visibility ?? 'private',
+    }), context);
+    return { data: z.object({ team_id: z.string().uuid() }).passthrough().parse(team) };
   }
   if (teamId !== project.team_id) throw new ProjectHubError('INVALID_REFERENCE', 'El equipo no está asignado al proyecto.');
   const team = await directData(iris.from('teams').select('team_id,owner_id,max_members,updated_at').eq('workspace_id', context.workspace.id).eq('team_id', teamId).eq('status', 'active').maybeSingle(), context);

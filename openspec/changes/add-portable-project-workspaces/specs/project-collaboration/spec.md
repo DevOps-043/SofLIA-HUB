@@ -124,6 +124,12 @@ El panel SHALL gestionar tareas, documentos, hitos y el equipo principal usando 
 - **WHEN** un administrador autorizado crea un equipo o modifica integrantes
 - **THEN** se aplican permisos propios del equipo/workspace, el equipo nace con propietario y estados en una transacción, y estos formularios no retiran ni degradan al propietario
 
+#### Scenario: Crear el equipo principal con la sesión de Learning
+- **WHEN** un administrador de la organización confirma el alta para un proyecto sin equipo
+- **THEN** IRIS obtiene la identidad y el rol de la sesión verificada y guarda el equipo, su propietario, los estados iniciales y la asignación en una sola transacción
+- **AND** una revisión obsoleta, un proyecto ajeno o un fallo al guardar cualquier parte revierte el alta completa
+- **AND** la sesión de otro espacio o sin acceso a un equipo privado no puede leer el equipo ni su lista de integrantes
+
 #### Scenario: Escritura o revisión incierta
 - **WHEN** no se puede verificar el resultado o la revisión cambió
 - **THEN** se conserva el error y se exige consultar el estado antes de repetir, sin duplicar operaciones automáticamente ni mezclar respuestas de otro proyecto

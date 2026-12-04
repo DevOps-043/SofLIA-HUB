@@ -10,6 +10,9 @@ const { PGlite } = runtime('@electric-sql/pglite');
 const db = new PGlite();
 const migration=await readFile(resolve('database/iris/migrations/20261023-project-management.sql'),'utf8');
 const rollback=await readFile(resolve('database/iris/migrations/20261023-project-management.rollback.sql'),'utf8');
+const projectRls=await readFile(resolve('database/iris/migrations/20261025003232_hub_project_storage_rls.sql'),'utf8');
+const teamCreation=await readFile(resolve('database/iris/migrations/20261204203000_hub_project_team_creation.sql'),'utf8');
+const teamRollback=await readFile(resolve('database/iris/migrations/20261204203000_hub_project_team_creation.rollback.sql'),'utf8');
 let checks=0;
 const check=(condition,message)=>{assert.ok(condition,message);checks++;};
 const deny=async(fn,marker)=>{await assert.rejects(fn,error=>error.message.includes(marker));checks++;};
@@ -82,5 +85,57 @@ try{
  await db.exec('SET ROLE anon');await deny(()=>rpc('hub_create_team_v1',[w,actor,'Bloqueado',null,'private']),'permission denied');await db.exec('RESET ROLE');
  await db.exec(rollback);await db.exec(rollback);checks++;
  check((await db.query('SELECT count(*)::int AS n FROM task_issues')).rows[0].n===beforeTasks,'Rollback de migración conserva datos');
+
+ // Se instala el mismo núcleo de autorización de IRIS. El fixture sustituye
+ // sólo la verificación HTTP de Learning por un ámbito sintético y local.
+ await db.exec(`
+   CREATE SCHEMA hub_private;
+   CREATE TABLE account_users(user_id uuid PRIMARY KEY,sofia_user_id uuid,account_status text DEFAULT 'active');
+   CREATE TABLE workspaces(workspace_id uuid PRIMARY KEY,sofia_org_id uuid,is_active boolean DEFAULT true);
+   ALTER TABLE pm_projects ADD COLUMN created_by_user_id uuid, ADD COLUMN archived_at timestamptz;
+   ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
+   ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
+   GRANT USAGE ON SCHEMA hub_private TO anon, authenticated;
+   GRANT SELECT, INSERT ON teams, team_members TO anon, authenticated;
+   ${projectRls.slice(projectRls.indexOf('CREATE OR REPLACE FUNCTION hub_private.scope_v1()'), projectRls.indexOf('-- El único punto'))}
+   ${projectRls.slice(projectRls.indexOf('CREATE OR REPLACE FUNCTION hub_private.actor_v1()'), projectRls.indexOf('CREATE OR REPLACE FUNCTION hub_private.workspace_user_v1('))}
+ `);
+ const organization=id(), foreignOrganization=id(), unassigned=id(), foreignProject=id();
+ await db.query('INSERT INTO account_users(user_id) VALUES ($1),($2),($3)',[actor,user,outsider]);
+ await db.query('INSERT INTO workspaces(workspace_id,sofia_org_id) VALUES ($1,$2),($3,$4)',[w,organization,otherWorkspace,foreignOrganization]);
+ const revision='2026-12-04T12:00:00Z';
+ await db.query('INSERT INTO pm_projects(project_id,workspace_id,created_by_user_id,updated_at) VALUES ($1,$2,$3,$4),($5,$6,$7,$4)',[unassigned,w,actor,revision,foreignProject,otherWorkspace,outsider]);
+ await db.exec(teamCreation); await db.exec(teamCreation); checks++;
+ const scope=(userId,role,organizationId=organization)=>db.query("SELECT set_config('soflia.verified_scope',$1,false)",[JSON.stringify({user_id:userId,role,organization_id:organizationId})]);
+ const createTeam=(project=unassigned,workspace=w,expected=revision)=>rpc('hub_create_project_team_v1',[workspace,project,expected,'Equipo verificado',null,'private']);
+ const countRows=async(sql,params=[])=> (await db.query(sql,params)).rows[0].n;
+ const teamCount=()=>countRows('SELECT count(*)::int AS n FROM teams');
+ const initialTeams=await teamCount();
+ await db.exec('SET ROLE anon');
+ await deny(()=>createTeam(),'insufficient_privilege');
+ check(await teamCount()===0,'Sin ámbito verificado no se pueden leer equipos');
+ await scope(user,'member'); await deny(()=>createTeam(),'insufficient_privilege');
+ await scope(outsider,'admin',foreignOrganization); await deny(()=>createTeam(),'insufficient_privilege');
+ await scope(actor,'admin'); await deny(()=>createTeam(foreignProject),'insufficient_privilege');
+ await deny(()=>createTeam(unassigned,w,'2026-12-03T12:00:00Z'),'El proyecto cambió');
+ await deny(()=>db.query("INSERT INTO public.teams(workspace_id,owner_id,name,slug,visibility) VALUES ($1,$2,'Directo','directo','private')",[w,actor]),'row-level security');
+ await db.exec("SET qa.fail_status='yes'"); await deny(()=>createTeam(),'QA_FAIL');
+ await db.exec('RESET ROLE');
+ check(await teamCount()===initialTeams,'El fallo de un estado revierte todo el equipo');
+ check(await countRows('SELECT count(*)::int AS n FROM pm_projects WHERE project_id=$1 AND team_id IS NULL',[unassigned])===1,'El fallo conserva el proyecto sin equipo');
+ await db.exec("SET qa.fail_status='no'; SET ROLE anon");
+ const linked=await createTeam();
+ check(await countRows('SELECT count(*)::int AS n FROM teams WHERE team_id=$1',[linked.team_id])===1,'El administrador puede reabrir su equipo');
+ check(await countRows("SELECT count(*)::int AS n FROM team_members WHERE team_id=$1 AND role='owner'",[linked.team_id])===1,'Se puede consultar el propietario del equipo');
+ await deny(()=>createTeam(),'El proyecto cambió');
+ await scope(user,'member');
+ check(await countRows('SELECT count(*)::int AS n FROM teams WHERE team_id=$1',[linked.team_id])===0,'El equipo privado queda oculto a un usuario ajeno');
+ check(await countRows('SELECT count(*)::int AS n FROM team_members WHERE team_id=$1',[linked.team_id])===0,'El roster privado queda oculto a un usuario ajeno');
+ await db.exec('RESET ROLE');
+ check(await teamCount()===initialTeams+1,'El reintento no duplica el equipo');
+ check(await countRows('SELECT count(*)::int AS n FROM task_statuses WHERE team_id=$1 AND is_default',[linked.team_id])===1,'Se creó el estado de tarea predeterminado');
+ check(await countRows('SELECT count(*)::int AS n FROM pm_projects WHERE project_id=$1 AND team_id=$2',[unassigned,linked.team_id])===1,'El equipo quedó asignado en la misma transacción');
+ await db.exec(teamRollback); await db.exec(teamRollback); checks++;
+ check(await teamCount()===initialTeams+1,'El rollback de la migración conserva lo guardado');
  console.log('PostgreSQL efímero: '+checks+' comprobaciones correctas; migración, reejecución, rollback, permisos, integridad y revisiones.');
 }finally{await db.close();}
