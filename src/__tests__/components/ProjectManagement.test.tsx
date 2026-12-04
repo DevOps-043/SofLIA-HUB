@@ -111,6 +111,14 @@ describe('Hitos y documentos',()=>{
 describe('Equipos y colaboradores',()=>{
  const project={project_id:p,workspace_id:w,project_key:'QA',project_name:'Proyecto',project_status:'active',priority_level:'medium',health_status:'on_track',completion_percentage:0,updated_at:date,team_id:id};
  const teamProps={...props,project,members:{loading:false,data:[]}};
+ it('ofrece asignar un equipo sin mostrar edición ni creación cuando no corresponde', async () => {
+  bridge.getProjectTeam.mockResolvedValue(ok({ team: null, available: [], can_manage: true, can_create: false, can_assign: true }));
+  render(<ProjectTeam {...teamProps} project={{ ...project, team_id: null }} />);
+  expect(await screen.findByText(/No hay equipos disponibles para asignar/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Asignar equipo' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Editar equipo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Crear equipo' })).toBeNull();
+ });
  it('muestra el equipo real y permite seleccionar personas por nombre',async()=>{bridge.getProjectTeam.mockResolvedValue(ok({team:{team_id:id,name:'Equipo de diseño',owner_id:id},members:[],directory:[{user:{user_id:user,display_name:'Ana'}}],available:[],can_manage:true}));render(<ProjectTeam {...teamProps}/>);await screen.findByText('Equipo de diseño');await choose('Nuevo integrante','Ana');fireEvent.click(screen.getByRole('button',{name:'Añadir al equipo'}));await waitFor(()=>expect(bridge.addTeamMember).toHaveBeenCalledWith({workspaceId:w,projectId:p,teamId:id,userId:user,role:'member'}));});
  it('un equipo privado sin acceso no expone su lista ni formularios',async()=>{bridge.getProjectTeam.mockResolvedValue(ok({team:null,members:[],directory:[],restricted:true,can_manage:false}));render(<ProjectTeam {...teamProps} canManage={false}/>);await screen.findByText(/Necesitas acceso al equipo/);expect(screen.queryByRole('button',{name:'Añadir al equipo'})).toBeNull();expect(screen.queryByRole('button',{name:'Crear equipo'})).toBeNull();expect(screen.queryByRole('button',{name:'Editar equipo'})).toBeNull();});
  it('el propietario no tiene acciones para degradarse o retirarse del equipo',async()=>{bridge.getProjectTeam.mockResolvedValue(ok({team:{team_id:id,name:'Equipo',owner_id:user},members:[{member_id:id,user_id:user,role:'owner',user:{display_name:'Ana'}}],can_manage:true,directory:[]}));render(<ProjectTeam {...teamProps}/>);await screen.findByText('Propietario');expect(screen.queryByRole('button',{name:'Retirar del equipo'})).toBeNull();});

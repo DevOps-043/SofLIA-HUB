@@ -168,7 +168,7 @@ export function ProjectTeam({
                     {text(team.description)}
                   </p>
                 </div>
-                {canEdit && (
+                {canEdit && Boolean(team.team_id) && (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -179,8 +179,9 @@ export function ProjectTeam({
                 )}
               </div>
               <p className="mt-3 text-xs text-secondary">
-                El proyecto tiene un equipo principal. Incorporar a alguien al
-                equipo y compartirle este proyecto son permisos independientes.
+                {team.team_id
+                  ? "Incorporar a alguien al equipo y compartirle el proyecto son permisos independientes."
+                  : "El equipo principal aporta los estados que se usan para guardar tareas."}
               </p>
             </Card>
           )}
@@ -225,8 +226,9 @@ export function ProjectTeam({
                 </div>
               </div>
               <p className="mt-3 text-xs text-secondary">
-                Un proyecto que ya tiene tareas requiere una migración para
-                cambiar de equipo.
+                {rows(state.data.available).length === 0 && state.data.can_create !== true
+                  ? "No hay equipos disponibles para asignar. Pide a un administrador de la organización que prepare uno."
+                  : "Un proyecto que ya tiene tareas requiere una migración para cambiar de equipo."}
               </p>
             </Card>
           )}
