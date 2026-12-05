@@ -3,6 +3,7 @@ import { runInAgentWorld, type AgentWorldTarget } from './agent-world';
 import { CDP_REF_PREFIX } from './cdp-dom-snapshot';
 import { withCdpSession } from './cdp-session';
 import { BROWSER_REF_REGISTRY_KEY } from './page-observation';
+import type { BrowserInteractionDetail } from '../../src/shared/chat-turn-activity';
 
 /**
  * Resultado de localizar un control del ultimo snapshot dentro de la pagina.
@@ -36,6 +37,21 @@ export type BrowserElementResolution =
   | { ok: true; target: BrowserElementTarget }
   | { ok: false; reason: BrowserElementFailureReason };
 
+export class BrowserInteractionError extends Error {
+  constructor(readonly detail: BrowserInteractionDetail, message: string) {
+    super(message);
+  }
+}
+
+const RESOLUTION_DETAILS: Record<BrowserElementFailureReason, BrowserInteractionDetail> = {
+  'sin-registro': 'control-reference-expired',
+  'referencia-vencida': 'control-reference-expired',
+  oculto: 'control-not-visible',
+  'fuera-de-vista': 'control-not-visible',
+  'marco-aislado': 'control-isolated-frame',
+  'opcion-no-disponible': 'option-unavailable',
+};
+
 const RESOLUTION_REASONS: Record<BrowserElementFailureReason, string> = {
   'sin-registro': 'La pagina cambio y ya no hay un mapa de elementos: vuelve a leer el DOM antes de interactuar.',
   'referencia-vencida': 'Ese elemento ya no existe en la pagina: vuelve a leer el DOM para obtener referencias vigentes.',
@@ -47,8 +63,8 @@ const RESOLUTION_REASONS: Record<BrowserElementFailureReason, string> = {
 
 const VALID_REASONS = new Set<string>(Object.keys(RESOLUTION_REASONS));
 
-export function describeResolutionFailure(reason: BrowserElementFailureReason): string {
-  return RESOLUTION_REASONS[reason] ?? 'No fue posible localizar el elemento indicado.';
+export function createBrowserResolutionError(reason: BrowserElementFailureReason): BrowserInteractionError {
+  return new BrowserInteractionError(RESOLUTION_DETAILS[reason], RESOLUTION_REASONS[reason]);
 }
 
 /**
@@ -163,9 +179,11 @@ const MEASURE_FUNCTION = `function () {
   }
   let ventana = el.ownerDocument.defaultView;
   if (!ventana) return { ok: false, reason: 'marco-aislado' };
-  let x = Math.round((Math.max(0, rect.left) + Math.min(ventana.innerWidth, rect.right)) / 2);
-  let y = Math.round((Math.max(0, rect.top) + Math.min(ventana.innerHeight, rect.bottom)) / 2);
-  if (x < 0 || y < 0 || x >= ventana.innerWidth || y >= ventana.innerHeight) return { ok: false, reason: 'fuera-de-vista' };
+  const left = Math.ceil(Math.max(0, rect.left));
+  const right = Math.ceil(Math.min(ventana.innerWidth, rect.right)) - 1;
+  const top = Math.ceil(Math.max(0, rect.top));
+  const bottom = Math.ceil(Math.min(ventana.innerHeight, rect.bottom)) - 1;
+  if (left > right || top > bottom) return { ok: false, reason: 'fuera-de-vista' };
   const covered = (element, px, py) => {
     let target = element;
     let root = target.getRootNode();
@@ -178,22 +196,31 @@ const MEASURE_FUNCTION = `function () {
     const hit = target.ownerDocument.elementFromPoint(px, py);
     return !hit || (hit !== target && !target.contains(hit));
   };
-  let occluded = covered(el, x, y);
-  let guardia = 0;
-  while (ventana !== ventana.top && guardia < 16) {
-    guardia += 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  const layers = [{ element: el, x: 0, y: 0 }];
+  while (ventana !== ventana.top && layers.length <= 16) {
     let marco = null;
     try { marco = ventana.frameElement; } catch { return { ok: false, reason: 'marco-aislado' }; }
     if (!marco) return { ok: false, reason: 'marco-aislado' };
     const caja = marco.getBoundingClientRect();
-    x += caja.left + marco.clientLeft;
-    y += caja.top + marco.clientTop;
+    offsetX += caja.left + marco.clientLeft;
+    offsetY += caja.top + marco.clientTop;
+    layers.push({ element: marco, x: offsetX, y: offsetY });
     ventana = ventana.parent;
-    if (covered(marco, x, y)) occluded = true;
   }
   if (ventana !== ventana.top) return { ok: false, reason: 'marco-aislado' };
-  x = Math.round(x);
-  y = Math.round(y);
+  const point = (widthRatio, heightRatio) => ({
+    x: Math.round(left + (right - left) * widthRatio + offsetX),
+    y: Math.round(top + (bottom - top) * heightRatio + offsetY),
+  });
+  const isOnTarget = ({ x, y }) => layers.every(layer =>
+    !covered(layer.element, x - offsetX + layer.x, y - offsetY + layer.y));
+  const center = point(0.5, 0.5);
+  // Un encabezado fijo puede cubrir el centro sin bloquear todo el control.
+  const visiblePoint = isOnTarget(center) ? center : [
+    point(0.25, 0.25), point(0.75, 0.25), point(0.25, 0.75), point(0.75, 0.75),
+  ].find(isOnTarget);
   const clean = (value) => String(value || '').replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
   const editable = !!el.matches && el.matches('input,textarea,select,[contenteditable="true"],[contenteditable=""]');
   const type = clean(el.type);
@@ -206,7 +233,8 @@ const MEASURE_FUNCTION = `function () {
     href: typeof el.href === 'string' ? el.href.slice(0, 500) : '',
     disabled: !!el.disabled || (el.getAttribute && el.getAttribute('aria-disabled') === 'true'),
     editable,
-    x, y, occluded,
+    ...(visiblePoint ?? center),
+    occluded: !visiblePoint,
   };
 }`;
 

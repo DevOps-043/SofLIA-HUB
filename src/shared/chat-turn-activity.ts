@@ -4,6 +4,23 @@ export const TURN_PHASES = {
   close: 'Preparar el resultado con lo verificado',
 } as const;
 
+const BROWSER_INTERACTION_DETAILS = {
+  'control-covered': 'Otro elemento de la página cubría el control.',
+  'control-disabled': 'El control estaba deshabilitado.',
+  'control-not-visible': 'El control quedó fuera de la vista o dejó de estar visible.',
+  'control-isolated-frame': 'El control estaba en un marco de otro origen.',
+  'option-unavailable': 'La opción exacta ya no estaba disponible para seleccionarla.',
+  'option-required': 'El selector requería una opción exacta.',
+  'control-reference-expired': 'La página cambió y la referencia al control perdió vigencia.',
+} as const;
+
+export type BrowserInteractionDetail = keyof typeof BROWSER_INTERACTION_DETAILS;
+
+export function readBrowserInteractionDetail(value: unknown): BrowserInteractionDetail | undefined {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(BROWSER_INTERACTION_DETAILS, value)
+    ? value as BrowserInteractionDetail : undefined;
+}
+
 export const TURN_ACTIVITY_DETAILS = {
   navigation: 'El navegador no confirmó la carga del destino.',
   dom: 'Faltó una lectura verificable de la página.',
@@ -12,6 +29,7 @@ export const TURN_ACTIVITY_DETAILS = {
   confirmation: 'La acción quedó sin autorización.',
   'download-observation': 'El navegador no confirmó la descarga.',
   loading: 'La página seguía cargando.',
+  ...BROWSER_INTERACTION_DETAILS,
 } as const;
 
 export type ChatTurnActivity = {

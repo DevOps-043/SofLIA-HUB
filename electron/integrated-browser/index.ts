@@ -1,4 +1,5 @@
 export { IntegratedBrowserService } from './service';
+export { BrowserInteractionError } from './page-interaction';
 export { executeBrowserVoiceCommand } from './voice-commands';
 export { validateBrowserAgentControlRequest } from '../../src/shared/browser-agent-control';
 export { createIntegratedBrowserCuDriver } from './cu-driver';
