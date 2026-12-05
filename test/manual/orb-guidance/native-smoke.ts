@@ -25,7 +25,23 @@ void app.whenReady().then(async () => {
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
   await orb.loadURL('http://127.0.0.1:4321/?native=orb');
-  await orb.webContents.executeJavaScript(`new Promise((resolve,reject)=>{const started=Date.now();const check=()=>{if(document.querySelector('.orb-guidance-controls')&&document.querySelector('canvas')){requestAnimationFrame(()=>requestAnimationFrame(resolve));return;}if(Date.now()-started>10000){reject(new Error('El renderer no dibujó la fixture'));return;}setTimeout(check,50);};check();})`);
+  await orb.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+    const started = Date.now();
+    const check = () => {
+      const layers = [...document.querySelectorAll('.soflia-avatar img')];
+      if (document.querySelector('.orb-guidance-controls') && layers.length &&
+          layers.every(layer => layer.complete && layer.naturalWidth > 0)) {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+        return;
+      }
+      if (Date.now() - started > 10000) {
+        reject(new Error('El renderer no dibujó los controles y el avatar de prueba.'));
+        return;
+      }
+      setTimeout(check, 50);
+    };
+    check();
+  })`);
   const surfaces = new GuidanceSurfaces({ getOrb: () => orb, showOrb: async () => orb.showInactive(), compact: () => undefined });
   try {
     if (process.platform === 'win32') {

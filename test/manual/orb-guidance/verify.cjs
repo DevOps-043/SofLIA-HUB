@@ -11,7 +11,12 @@ const path = require('node:path');
   try {
     await page.goto('http://127.0.0.1:4321/');
     await page.getByRole('button', { name: 'Pausar', exact: true }).waitFor();
-    await page.locator('canvas').waitFor();
+    const avatar = page.getByTestId('orb-interaction-surface');
+    await avatar.locator('.soflia-avatar').waitFor();
+    await avatar.locator('img').evaluateAll(async layers => {
+      if (!layers.length) throw new Error('El avatar no tiene capas de imagen.');
+      await Promise.all(layers.map(layer => layer.decode()));
+    });
     await page.getByTestId('compact-orb').screenshot({ path: path.join(output, 'orb-dark.png') });
     const layout = await page.getByTestId('compact-orb').evaluate(element => ({ height: element.clientHeight, scrollHeight: element.scrollHeight }));
     if (layout.scrollHeight > layout.height) throw new Error('El orbe compacto recorta controles');
