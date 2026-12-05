@@ -22,6 +22,7 @@ const MAX_COMPACT_CONTROLS_CHARS = 9_000;
 const ACTION_NAVIGATION_WAIT_MS = 6_000;
 const BROWSER_CONFIRMATION_WAIT_MS = 25_000;
 const LINK_OBSERVATION_GRACE_MS = 250;
+const LINK_RECOVERY_WAIT_MS = 750;
 const MAX_DOCUMENT_CHUNK = 16_000;
 const MAX_DOCUMENT_QUERY_CHARS = 120;
 const MAX_DOCUMENT_MATCHES = 5;
@@ -490,24 +491,32 @@ async function readDomAfterAction(signal?: AbortSignal, link?: BrowserClickNavig
       await sleepWithSignal(LINK_OBSERVATION_GRACE_MS, signal);
       result = await integratedBrowserService.getDomObservation();
     }
-    if (link && !result.observation && !result.state?.error && !isPageLoading(result)
-      && result.observationStatus?.enabled !== false && link.href !== sanitizeObservedUrl(link.sourcePage)) {
-      // La lectura iniciada al confirmar el clic puede perder el documento. Solo se
-      // vuelve a leer el destino observado en la misma pestaña con la autorización vigente.
-      signal?.throwIfAborted();
-      const current = await integratedBrowserService.getState();
-      if (current.success && current.state?.isVisible && !current.state.error && current.state.activeTabId === link.tabId
-        && sanitizeObservedUrl(current.state.url) === link.href) {
-        await sleepWithSignal(LINK_OBSERVATION_GRACE_MS, signal);
-        const next = await integratedBrowserService.getDomObservation();
-        signal?.throwIfAborted();
-        if (next.observation?.tabId === link.tabId && sanitizeObservedUrl(next.observation.dom.url) === link.href) return next;
-      }
-    }
     while (isPageLoading(result) && Date.now() < deadline) {
       await sleepWithSignal(250, signal);
       const current = await integratedBrowserService.getState();
       result = current.state?.isLoading ? { ...current, observation: null } : await integratedBrowserService.getDomObservation();
+    }
+    if (link && !result.observation && !result.state?.error && !isPageLoading(result)
+      && result.observationStatus?.enabled !== false && link.href !== sanitizeObservedUrl(link.sourcePage)) {
+      // También puede perder vigencia la primera lectura después de que termine
+      // la carga. Solo se vuelve a leer el destino observado en la misma pestaña.
+      const source = sanitizeObservedUrl(link.sourcePage);
+      const recoveryDeadline = Math.min(deadline, Date.now() + LINK_RECOVERY_WAIT_MS);
+      while (Date.now() + LINK_OBSERVATION_GRACE_MS <= recoveryDeadline) {
+        await sleepWithSignal(LINK_OBSERVATION_GRACE_MS, signal);
+        signal?.throwIfAborted();
+        const current = await integratedBrowserService.getState();
+        const state = current.state;
+        if (!current.success || !state?.isVisible || state.error || state.activeTabId !== link.tabId) break;
+        const url = sanitizeObservedUrl(state.url);
+        if (url !== source && url !== link.href) break;
+        if (url !== link.href || state.isLoading) continue;
+        const next = await integratedBrowserService.getDomObservation();
+        signal?.throwIfAborted();
+        if (next.state?.error || next.observationStatus?.enabled === false) break;
+        if (next.success && !next.state?.isLoading && next.observation?.tabId === link.tabId
+          && sanitizeObservedUrl(next.observation.dom.url) === link.href) return next;
+      }
     }
     signal?.throwIfAborted();
     return result;

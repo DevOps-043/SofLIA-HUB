@@ -120,8 +120,8 @@ El harness SHALL abrir y navegar en la pestaña integrada aunque el panel todav�
 - **THEN** se busca con límites dentro de la página y, si coincide un enlace renderizado, se desplaza hasta él y se devuelve una referencia DOM actual. El desplazamiento aplica la política de interacción del sitio. Una referencia anterior nunca debe identificar otro nodo por ocupar su posición en la lista
 
 #### Scenario: Lectura interrumpida por el destino de un enlace
-- **WHEN** el clic abre el destino observado en la misma pestaña y el cambio de documento invalida la lectura posterior al clic
-- **THEN** el harness pide una lectura nueva con las autorizaciones vigentes y solo devuelve el documento esperado. El clic se ejecuta una sola vez
+- **WHEN** el clic abre el destino observado en la misma pestaña y la lectura pierde vigencia durante la transición o en la primera observación después de cargar
+- **THEN** el harness espera de forma acotada a que se confirme el mismo destino y pide una lectura nueva con las autorizaciones vigentes. Solo devuelve el documento esperado y ejecuta el clic una vez
 
 #### Scenario: Abrir la primera página de una tarea
 - **WHEN** el chat navega a un destino autorizado con el panel cerrado

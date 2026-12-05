@@ -434,6 +434,32 @@ describe('herramientas deterministas del navegador integrado', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it.each([false, true])('recupera la lectura posterior al clic con confirmación tardía del destino (%s)', async delayed => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const source = observation();
+      const href = 'https://github.com/example/descargas';
+      source.observation.dom.controls[0].href = href;
+      const destination = observation();
+      destination.observation.dom.url = href;
+      destination.observation.dom.title = 'Ficha verificada';
+      const settled = { success: true, state: { isVisible: true, isLoading: false, url: href, activeTabId: 'tab-1' } };
+      const initial = { ...settled, state: { ...settled.state, url: source.observation.dom.url } };
+      api.getState.mockResolvedValueOnce(source).mockResolvedValueOnce(delayed ? initial : settled).mockResolvedValueOnce(settled);
+      const stale = { success: false, error: 'La lectura perdió vigencia.' };
+      api.getObservation.mockResolvedValueOnce(source);
+      if (!delayed) api.getObservation.mockResolvedValueOnce({ success: true, state: { isVisible: true, isLoading: true }, observation: null });
+      api.getObservation.mockResolvedValueOnce(stale).mockResolvedValueOnce(destination);
+
+      const operation = executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1' });
+      await vi.advanceTimersByTimeAsync(750);
+      expect(JSON.parse(await operation)).toMatchObject({ success: true, destinationChanged: true, dom: { title: 'Ficha verificada' } });
+      expect(api.clickElement).toHaveBeenCalledOnce();
+      expect(api.getObservation).toHaveBeenCalledTimes(delayed ? 3 : 4);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('renueva el DOM para revisar un clic y lo bloquea si la referencia ya no existe', async () => {
     const api = installBrowserApi();
     api.getObservation.mockResolvedValueOnce({ success: true, observation: null });
