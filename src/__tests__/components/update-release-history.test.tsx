@@ -55,8 +55,8 @@ describe("historial canónico de publicaciones", () => {
     const entry = buildReleaseHistory(APP_VERSION).find(
       (item) => item.version === APP_VERSION,
     );
-    expect(entry?.notes).toContain("Navegador integrado");
-    expect(entry?.date).toBeTruthy();
+    expect(entry?.notes).toMatch(/^- \S/m);
+    expect(entry?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
   it("incorpora una versión nueva sin cambiar componentes y excluye Sin publicar", () => {
     const source =
