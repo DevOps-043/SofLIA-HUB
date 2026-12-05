@@ -37,14 +37,16 @@ test('todos los builds de release esperan la verificación Python del mismo chec
 test('la excepción de firma Windows se elige manualmente y exige un paquete 1.0.0 comprobado', () => {
   const config = workflow('release.yml');
   assert.equal(config.on.workflow_dispatch.inputs.unsigned_windows_1_0_0.default, false);
+  assert.deepEqual(config.on.push.tags, ['release-1.0.0-unsigned-windows']);
   const version = config.jobs.check.steps.find(step => step.id === 'version');
+  assert.match(version.env.ALLOW_UNSIGNED_WINDOWS, /github\.ref == 'refs\/tags\/release-1\.0\.0-unsigned-windows'/);
   assert.match(version.run, /\[ "\$VERSION" != "1\.0\.0" \]/);
   const windows = config.jobs['build-windows'];
   const build = windows.steps.findIndex(step => step.run === 'npm run build:win');
   const verification = windows.steps.findIndex(step => step.run?.includes('Get-AuthenticodeSignature'));
   const upload = windows.steps.findIndex(step => step.with?.name === 'windows-artifacts');
   assert.ok(build >= 0 && build < verification && verification < upload);
-  assert.equal(windows.steps[verification].if, 'inputs.unsigned_windows_1_0_0');
+  assert.equal(windows.steps[verification].if, "needs.check.outputs.unsigned_windows == 'true'");
   assert.match(windows.steps[verification].run, /Get-FileHash.*-Algorithm SHA512/);
 });
 
