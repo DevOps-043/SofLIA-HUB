@@ -185,10 +185,11 @@ type ViewportWaiter = {
   timer: ReturnType<typeof setTimeout>;
 };
 
-type NewTabOptions = BrowserNavigationOptions & { httpReferrer?: Electron.Referrer };
+type NewTabOptions = BrowserNavigationOptions & { httpReferrer?: Electron.Referrer; openedBy?: IntegratedBrowserTabState['openedBy'] };
 
 type BrowserTabRuntime = {
   sensitive?: boolean;
+  openedBy?: IntegratedBrowserTabState['openedBy'];
   id: string;
   view: WebContentsView | null;
   url: string;
@@ -1469,6 +1470,7 @@ export class IntegratedBrowserService extends EventEmitter {
     }
     const tab = this.createTabRuntime(true, options.sensitive === true);
     tab.url = target;
+    tab.openedBy = options.openedBy;
     tab.sensitive = options.sensitive === true;
     this.setNavigationSafety(tab, target, safety);
     if (restored) {
@@ -3323,7 +3325,7 @@ export class IntegratedBrowserService extends EventEmitter {
         // abrio recibe `null` y pierde la relacion `opener`. Queda registrado
         // porque hay flujos que dependen de ese vinculo.
         console.info(`[Navegador][Ventana] Apertura con destino convertida en pestaña: ${describeBlockedUrl(url)}`);
-        void this.createTab(url, true, undefined, { sensitive: tab.sensitive, httpReferrer: details.referrer }).catch((error) => this.recordError(error, tab.id));
+        void this.createTab(url, true, undefined, { sensitive: tab.sensitive, httpReferrer: details.referrer, openedBy: { tabId: tab.id, at: Date.now() } }).catch((error) => this.recordError(error, tab.id));
       } else this.recordError(new Error('El sitio intento abrir un protocolo no permitido.'));
       return { action: 'deny' };
     });
@@ -4726,6 +4728,7 @@ export class IntegratedBrowserService extends EventEmitter {
     this.snapshotTab(tab);
     return {
       id: tab.id,
+      ...(tab.openedBy && !tab.sensitive ? { openedBy: { ...tab.openedBy } } : {}),
       url: tab.sensitive ? sensitiveSessionDisplayUrl(tab.url) : tab.url || 'about:blank',
       title: tab.title || 'Nueva pestaña',
       isLoading: tab.loading,

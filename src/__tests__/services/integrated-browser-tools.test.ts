@@ -460,6 +460,37 @@ describe('herramientas deterministas del navegador integrado', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it.each(['abierta por el enlace', 'abierta antes del clic', 'abierta desde otra pestaña'])('verifica la nueva pestaña %s antes de recuperar su DOM', async origin => {
+    vi.useFakeTimers();
+    try {
+      const api = installBrowserApi();
+      const source = observation();
+      const href = 'https://github.com/example/descargas';
+      source.observation.dom.controls[0].href = href;
+      const destination = observation();
+      destination.observation.tabId = 'tab-2';
+      destination.observation.dom.url = href;
+      const openedBy = { tabId: origin === 'abierta desde otra pestaña' ? 'tab-3' : 'tab-1', at: Date.now() + (origin === 'abierta antes del clic' ? -1000 : 100) };
+      const nextState = { success: true, state: { isVisible: true, url: href, activeTabId: 'tab-2', tabs: [{ id: 'tab-2', openedBy }] } };
+      api.getState.mockResolvedValueOnce(source).mockResolvedValueOnce(nextState);
+      api.getObservation.mockResolvedValueOnce(source)
+        .mockResolvedValueOnce({ success: false, error: 'El documento de origen cambió.' })
+        .mockResolvedValueOnce(destination);
+
+      const operation = executeIntegratedBrowserTool('click_browser_element', { ref: 'dom-1' });
+      await vi.advanceTimersByTimeAsync(750);
+      const result = JSON.parse(await operation);
+      expect(api.clickElement).toHaveBeenCalledOnce();
+      if (origin === 'abierta por el enlace') {
+        expect(result).toMatchObject({ success: true, destinationChanged: true, dom: { url: href } });
+        expect(api.getObservation).toHaveBeenCalledTimes(3);
+      } else {
+        expect(result).toMatchObject({ success: true, errorStage: 'dom' });
+        expect(api.getObservation).toHaveBeenCalledTimes(2);
+      }
+    } finally { vi.useRealTimers(); }
+  });
+
   it('renueva el DOM para revisar un clic y lo bloquea si la referencia ya no existe', async () => {
     const api = installBrowserApi();
     api.getObservation.mockResolvedValueOnce({ success: true, observation: null });

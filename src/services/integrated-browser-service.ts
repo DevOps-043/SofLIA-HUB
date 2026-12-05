@@ -36,6 +36,7 @@ export interface BrowserNavigationSafetyVerdict {
 
 export interface IntegratedBrowserTabState {
   id: string;
+  openedBy?: { tabId: string; at: number };
   url: string;
   title: string;
   isLoading: boolean;
