@@ -230,6 +230,9 @@ cuando el navegador confirma el destino observado y la autorización sigue vigen
 Para una pestaña nueva, main registra en memoria el abridor y el momento de la
 apertura. El chat comprueba esa procedencia desde el clic y la URL observada
 antes de repetir la lectura.
+Si el centro del control está cubierto, el navegador comprueba hasta cuatro
+puntos dentro de su área visible. Solo envía el clic a un punto que corresponde
+al control observado y cuyos marcos padres también están libres en ese punto.
 Si se cancela un turno durante la carga, la pestaña conserva el último documento
 y omite los errores de Chromium asociados a esa cancelación.
 Frases no reconocidas con ese prefijo reciben ayuda, no se envían al modelo.

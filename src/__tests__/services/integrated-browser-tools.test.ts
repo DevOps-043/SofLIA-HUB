@@ -41,7 +41,7 @@ function installBrowserApi() {
     cancelChatNavigation: vi.fn<(requestId: string) => Promise<{ success: boolean }>>().mockResolvedValue({ success: true }),
     listDownloads: vi.fn(async () => ({ success: true, downloads: [] as Array<Record<string, unknown>> })),
     onDownloadsChanged: vi.fn<(notify: (downloads: Array<Record<string, unknown>>) => void) => () => void>().mockImplementation(() => vi.fn()),
-    clickElement: vi.fn(async () => ({
+    clickElement: vi.fn(async (): Promise<Record<string, unknown>> => ({
       success: true,
       state: { isVisible: true },
       target: { ref: 'dom-1', tag: 'a', role: 'link', name: 'Código', type: '', href: 'https://github.com/example/repo', disabled: false, editable: false, x: 10, y: 20, occluded: false },
@@ -106,6 +106,21 @@ describe('herramientas deterministas del navegador integrado', () => {
     expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed' }));
     expect(onActivity.mock.lastCall?.[0]).not.toHaveProperty('detail');
     expect(JSON.stringify(onActivity.mock.calls)).not.toMatch(/DETALLE PRIVADO DEL NAVEGADOR|example\.test/);
+  });
+
+  it('publica el motivo fijo del clic bloqueado y descarta diagnósticos no reconocidos', async () => {
+    const api = installBrowserApi();
+    const privateError = 'TEXTO PRIVADO DEL SITIO';
+    api.clickElement.mockResolvedValueOnce({ success: false, error: privateError, interactionDetail: 'control-covered' });
+    api.clickElement.mockResolvedValueOnce({ success: false, error: privateError, interactionDetail: privateError });
+    const { executeGeminiToolCall } = await import('../../services/gemini-chat/tool-dispatch');
+    const onActivity = vi.fn();
+    const run = () => executeGeminiToolCall('click_browser_element', { ref: 'dom-1' }, { onActivity }, [], []);
+    await run();
+    expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'failed', detail: 'control-covered' }));
+    await run();
+    expect(onActivity).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'failed', detail: 'interaction' }));
+    expect(JSON.stringify(onActivity.mock.calls)).not.toMatch(/TEXTO PRIVADO DEL SITIO|dom-1|github\.com/);
   });
 
   it('IBT-001: read_browser_dom devuelve DOM saneado sin captura base64', async () => {

@@ -1,7 +1,7 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import type { IntegratedBrowserService } from './integrated-browser';
 import { validatePolicyRecoveryRequest } from '../src/shared/browser-policy-recovery';
-import { BrowserCredentialError, BrowserSyncError, BrowserAuditError, assertSyncUuid, validateSyncControlRequest, validateBrowserShortcutRequest, validateBrowserAgentControlRequest } from './integrated-browser';
+import { BrowserCredentialError, BrowserSyncError, BrowserAuditError, BrowserInteractionError, assertSyncUuid, validateSyncControlRequest, validateBrowserShortcutRequest, validateBrowserAgentControlRequest } from './integrated-browser';
 import { BROWSER_SITE_PERMISSION_KINDS } from './integrated-browser/types';
 import { BROWSER_TAB_GROUP_COLORS, type BrowserTabGroupColor } from './integrated-browser/platform-types';
 import { denyIfUnauthenticated } from './main/require-auth';
@@ -35,7 +35,11 @@ export function registerIntegratedBrowserHandlers(
         const value = await operation(event, ...args);
         return { success: true, ...serialize(value) };
       } catch (error) {
-        return { success: false, error: safeBrowserError(error) };
+        return {
+          success: false,
+          error: safeBrowserError(error),
+          ...(error instanceof BrowserInteractionError ? { interactionDetail: error.detail } : {}),
+        };
       }
     });
   };

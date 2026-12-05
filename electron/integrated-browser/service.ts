@@ -87,7 +87,7 @@ import {
 import { AGENT_WORLD_ID, runInAgentWorldOn } from './agent-world';
 import { IntegratedBrowserBootstrap } from './browser-bootstrap';
 import { collectIntegratedBrowserDom } from './page-observation';
-import { describeResolutionFailure, resolveBrowserElement, sendBrowserClick, type BrowserElementTarget } from './page-interaction';
+import { BrowserInteractionError, createBrowserResolutionError, resolveBrowserElement, sendBrowserClick, type BrowserElementTarget } from './page-interaction';
 import { IntegratedBrowserPermissionGovernance } from './permission-governance';
 import { BrowserSitePermissionStore, normalizeOrigin } from './site-permissions';
 import { POLICY_RECOVERY_LABELS, validatePolicyRecoveryRequest } from '../../src/shared/browser-policy-recovery';
@@ -2503,9 +2503,9 @@ export class IntegratedBrowserService extends EventEmitter {
     assertTarget();
     const { contents, target } = await this.requireInteractiveTarget(rawRef, option);
     assertTarget();
-    if (target.disabled) throw new Error(`El control "${target.name || target.tag}" esta deshabilitado.`);
-    if (target.occluded) throw new Error('Otro elemento cubre el control. Vuelve a leer la página para identificar qué lo bloquea.');
-    if (target.tag === 'select' && option === undefined) throw new Error('Indica en option una de las etiquetas del selector observadas en el DOM.');
+    if (target.disabled) throw new BrowserInteractionError('control-disabled', 'El control está deshabilitado.');
+    if (target.occluded) throw new BrowserInteractionError('control-covered', 'Otro elemento cubre el control. Vuelve a leer la página para identificar qué lo bloquea.');
+    if (target.tag === 'select' && option === undefined) throw new BrowserInteractionError('option-required', 'Indica en option una de las etiquetas del selector observadas en el DOM.');
     if (option === undefined) {
       const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
       sendBrowserClick(contents, point.x, point.y);
@@ -2529,9 +2529,9 @@ export class IntegratedBrowserService extends EventEmitter {
     const { contents, target } = await this.requireInteractiveTarget(rawRef);
     assertTarget();
     if (!target.editable) throw new Error(`El elemento "${target.name || target.tag}" no es un campo editable.`);
-    if (target.disabled) throw new Error(`El campo "${target.name || target.tag}" esta deshabilitado.`);
-    if (target.tag === 'select') throw new Error('El selector requiere una opción visible.');
-    if (target.occluded) throw new Error('Otro elemento cubre el campo. Vuelve a leer la página para identificar qué lo bloquea.');
+    if (target.disabled) throw new BrowserInteractionError('control-disabled', `El campo "${target.name || target.tag}" esta deshabilitado.`);
+    if (target.tag === 'select') throw new BrowserInteractionError('option-required', 'El selector requiere una opción visible.');
+    if (target.occluded) throw new BrowserInteractionError('control-covered', 'Otro elemento cubre el campo. Vuelve a leer la página para identificar qué lo bloquea.');
     const point = browserDomPoint(contents, target, this.getActiveTab()?.zoomFactor ?? 1);
     sendBrowserClick(contents, point.x, point.y);
     const selectionModifier = process.platform === 'darwin' ? 'meta' : 'control';
@@ -2599,7 +2599,7 @@ export class IntegratedBrowserService extends EventEmitter {
     const resolution = option === undefined
       ? await resolveBrowserElement(contents, rawRef.trim())
       : await resolveBrowserElement(contents, rawRef.trim(), option);
-    if (!resolution.ok) throw new Error(describeResolutionFailure(resolution.reason));
+    if (!resolution.ok) throw createBrowserResolutionError(resolution.reason);
     return { contents, target: resolution.target };
   }
 

@@ -41,6 +41,14 @@ El chat SHALL mostrar una actividad desplegable con las evaluaciones, las accion
 - **WHEN** el controlador integrado identifica una etapa fallida o sin confirmar
 - **THEN** la actividad muestra su descripción de un catálogo cerrado. El historial guarda únicamente la clave de ese detalle y descarta los datos de la página y el error original
 
+#### Scenario: El control observado no admite el clic en la página actual
+- **WHEN** main identifica que la referencia venció, el elemento quedó oculto o cubierto, la opción ya no está disponible o el control está deshabilitado
+- **THEN** el IPC devuelve una clave de diagnóstico fija y la actividad presenta la causa correspondiente sin guardar etiquetas del sitio, referencias DOM ni texto arbitrario del error
+
+#### Scenario: El centro del control observado está cubierto
+- **WHEN** el centro visible del control coincide con otro elemento
+- **THEN** el navegador puede usar otro punto dentro del mismo control tras verificarlo en su documento y sus marcos padres. Si no encuentra un punto válido, rechaza el clic sin emitir eventos de entrada
+
 #### Scenario: La identidad de Lia llega después de la sesión SOFIA
 - **WHEN** cambia la identidad de Lia después de que el panel de Archivos haya solicitado los trabajos
 - **THEN** main invalida el contexto y las vistas previas anteriores, y el panel vuelve a consultar los trabajos del ámbito autorizado

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserWindow, ipcMain } from 'electron';
 import { registerIntegratedBrowserHandlers } from '../integrated-browser-handlers';
-import { BrowserCredentialError, type IntegratedBrowserService } from '../integrated-browser';
+import { BrowserCredentialError, BrowserInteractionError, type IntegratedBrowserService } from '../integrated-browser';
 import { setAuthState } from '../main/auth-state';
 import { authSourceFixture } from './helpers/auth-source.fixture';
 import { installComputerPermissionProfile, mountComputerApprovalFixture } from './helpers/computer-approval.fixture';
@@ -527,6 +527,12 @@ describe('handlers del navegador integrado', () => {
       expect(service.clickElement).toHaveBeenCalledOnce();
       expect(service.clickElement).toHaveBeenCalledWith('dom-1', 'Windows 11 25H2');
       expect(service.typeInElement).toHaveBeenCalledOnce();
+      service.clickElement.mockRejectedValueOnce(new BrowserInteractionError('option-unavailable', 'La opción cambió.'));
+      expect(await click(event, { ref: 'dom-1', option: 'Windows 11 25H2' })).toEqual({
+        success: false,
+        error: 'La opción cambió.',
+        interactionDetail: 'option-unavailable',
+      });
     } finally {
       await permission(event, 'review');
       setAuthState({ authenticated: true, userId: 'prueba' });

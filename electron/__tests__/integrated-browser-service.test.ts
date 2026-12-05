@@ -1900,7 +1900,10 @@ describe('IntegratedBrowserService', () => {
     await expect(service.clickElement('dom-7')).rejects.toThrow(/vuelve a leer el DOM/i);
     contents.sendInputEvent.mockClear();
     contents.executeJavaScript.mockResolvedValueOnce({ ...target, occluded: true });
-    await expect(service.clickElement('dom-7')).rejects.toThrow('Otro elemento cubre el control');
+    await expect(service.clickElement('dom-7')).rejects.toMatchObject({
+      detail: 'control-covered',
+      message: expect.stringContaining('Otro elemento cubre el control'),
+    });
     expect(contents.sendInputEvent).not.toHaveBeenCalled();
 
     service.detachWindow();

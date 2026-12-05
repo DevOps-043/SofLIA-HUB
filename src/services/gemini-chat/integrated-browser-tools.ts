@@ -4,6 +4,7 @@ import { integratedBrowserService } from '../integrated-browser-service';
 import { inspectBrowserDownloads, observeNewBrowserDownloads, type BrowserDownloadAttempt } from './browser-download-tool';
 import { normalizeBrowserLinkQuery, normalizeBrowserOptionLabel } from '../../shared/browser-navigation';
 import { sanitizeObservedUrl } from '../../shared/browser-observed-url';
+import { readBrowserInteractionDetail, type BrowserInteractionDetail } from '../../shared/chat-turn-activity';
 import { sleepWithSignal } from './resilience';
 import {
   MEDIA_BUDGET,
@@ -183,7 +184,7 @@ export async function executeIntegratedBrowserTool(
     if (!result.success) return JSON.stringify({
       success: false,
       error: result.error || 'No fue posible hacer clic en el elemento indicado.',
-      errorStage: 'interaction',
+      errorStage: readBrowserInteractionDetail(result.interactionDetail) ?? 'interaction',
       target: { ref, href: review.href || undefined },
       untrustedContent: true,
     });
@@ -214,7 +215,8 @@ export async function executeIntegratedBrowserTool(
     const result = requireFullAccess
       ? await api.typeInElement(ref, args.text, submit, true)
       : await api.typeInElement(ref, args.text, submit);
-    if (!result.success) return failure(result.error || 'No fue posible escribir en el campo indicado.');
+    if (!result.success) return failure(result.error || 'No fue posible escribir en el campo indicado.',
+      readBrowserInteractionDetail(result.interactionDetail) ?? 'interaction');
     return serializeInteraction(result, await readDomAfterAction(signal));
   }
 
@@ -590,6 +592,6 @@ function compactDom(dom: BrowserDomSnapshot) {
   }
 }
 
-function failure(error: string, errorStage?: 'navigation' | 'dom' | 'target' | 'interaction' | 'download-observation'): string {
+function failure(error: string, errorStage?: BrowserInteractionDetail | 'navigation' | 'dom' | 'target' | 'interaction' | 'download-observation'): string {
   return JSON.stringify({ success: false, error, errorStage });
 }

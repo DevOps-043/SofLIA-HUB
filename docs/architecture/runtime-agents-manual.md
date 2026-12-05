@@ -179,7 +179,10 @@ conclusión sea correcta. Ver [contrato y límites de adjuntos](integrated-brows
 **Actividad del turno** muestra las evaluaciones y las llamadas de herramientas
 del chat con sus estados, incluidas las búsquedas hospedadas que publica OpenAI.
 Si una acción del navegador falla o queda por verificar, la actividad puede
-mostrar la etapa que el controlador reportó. El mensaje guarda identificadores,
+mostrar la etapa que el controlador reportó. Si el clic o la escritura fallan
+por el estado del control, main devuelve una clave fija con la causa. La
+actividad puede distinguir, por ejemplo, un control cubierto, una referencia
+vencida y una opción que dejó de estar disponible. El mensaje guarda identificadores,
 nombres, estados y detalles de un catálogo cerrado en sus metadatos. Los
 argumentos, las salidas completas y el razonamiento privado se mantienen fuera
 de ese historial. El texto de avance queda separado del cierre del turno.

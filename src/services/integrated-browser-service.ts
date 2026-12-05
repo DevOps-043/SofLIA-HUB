@@ -6,6 +6,7 @@ import type { BrowserExtensionCatalogRequest, BrowserExtensionCatalogEntry } fro
 import type { BrowserSemanticRequest, BrowserSemanticResponse } from '../shared/browser-semantic-memory';
 import type { BrowserCredentialSessionRequest, BrowserCredentialSessionResponse } from '../shared/browser-credential-session';
 import type { BrowserSensitiveHandoff } from '../shared/browser-sensitive-handoff';
+import type { BrowserInteractionDetail } from '../shared/chat-turn-activity';
 import type { BrowserAgentTaskState, BrowserAgentControlRequest, BrowserAgentControlResponse } from '../shared/browser-agent-control';
 export type IntegratedBrowserViewMode = 'single' | 'split' | 'overlay';
 export type BrowserAuditRequest = { action: 'list'; offset: number } | { action: 'clear' } | { action: 'retention'; days: 7 | 30 | 90 };
@@ -528,6 +529,7 @@ export interface BrowserElementTargetSummary {
 }
 
 export interface IntegratedBrowserInteractionResponse extends IntegratedBrowserResponse {
+  interactionDetail?: BrowserInteractionDetail;
   target?: BrowserElementTargetSummary;
   warning?: string | null;
 }
