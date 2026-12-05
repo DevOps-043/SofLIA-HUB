@@ -110,9 +110,9 @@ sustituye esa aceptación ni garantiza ausencia de avisos SmartScreen.
 
 Windows 1.0.0 tiene una excepción de firma autorizada. El despacho manual de
 `Build & Release` expone `unsigned_windows_1_0_0`. La etiqueta de origen
-`release-1.0.0-unsigned-windows` activa la misma excepción desde Git. El
-workflow comprueba la versión del manifiesto antes de construir. Los instaladores emitidos carecen de firma
-Authenticode. El motor de voz incluido se verifica por SHA-256 y se recupera
+`release-1.0.0-unsigned-windows-r<N>` activa la misma excepción desde Git. El
+workflow comprueba la versión del manifiesto antes de construir. Los
+instaladores emitidos carecen de firma Authenticode. El motor de voz incluido se verifica por SHA-256 y se recupera
 reinstalando el paquete. Las demás versiones de Windows requieren firma.
 
 GitHub Actions crea un release por version de `package.json` y extrae notas de

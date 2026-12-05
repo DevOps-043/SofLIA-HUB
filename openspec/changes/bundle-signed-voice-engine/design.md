@@ -20,7 +20,7 @@ inventario real. NSIS y el instalador visual se firman antes de calcular sus has
 y antes de subir artefactos. No se modifica el payload después de firmar.
 
 La excepción autorizada para Windows 1.0.0 exige despacho con
-`unsigned_windows_1_0_0` o la etiqueta de origen `release-1.0.0-unsigned-windows`.
+`unsigned_windows_1_0_0` o una etiqueta de origen `release-1.0.0-unsigned-windows-r<N>`.
 El build registra en el ASAR la huella de Python,
 del sidecar de voz y del modelo básico. El empaquetador y main verifican la
 huella de los recursos. Esta edición usa sólo ese motor instalado y requiere

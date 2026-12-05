@@ -87,16 +87,17 @@ describe('aislamiento de ejecución y comprobación del runtime', () => {
     support.validateRuntime('runtime', 'win32');
     expect(execute).toHaveBeenCalledTimes(2);
     expect(execute.mock.calls[0]).toEqual([
-      join('runtime', 'python.exe'), ['-I', '-m', 'pip', '--isolated', 'check'],
+      join('runtime', 'python.exe'), ['-I', '-B', '-m', 'pip', '--isolated', 'check'],
       expect.objectContaining({ encoding: 'utf8', windowsHide: true, timeout: 120000 }),
     ]);
     const command = execute.mock.calls[1][1] as string[];
-    expect(command.slice(0, 2)).toEqual(['-I', '-c']);
+    expect(command.slice(0, 3)).toEqual(['-I', '-B', '-c']);
+    const imports = command[3];
     for (const dependency of ['vosk', 'sounddevice', 'faster_whisper', 'sherpa_onnx', 'pdfplumber', 'openpyxl', 'pptx', 'docx']) {
-      expect(command[2]).toContain(dependency);
+      expect(imports).toContain(dependency);
     }
-    expect(command[2]).toContain(`sys.version_info[:3] == (${support.PYTHON_VERSION.split('.').join(', ')})`);
-    expect(command[2].indexOf('assert_locked_reader_versions()')).toBeLessThan(command[2].indexOf('import vosk'));
+    expect(imports).toContain(`sys.version_info[:3] == (${support.PYTHON_VERSION.split('.').join(', ')})`);
+    expect(imports.indexOf('assert_locked_reader_versions()')).toBeLessThan(imports.indexOf('import vosk'));
     expect(execute.mock.calls[1][2]).not.toHaveProperty('shell');
     expect(execute.mock.calls[1][2]?.env).not.toHaveProperty('VITE_GEMINI_API_KEY');
   });

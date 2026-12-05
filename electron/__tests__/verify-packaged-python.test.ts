@@ -49,8 +49,8 @@ describe('compuerta Python del instalador', () => {
     const model = ['conf/model.conf', 'am/final.mdl', 'graph/HCLr.fst'].map(file => [join(resources, 'models', 'vosk-model-small-es-0.42', file)]);
     expect(exists.mock.calls).toEqual([[executable], [join(resources, 'python-sidecar', 'main.py')], ...tools.map(file => [join(resources, 'python-tools', file)]), ...model]);
     expect(execute.mock.calls.map(call => call[0])).toEqual([executable, executable]);
-    expect(execute.mock.calls[0][1]).toEqual(['-I', '-m', 'pip', '--isolated', 'check']);
-    expect((execute.mock.calls[1][1] as string[])[2]).toContain(JSON.stringify(resolve(resources, 'python-tools')));
+    expect(execute.mock.calls[0][1]).toEqual(['-I', '-B', '-m', 'pip', '--isolated', 'check']);
+    expect(execute.mock.calls[1][1]).toEqual(['-I', '-B', '-c', expect.stringContaining(JSON.stringify(resolve(resources, 'python-tools')))]);
     expect(execute.mock.calls[1][2]?.env).not.toHaveProperty('VITE_GEMINI_API_KEY');
     if (platform === 'linux') expect(execute.mock.calls[1][2]?.env?.LD_LIBRARY_PATH).toBe(join(resources, 'python', 'lib'));
     expect(console.log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('ambos sidecars verificados'));
