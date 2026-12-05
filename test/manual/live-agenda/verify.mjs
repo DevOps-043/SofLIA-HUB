@@ -1,6 +1,6 @@
-import { createServer } from 'vite';
+import { build, preview } from 'vite';
 import { chromium } from 'playwright-core';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -8,22 +8,26 @@ import process from 'node:process';
 import console from 'node:console';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const output = path.join(tmpdir(), 'soflia-live-agenda-preview');
-await mkdir(output, { recursive: true });
-const server = await createServer({ configFile: path.join(root, 'test/manual/live-agenda/vite.config.mts'), cacheDir: path.join(output, 'vite-cache') });
-await server.listen();
-const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, timezoneId: 'America/Mexico_City' });
-const errors = [];
-const checks = [];
-page.on('pageerror', error => errors.push(error.message));
-await page.route('https://fonts.googleapis.com/**', route => route.abort());
-const ready = () => page.waitForFunction(() => globalThis.document.querySelector('.agenda-results')?.getAttribute('aria-busy') === 'false');
-const check = (name, passed) => { checks.push({ name, passed }); if (!passed) throw new Error(name); };
-const capture = name => page.screenshot({ path: path.join(output, `${name}.png`), animations: 'disabled' });
+const output = await mkdtemp(path.join(tmpdir(), 'soflia-live-agenda-preview-'));
+const outDir = path.join(output, 'build');
+const options = { configFile: path.join(root, 'test/manual/live-agenda/vite.config.mts'), build: { outDir, emptyOutDir: false } };
+await build(options);
+const server = await preview({ ...options, preview: { host: '127.0.0.1', port: 0, strictPort: true } });
+const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 
+let browser;
 try {
-  await page.goto('http://127.0.0.1:4322/', { waitUntil: 'domcontentloaded' });
+  browser = await chromium.launch({ executablePath: process.env.BROWSER_EXECUTABLE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, timezoneId: 'America/Mexico_City' });
+  const errors = [];
+  const checks = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const ready = () => page.waitForFunction(() => globalThis.document.querySelector('.agenda-results')?.getAttribute('aria-busy') === 'false');
+  const check = (name, passed) => { checks.push({ name, passed }); if (!passed) throw new Error(name); };
+  const capture = name => page.screenshot({ path: path.join(output, `${name}.png`), animations: 'disabled' });
+
+  await page.goto(origin, { waitUntil: 'domcontentloaded' });
   await ready();
   await page.getByRole('button', { name: 'Organización', exact: true }).click();
   await ready();
@@ -68,6 +72,6 @@ try {
   await writeFile(path.join(output, 'verification.json'), JSON.stringify({ checks, errors }, null, 2));
   console.log(JSON.stringify({ checks, output }, null, 2));
 } finally {
-  await browser.close();
-  await server.close();
+  try { await browser?.close(); }
+  finally { await server.close(); }
 }
