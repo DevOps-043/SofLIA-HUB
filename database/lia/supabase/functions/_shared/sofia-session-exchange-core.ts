@@ -23,10 +23,11 @@ export type SessionExchangeDependencies = {
   hasActiveMembership: (accessToken: string, userId: string) => Promise<boolean>;
   generateOperationalAccess: (email: string) => Promise<OperationalAccess>;
   recordFederatedIdentity: (sofiaUserId: string, liaUserId: string) => Promise<void>;
+  ensureOperationalProfile: (liaUserId: string, verifiedEmail: string) => Promise<void>;
   reportUnavailable?: (stage: ExchangeStage) => void;
 };
 
-type ExchangeStage = 'sofia_identity' | 'legacy_email' | 'membership' | 'lia_access' | 'federated_identity';
+type ExchangeStage = 'sofia_identity' | 'legacy_email' | 'membership' | 'lia_access' | 'federated_identity' | 'lia_profile';
 
 export type SessionExchangeResult = {
   status: 200 | 401 | 403 | 503;
@@ -84,6 +85,11 @@ export async function exchangeSofiaSession(
     stage = 'federated_identity';
 
     await dependencies.recordFederatedIdentity(identity.id, operationalAccess.liaUserId);
+    try {
+      await dependencies.ensureOperationalProfile(operationalAccess.liaUserId, email);
+    } catch {
+      dependencies.reportUnavailable?.('lia_profile');
+    }
 
     return { status: 200, body: { tokenHash: operationalAccess.tokenHash } };
   } catch {

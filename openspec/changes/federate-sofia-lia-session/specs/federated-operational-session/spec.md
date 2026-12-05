@@ -50,6 +50,11 @@ El sistema SHALL canjear el token de un solo uso por una sesión Lia ordinaria y
 - **THEN** actualiza únicamente el perfil existente de ese UUID, mediante la política de actualización del propietario
 - **AND** si el perfil no está disponible, mantiene la sesión y registra la incidencia para diagnóstico de aprovisionamiento
 
+#### Scenario: Cuenta operativa histórica sin perfil
+- **WHEN** el intercambio valida la identidad federada y Lia confirma la cuenta de ese mismo correo
+- **THEN** el backend asegura el perfil mínimo de ese UUID de Lia, conserva íntegros los perfiles existentes y mantiene las políticas de la sesión ordinaria
+- **AND** si el aprovisionamiento auxiliar falla, devuelve la sesión confirmada e informa la incidencia sin datos de la cuenta
+
 #### Scenario: Usuario Lia faltante
 - **WHEN** el correo autorizado todavía no existe en Lia
 - **THEN** el backend lo crea de forma idempotente sin una contraseña compartida y emite la sesión correspondiente

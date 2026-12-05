@@ -111,6 +111,12 @@ async function handleRequest(request: Request): Promise<Response> {
         }, { onConflict: 'sofia_user_id' });
       if (error) throw new Error('federated_identity_write_failed');
     },
+    ensureOperationalProfile: async (liaUserId, verifiedEmail) => {
+      const { error } = await liaAdmin.from('profiles')
+        .upsert({ id: liaUserId, email: verifiedEmail }, { onConflict: 'id', ignoreDuplicates: true })
+        .abortSignal(AbortSignal.timeout(1500));
+      if (error) throw new Error('operational_profile_write_failed');
+    },
   });
 
   return jsonResponse(result.status, result.body);
