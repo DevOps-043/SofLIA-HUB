@@ -139,6 +139,10 @@ void app.whenReady().then(async () => {
     assert.ok(result.ok, JSON.stringify(result));
     assert.equal(result.target.occluded, false);
     const point = browserDomPoint(agentContents, result.target, 1);
+    // La carga y la lectura DOM pueden terminar antes de que el compositor
+    // publique la superficie que recibe el clic físico de esta prueba.
+    const frame = await agentContents.capturePage();
+    assert.equal(frame.isEmpty(), false, 'El enlace requiere un frame del compositor.');
     sendBrowserClick(agentContents, point.x, point.y);
   };
   await agentContents.loadURL(`${origin}/inicio`);
