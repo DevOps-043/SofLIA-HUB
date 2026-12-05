@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import path from 'node:path';
 import { extractAppContext, type CascadeDeps } from '../desktop-context/cascade';
 import { matchDocumentToWindow } from '../desktop-context/office-com';
 import { DESKTOP_CONTEXT_LIMITS } from '../desktop-context/types';
@@ -23,11 +24,13 @@ const notepadWindow: DesktopWindowRecord = {
   expectedLevel: 'accesibilidad',
 };
 
+const excelPath = path.resolve('docs', 'Presupuesto 2026.xlsx');
+
 function makeDeps(overrides: Partial<CascadeDeps> = {}): CascadeDeps {
   return {
     availableLevels: ['documento', 'accesibilidad', 'captura'],
     listOfficeDocuments: vi.fn(async () => [
-      { path: 'C:\\Users\\ana\\Presupuesto 2026.xlsx', name: 'Presupuesto 2026.xlsx', saved: true },
+      { path: excelPath, name: 'Presupuesto 2026.xlsx', saved: true },
     ]),
     isSidecarDocument: vi.fn(() => true),
     parseDocument: vi.fn(async () => '| Concepto | Importe |\n| --- | --- |\n| Nómina | 1200 |'),
@@ -77,7 +80,7 @@ describe('cascada de extraccion de contexto de escritorio', () => {
   it('nivel A marca el adjunto cuando el archivo en disco esta desactualizado', async () => {
     const deps = makeDeps({
       listOfficeDocuments: vi.fn(async () => [
-        { path: 'C:\\Users\\ana\\Presupuesto 2026.xlsx', name: 'Presupuesto 2026.xlsx', saved: false },
+        { path: excelPath, name: 'Presupuesto 2026.xlsx', saved: false },
       ]),
     });
 
@@ -99,7 +102,7 @@ describe('cascada de extraccion de contexto de escritorio', () => {
   it('descarta la ruta que no corresponde a la ventana marcada', async () => {
     const deps = makeDeps({
       listOfficeDocuments: vi.fn(async () => [
-        { path: 'C:\\Users\\ana\\Otro libro.xlsx', name: 'Otro libro.xlsx', saved: true },
+        { path: path.resolve('docs', 'Otro libro.xlsx'), name: 'Otro libro.xlsx', saved: true },
       ]),
     });
 
@@ -191,19 +194,20 @@ describe('cascada de extraccion de contexto de escritorio', () => {
 });
 
 describe('emparejado de documento con ventana', () => {
+  const contractPath = path.resolve('docs', 'Contrato.docx');
   const documentos = [
-    { path: 'C:\\docs\\Presupuesto 2026.xlsx', name: 'Presupuesto 2026.xlsx', saved: true },
-    { path: 'C:\\docs\\Contrato.docx', name: 'Contrato.docx', saved: true },
+    { path: excelPath, name: 'Presupuesto 2026.xlsx', saved: true },
+    { path: contractPath, name: 'Contrato.docx', saved: true },
   ];
 
   it('empareja por nombre base porque Office omite la extension en el titulo', () => {
     expect(matchDocumentToWindow('Presupuesto 2026 - Excel', documentos)?.path)
-      .toBe('C:\\docs\\Presupuesto 2026.xlsx');
+      .toBe(excelPath);
   });
 
   it('empareja tambien cuando el titulo conserva la extension', () => {
     expect(matchDocumentToWindow('Contrato.docx - Word', documentos)?.path)
-      .toBe('C:\\docs\\Contrato.docx');
+      .toBe(contractPath);
   });
 
   it('devuelve null cuando ningun documento corresponde al titulo', () => {

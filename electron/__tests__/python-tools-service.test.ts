@@ -65,7 +65,7 @@ describe('degradación cuando Python no está instalado', () => {
     const { service } = createService({ runtimeInstalled: false });
 
     expect(service.isAvailable()).toBe(false);
-    const result = await service.parseDocument('C:/facturas/marzo.pdf');
+    const result = await service.parseDocument(path.join(tempDir, 'marzo.pdf'));
 
     expect(result.success).toBe(false);
     if (result.success) throw new Error('inalcanzable');
@@ -106,12 +106,13 @@ describe('configuración de privacidad', () => {
   it('pide la redacción al sidecar solo si el usuario la activó', async () => {
     const { service, internals } = createService({ runtimeInstalled: true });
     const send = vi.spyOn(internals, 'send').mockResolvedValue({ success: true, data: {} });
+    const documentPath = path.join(tempDir, 'marzo.pdf');
 
-    await service.parseDocument('C:/facturas/marzo.pdf');
+    await service.parseDocument(documentPath);
     expect(send.mock.calls[0][1]).toMatchObject({ redact: false });
 
     service.setPrivacyConfig({ redactDocuments: true });
-    await service.parseDocument('C:/facturas/marzo.pdf');
+    await service.parseDocument(documentPath);
     // La redacción ocurre DENTRO de Python: el dato sensible nunca llega aquí.
     expect(send.mock.calls[1][1]).toMatchObject({ redact: true });
   });

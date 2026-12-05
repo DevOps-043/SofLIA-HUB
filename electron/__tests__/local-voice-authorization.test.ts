@@ -193,7 +193,7 @@ describe('Autorización integrada de voz local', () => {
     expect(runtime.setConfig).not.toHaveBeenCalled(); expect(runtime.installModel).not.toHaveBeenCalled(); expect(runtime.probeMic).not.toHaveBeenCalled();
   });
   it('proyecta estado y configuración sin rutas ni error libre', async () => {
-    config.modelPath = 'C:/privado/modelo';
+    config.modelPath = path.resolve('privado', 'modelo');
     const result = await invoke('voice:get-status');
     expect(result).toMatchObject({ success: true, status: { modelInstalled: true, approvalRequired: true } }); expect(JSON.stringify(result)).not.toContain('privado');
   });

@@ -1,6 +1,7 @@
 import './computer-use-handlers.mocks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawn } from 'node:child_process';
+import os from 'node:os';
 import { handleUseComputer } from '../computer-use/gui-tool';
 import { executeToolDirect } from '../computer-use/tool-dispatch';
 import { handleTakeScreenshot } from '../computer-use/screenshot-tool';
@@ -14,6 +15,7 @@ const capture = { success: true, image: 'data:image/png;base64,aW1hZ2VuLWZpY3RpY
 let fake: ReturnType<typeof guiProcessFixture>;
 beforeEach(() => {
   vi.clearAllMocks(); resetAuthStateForTests(); setAuthState({ authenticated: true, userId: 'usuario-qa' });
+  vi.spyOn(os, 'platform').mockReturnValue('win32');
   fake = guiProcessFixture();
   vi.mocked(spawn).mockImplementation(() => { queueMicrotask(() => fake.close()); return fake.child as unknown as ReturnType<typeof spawn>; });
   vi.mocked(handleTakeScreenshot).mockResolvedValue(capture);
