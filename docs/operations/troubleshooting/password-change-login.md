@@ -25,11 +25,12 @@ SOFIA es la única autenticación visible. Después de validar el login y la mem
 2. comprueba una membresía activa del mismo sujeto;
 3. obtiene el correo únicamente de la identidad verificada;
 4. genera en Lia un token de un solo uso para ese correo;
-5. devuelve solo `tokenHash` y evita caché.
+5. registra el vínculo federado y asegura el perfil mínimo del UUID operativo;
+6. devuelve solo `tokenHash` y evita caché.
 
 El cliente canjea el hash inmediatamente y recibe una sesión Lia ordinaria. Una cuenta Lia existente conserva su UUID y, por tanto, la propiedad/RLS de sus conversaciones. Si falta, `generateLink` crea el usuario de forma idempotente sin compartir una contraseña.
 
-La sincronización auxiliar actualiza el perfil existente de ese UUID con la sesión ordinaria de Lia. Si falta el perfil, el cliente conserva la sesión y registra el incidente. El aprovisionamiento corresponde al backend de Lia.
+Si falta el perfil, un nuevo intercambio permite que el backend cree la fila mínima. Si el aprovisionamiento falla, los registros de la función indican la etapa `lia_profile` y el intercambio continúa. La sincronización auxiliar usa la sesión ordinaria de Lia para actualizar únicamente el perfil propio. El cliente registra la ausencia si todavía no encuentra el perfil.
 
 El cliente contrasta la sesión Lia con el correo de la sesión Auth SOFIA.
 El correo del perfil puede quedar desactualizado tras un cambio. Electron
