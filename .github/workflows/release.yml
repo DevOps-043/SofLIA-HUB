@@ -290,7 +290,12 @@ jobs:
       - name: Install Linux smoke dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libportaudio2
+          sudo apt-get install -y xvfb libportaudio2 pulseaudio
+
+      - name: Iniciar servidor de audio para la validación de Python
+        run: |
+          env -i HOME="$HOME" PATH="$PATH" pulseaudio --start --exit-idle-time=-1
+          env -i HOME="$HOME" PATH="$PATH" pactl info
 
       - name: Install dependencies
         run: npm ci

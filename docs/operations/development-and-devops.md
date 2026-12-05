@@ -195,6 +195,11 @@ conserva build, equivalente al destino Windows en ese runner). Las tres cadenas
 incluyen presentaciones, audiovisual y Zoom. Esta configuración local no demuestra
 una ejecución remota ni firma/notarización de artefactos.
 
+El runner Linux inicia PulseAudio como usuario antes de compilar y comprueba
+la conexión con `pactl` usando el mismo entorno mínimo que el validador Python.
+Así se comprueba la carga real de PortAudio durante la preparación y el
+empaquetado, también en runners sin escritorio.
+
 ESLint fija su raíz al directorio de configuración y excluye .worktrees/: esos
 checkouts se verifican desde su propia raíz. No se relajan reglas ni se oculta
 la deuda histórica del checkout principal.
