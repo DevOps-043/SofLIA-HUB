@@ -78,6 +78,8 @@ export type IntegratedBrowserViewMode = 'single' | 'split' | 'overlay';
 
 export interface IntegratedBrowserTabState {
   id: string;
+  /** Asociación temporal emitida por main al convertir una apertura web. */
+  openedBy?: { tabId: string; at: number };
   url: string;
   title: string;
   isLoading: boolean;

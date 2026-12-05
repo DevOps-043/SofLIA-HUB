@@ -226,7 +226,10 @@ anterior pestaña, estado de tarea, pausar, reanudar, detener y tomar control.
 `read_active_document` también permite buscar una frase literal y devuelve
 hasta cinco fragmentos del documento autorizado sin desplazar la pestaña.
 Si el clic invalida la lectura al abrir el enlace, el chat vuelve a pedir el DOM
-solo cuando la misma pestaña muestra el destino observado y la autorización sigue vigente.
+cuando el navegador confirma el destino observado y la autorización sigue vigente.
+Para una pestaña nueva, main registra en memoria el abridor y el momento de la
+apertura. El chat comprueba esa procedencia desde el clic y la URL observada
+antes de repetir la lectura.
 Si se cancela un turno durante la carga, la pestaña conserva el último documento
 y omite los errores de Chromium asociados a esa cancelación.
 Frases no reconocidas con ese prefijo reciben ayuda, no se envían al modelo.

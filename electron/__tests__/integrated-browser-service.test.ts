@@ -4225,6 +4225,9 @@ describe('IntegratedBrowserService', () => {
     // El popup con destino real sigue convirtiendose en pestaña interna.
     expect(popup.action).toBe('deny');
     await vi.waitFor(() => expect(service.getState().tabs.map((tab) => tab.url)).toContain('https://accounts.example/oauth'));
+    const [sourceTab, openedTab] = service.getState().tabs;
+    expect(sourceTab.openedBy).toBeUndefined();
+    expect(openedTab.openedBy).toEqual({ tabId: sourceTab.id, at: expect.any(Number) });
     // Y ya no queda ninguna pestaña vacia de las que dejaba el PiP.
     expect(service.getState().tabs.filter((tab) => tab.url === 'about:blank')).toHaveLength(0);
   });

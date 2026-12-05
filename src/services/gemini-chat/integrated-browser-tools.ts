@@ -176,6 +176,7 @@ export async function executeIntegratedBrowserTool(
       previousDownloads = new Set(baseline.downloads?.map(download => download.id));
     }
     signal?.throwIfAborted();
+    const clickedAt = Date.now();
     const result = option !== undefined ? await api.clickElement(ref, review.requireFullAccess, option)
       : review.requireFullAccess ? await api.clickElement(ref, true) : await api.clickElement(ref);
     signal?.throwIfAborted();
@@ -187,7 +188,7 @@ export async function executeIntegratedBrowserTool(
       untrustedContent: true,
     });
     const downloadAttempt = previousDownloads && await observeNewBrowserDownloads(previousDownloads, signal);
-    const observation = await readDomAfterAction(signal, previousDownloads || !review.href ? undefined : review);
+    const observation = await readDomAfterAction(signal, previousDownloads || !review.href ? undefined : { ...review, clickedAt });
     signal?.throwIfAborted();
     return serializeInteraction(result, observation, downloadAttempt && { ...downloadAttempt, sourcePage: review.sourcePage }, review.sourcePage, option);
   }
@@ -482,7 +483,7 @@ function serializeObservation(result: IntegratedBrowserObservationResponse, erro
   });
 }
 
-async function readDomAfterAction(signal?: AbortSignal, link?: BrowserClickNavigation): Promise<IntegratedBrowserObservationResponse> {
+async function readDomAfterAction(signal?: AbortSignal, link?: BrowserClickNavigation & { clickedAt: number }): Promise<IntegratedBrowserObservationResponse> {
   const deadline = Date.now() + ACTION_NAVIGATION_WAIT_MS;
   try {
     let result = await integratedBrowserService.getDomObservation();
@@ -499,7 +500,8 @@ async function readDomAfterAction(signal?: AbortSignal, link?: BrowserClickNavig
     if (link && !result.observation && !result.state?.error && !isPageLoading(result)
       && result.observationStatus?.enabled !== false && link.href !== sanitizeObservedUrl(link.sourcePage)) {
       // También puede perder vigencia la primera lectura después de que termine
-      // la carga. Solo se vuelve a leer el destino observado en la misma pestaña.
+      // la carga. La pestaña debe ser la original o una apertura de esa pestaña
+      // registrada por main después del clic y con el destino exacto observado.
       const source = sanitizeObservedUrl(link.sourcePage);
       const recoveryDeadline = Math.min(deadline, Date.now() + LINK_RECOVERY_WAIT_MS);
       while (Date.now() + LINK_OBSERVATION_GRACE_MS <= recoveryDeadline) {
@@ -507,14 +509,19 @@ async function readDomAfterAction(signal?: AbortSignal, link?: BrowserClickNavig
         signal?.throwIfAborted();
         const current = await integratedBrowserService.getState();
         const state = current.state;
-        if (!current.success || !state?.isVisible || state.error || state.activeTabId !== link.tabId) break;
+        if (!current.success || !state?.isVisible || state.error || !state.activeTabId) break;
         const url = sanitizeObservedUrl(state.url);
+        const activeId = state.activeTabId;
+        if (activeId !== link.tabId) {
+          const opening = state.tabs?.find(tab => tab.id === activeId)?.openedBy;
+          if (url !== link.href || opening?.tabId !== link.tabId || opening.at < link.clickedAt) break;
+        }
         if (url !== source && url !== link.href) break;
         if (url !== link.href || state.isLoading) continue;
         const next = await integratedBrowserService.getDomObservation();
         signal?.throwIfAborted();
         if (next.state?.error || next.observationStatus?.enabled === false) break;
-        if (next.success && !next.state?.isLoading && next.observation?.tabId === link.tabId
+        if (next.success && !next.state?.isLoading && next.observation?.tabId === activeId
           && sanitizeObservedUrl(next.observation.dom.url) === link.href) return next;
       }
     }
