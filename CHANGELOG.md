@@ -6,6 +6,64 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Sin publicar]
 
+## [1.0.0] - 2026-12-05
+
+Esta versión reúne el nuevo espacio de proyectos, las mejoras del aula de
+Learning y las correcciones de navegación, acceso y actualización.
+
+### Novedades
+
+- **Proyectos y tareas desde el Hub.** Se incorpora un tablero y una lista con
+  filtros, edición de tareas y gestión de integrantes. Los proyectos pueden
+  usar carpetas locales o ubicaciones de Google Drive y OneDrive con una
+  cuenta vinculada.
+- **Archivos, páginas y chats de proyecto.** Se pueden previsualizar archivos,
+  guardar páginas del navegador y retomar las conversaciones del proyecto
+  desde el mismo espacio.
+- **Aula síncrona de Learning.** Se amplía el estudio del instructor con
+  escenas, materiales y salas de trabajo. La disponibilidad de vídeo,
+  grabaciones privadas y otros controles depende de la configuración de
+  Learning y del proveedor de la organización.
+- **Producción audiovisual.** Los flujos habilitados pueden generar vídeos con
+  escenas animadas, transiciones y mezcla de audio.
+- **Interfaz de SofLIA renovada.** Se incorpora el avatar reactivo en la orbe
+  y el chat. Se actualizan los iconos y se reorganizan Ajustes y Actualizaciones.
+
+### Mejoras
+
+- SofLIA conserva el contexto al seguir enlaces, incluso cuando abren otra
+  pestaña. Se mejora la lectura después de desplazarse o esperar a que cargue
+  el contenido, y se recuperan clics en controles parcialmente cubiertos.
+- Se mejora la continuidad entre el chat principal y el flotante, así como
+  el acceso a los documentos del espacio activo desde el chat.
+- El historial de Actualizaciones se genera a partir del changelog. Las
+  notificaciones distinguen los errores recuperables y permiten reintentar
+  la descarga tras una interrupción de red.
+- La distribución de Windows incorpora la preparación de un motor de voz
+  firmado y la comprobación de integridad de los componentes del instalador.
+
+### Correcciones
+
+- Se corrigen el acceso operativo de Lia tras iniciar sesión y la recuperación
+  de sus conversaciones con la cuenta correspondiente.
+- Se corrigen la creación y asignación de equipos en IRIS y el guardado de
+  tareas. La creación y la asignación de un equipo se confirman juntas.
+- Volver a guardar una página del proyecto confirma el marcador existente.
+- Se corrigen fallos de navegación que podían dejar una pestaña inutilizable
+  tras detener al agente, y problemas de continuidad al abrir archivos o
+  aplicaciones desde el escritorio.
+- Se corrigen el arranque del instalador de Windows y la preparación de los
+  recursos de voz necesarios para la instalación.
+
+### Seguridad y privacidad
+
+- Se refuerzan la custodia de sesiones y credenciales en el proceso principal
+  y las comprobaciones de cuenta, organización y permisos en proyectos,
+  archivos, correo y otras integraciones.
+- Se refuerza la validación de contenidos recibidos de archivos y servicios
+  externos y se actualizan Electron y dependencias con correcciones de
+  seguridad.
+
 ## [0.9.9] - 2026-10-11
 
 Esta actualización reúne las mejoras recientes de navegación, asistencia con
