@@ -290,7 +290,7 @@ jobs:
       - name: Install Linux smoke dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libportaudio2 pulseaudio
+          sudo apt-get install -y xvfb libportaudio2 pulseaudio libarchive-tools
 
       - name: Iniciar servidor de audio para la validación de Python
         run: |

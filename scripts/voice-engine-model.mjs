@@ -21,8 +21,11 @@ export async function prepareVoiceModel(root) {
   if (!fs.existsSync(archive)) await download(model.url, archive);
   if (createHash('sha256').update(fs.readFileSync(archive)).digest('hex') !== model.sha256) throw new Error('SHA256 del modelo español incorrecto.');
   const stage = fs.mkdtempSync(path.join(cache, 'extract-'));
-  const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/tar.exe') : 'tar';
-  execFileSync(tar, ['-xf', archive, '-C', stage], { windowsHide: true, timeout: 180000 });
+  const tar = process.platform === 'linux' ? 'bsdtar' : 'tar';
+  const extractor = process.platform === 'win32'
+    ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/tar.exe')
+    : tar;
+  execFileSync(extractor, ['-xf', archive, '-C', stage], { windowsHide: true, timeout: 180000 });
   const extracted = path.join(stage, model.directory); assertModel(extracted);
   const models = path.join(root, 'models'); fs.mkdirSync(models, { recursive: true });
   if (fs.lstatSync(models).isSymbolicLink()) throw new Error('El directorio de modelos no puede ser un enlace.');

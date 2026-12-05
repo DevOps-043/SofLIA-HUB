@@ -198,7 +198,9 @@ una ejecución remota ni firma/notarización de artefactos.
 El runner Linux inicia PulseAudio como usuario antes de compilar y comprueba
 la conexión con `pactl` usando el mismo entorno mínimo que el validador Python.
 Así se comprueba la carga real de PortAudio durante la preparación y el
-empaquetado, también en runners sin escritorio.
+empaquetado, también en runners sin escritorio. Para preparar el modelo de voz
+en Linux se requiere `bsdtar` del paquete `libarchive-tools`, que extrae el ZIP
+después de verificar su SHA-256.
 
 ESLint fija su raíz al directorio de configuración y excluye .worktrees/: esos
 checkouts se verifican desde su propia raíz. No se relajan reglas ni se oculta
