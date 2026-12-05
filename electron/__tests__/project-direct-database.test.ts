@@ -15,6 +15,7 @@ let api: ProjectHubApiService;
 let calls: Array<{ url: URL; method: string; body?: Row | Row[] }>;
 let failTable: string | undefined;
 let failCode = '42501';
+let failEvidenceWriteOnly: boolean;
 let afterQuery: ((table: string) => void) | undefined;
 const auth = { userId: actor, assertCurrent: () => {}, signal: new AbortController().signal };
 
@@ -23,7 +24,7 @@ function client(host: string) {
     const url = new URL(String(input)); const table = url.pathname.split('/').pop()!; const method = init?.method ?? 'GET';
     const body = init?.body ? JSON.parse(String(init.body)) as Row | Row[] : undefined;
     calls.push({ url, method, body });
-    if (table === failTable) return Response.json({ code: failCode, message: 'mensaje sensible que no debe salir' }, { status: 403 });
+    if (table === failTable && (!failEvidenceWriteOnly || method === 'POST')) return Response.json({ code: failCode, message: 'mensaje sensible que no debe salir' }, { status: 403 });
     if (table === 'hub_create_project_team_v1') return Response.json({ team_id: other, name: (body as Row).p_name });
     if (['pm_project_members', 'team_members'].includes(table) && url.searchParams.get('select')?.includes('user:account_users(')) {
       return Response.json({ code: 'PGRST201', message: 'Relación ambigua' }, { status: 300 });
@@ -55,7 +56,7 @@ function client(host: string) {
 beforeEach(() => {
   resetAuthStateForTests(); setAuthState({ authenticated: true, userId: actor });
   selection = { userId: actor, organizationId: organization, revision: 1 }; identity = actor;
-  calls = []; failTable = undefined; failCode = '42501'; afterQuery = undefined;
+  calls = []; failTable = undefined; failCode = '42501'; failEvidenceWriteOnly = false; afterQuery = undefined;
   tables = {
     organization_users: [{ organization_id: organization, user_id: actor, role: 'member', status: 'active' }],
     organizations: [{ id: organization, name: 'Organización de Learning', slug: 'org-learning', is_active: true }],
@@ -73,6 +74,29 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); resetAuthStateForTests(); });
 
 describe('Proyectos mediante la base de datos directa', () => {
+  it('confirma un marcador existente sin cambiar la página al volver a guardarla', async () => {
+    const url = 'https://example.test/guia';
+    const evidence = { type: 'link', source_system: 'soflia-browser', title: 'Título nuevo', external_reference: url, metadata: { url, saved_from: 'browser' }, items: [] };
+    const saved = { evidence_id: other, workspace_id: workspace, project_id: projectId, evidence_type: 'link', source_system: 'soflia-browser', version: 1, title: 'Título original', external_reference: url, metadata: evidence.metadata, archived_at: null };
+    tables.pm_project_evidence = [saved];
+    failTable = 'pm_project_evidence'; failCode = '23505';
+    failEvidenceWriteOnly = true;
+    expect(await api.addEvidence({ workspaceId: workspace, projectId, evidence }, auth)).toMatchObject({ success: true, data: saved });
+    expect(tables.pm_project_evidence).toEqual([saved]);
+    expect(calls.filter(call => call.method !== 'GET')).toHaveLength(1);
+  });
+
+  it('conserva el conflicto si dos URL largas sólo comparten los primeros 500 caracteres', async () => {
+    const prefix = 'https://example.test/' + 'a'.repeat(500);
+    const url = prefix + '/nueva';
+    const reference = url.slice(0, 500);
+    tables.pm_project_evidence = [{ evidence_id: other, workspace_id: workspace, project_id: projectId, evidence_type: 'link', source_system: 'soflia-browser', version: 1, external_reference: reference, metadata: { url: prefix + '/anterior', saved_from: 'browser' }, archived_at: null }];
+    const evidence = { type: 'link', source_system: 'soflia-browser', title: 'Página QA', external_reference: reference, metadata: { url, saved_from: 'browser' }, items: [] };
+    failTable = 'pm_project_evidence'; failCode = '23505';
+    failEvidenceWriteOnly = true;
+    expect(await api.addEvidence({ workspaceId: workspace, projectId, evidence }, auth)).toMatchObject({ success: false, code: 'CONFLICT' });
+  });
+
   it('crea y asigna un equipo con una sola petición y deja que IRIS derive la identidad', async () => {
     tables.organization_users[0].role = 'admin';
     const request = { workspaceId: workspace, projectId, team: { name: 'Equipo privado' } };
