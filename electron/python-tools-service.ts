@@ -167,7 +167,7 @@ export class PythonToolsService extends EventEmitter {
     if (this.connection) { const current = this.connection; await current.start(); return current; }
     if (this.restarts >= MAX_RESTARTS) throw new SidecarConnectionError('SIDECAR_START_FAILED', 'El sidecar de herramientas falló repetidamente; reinicia la app.');
     let proc: ChildProcessWithoutNullStreams;
-    try { proc = spawn(this.getPythonPath(), ['-u', this.getSidecarPath()], {
+    try { proc = spawn(this.getPythonPath(), ['-B', '-u', this.getSidecarPath()], {
       stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
     }); } catch (error) { this.restarts++; throw sidecarLaunchError(error); }
     const connection = new SidecarConnection(proc, { protocol: 1, readyTimeoutMs: 15_000,

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { app } from 'electron';
+import { hashVoiceEngine } from './voice-engine-integrity';
 
 const VERIFY_SCRIPT = "$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $env:SOFLIA_REPAIR_FILE; if($s.Status -ne 'Valid' -or !$s.SignerCertificate -or !$s.TimeStamperCertificate -or $s.SignerCertificate.Subject -cne $env:SOFLIA_REPAIR_SUBJECT){exit 1}; Write-Output 'voice-signature-ok'";
 const VERIFY_NATIVE_SCRIPT = "$ErrorActionPreference='Stop'; $root=Get-Item -LiteralPath $env:SOFLIA_ENGINE_ROOT -Force; if($root.Attributes -band [IO.FileAttributes]::ReparsePoint){exit 1}; $count=0; foreach($f in Get-ChildItem -LiteralPath $root.FullName -Recurse -Force){if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){exit 1}; if(!$f.PSIsContainer -and $f.Extension -in @('.exe','.dll','.pyd','.node')){$s=Get-AuthenticodeSignature -LiteralPath $f.FullName; if($s.Status -ne 'Valid' -or !$s.SignerCertificate){exit 1}; $count++}}; if($count -eq 0){exit 1}; Write-Output 'voice-native-signatures-ok'";
@@ -42,19 +43,36 @@ async function ready(root: string): Promise<boolean> {
   } catch { return false; }
 }
 
-/** Contenedor local firmado: nunca pip, shell ni descarga de código en equipos de usuarios. */
-export async function ensureSignedVoiceEngine(): Promise<string> {
-  const restored = restoredVoiceEngineDirectory();
-  for (const root of [restored, process.resourcesPath]) if (await ready(root)) return root;
-  let subject: string;
+function readEngineMetadata(): { version?: unknown; subject?: unknown; sha256?: unknown } {
   try {
     const metadataPath = path.join(app.getAppPath(), 'package.json');
-    if (fs.statSync(metadataPath).size > 65536) throw new Error('voice_engine_untrusted');
-    const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf8')).sofliaVoiceEngine;
-    if (metadata?.version !== app.getVersion() || typeof metadata.subject !== 'string' || !metadata.subject.trim()
-      || metadata.subject.length > 2048 || /[\r\n\0]/u.test(metadata.subject)) throw new Error('voice_engine_untrusted');
-    subject = metadata.subject;
-  } catch { throw new Error('voice_engine_untrusted'); }
+    if (fs.statSync(metadataPath).size <= 65536) {
+      const metadata: unknown = JSON.parse(fs.readFileSync(metadataPath, 'utf8')).sofliaVoiceEngine;
+      if (metadata && typeof metadata === 'object') return metadata;
+    }
+  } catch { /* La ruta normal puede usar un motor con Authenticode válido. */ }
+  return {};
+}
+
+/** La huella autoriza sólo los recursos instalados de la edición excepcional. */
+export async function ensurePackagedVoiceEngine(): Promise<string> {
+  const metadata = readEngineMetadata();
+  if ('sha256' in metadata) {
+    if (!app.isPackaged || process.platform !== 'win32' || app.getVersion() !== '1.0.0' || metadata.version !== '1.0.0'
+      || typeof metadata.sha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(metadata.sha256)) throw new Error('voice_engine_untrusted');
+    const root = process.resourcesPath;
+    const actual = await hashVoiceEngine(root).catch(() => null);
+    if (actual !== metadata.sha256) throw new Error('voice_engine_untrusted');
+    if (await execute(path.join(root, 'python/python.exe'), ['-I', '-B', '-c', PROBE]) !== 'voice-engine-ready') {
+      throw new Error('voice_setup_failed');
+    }
+    return root;
+  }
+  const restored = restoredVoiceEngineDirectory();
+  for (const root of [restored, process.resourcesPath]) if (await ready(root)) return root;
+  const { subject } = metadata;
+  if (metadata.version !== app.getVersion() || typeof subject !== 'string' || !subject.trim()
+    || subject.length > 2048 || /[\r\n\0]/u.test(subject)) throw new Error('voice_engine_untrusted');
   const helper = path.join(process.resourcesPath, 'voice-engine/Soflia-Voice-Engine.exe');
   const env = environment(); env.SOFLIA_REPAIR_FILE = helper; env.SOFLIA_REPAIR_SUBJECT = subject;
   try {

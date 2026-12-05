@@ -10,7 +10,7 @@ const targets = { win: ['--win'], mac: ['--mac'], linux: ['--linux', 'AppImage',
 export function distributionPlan(platform, target) {
   if (target && !Object.hasOwn(targets, target)) throw new Error('Destino de distribución inválido.');
   const windows = target === 'win' || !target && platform === 'win32';
-  if (windows && platform !== 'win32') throw new Error('La distribución firmada de Windows se construye en Windows.');
+  if (windows && platform !== 'win32') throw new Error('La distribución de Windows se construye en Windows.');
   return { windows, arguments: [...(targets[target] || []), ...(windows ? ['--config', 'electron-builder.windows.cjs'] : []), '--publish', 'never'] };
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -18,6 +18,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (process.argv.length > 3) throw new Error('Sólo se permite un destino de distribución.');
     const plan = distributionPlan(process.platform, process.argv[2]);
     if (process.env.SOFLIA_UNSIGNED_QA) throw new Error('Una distribución no admite SOFLIA_UNSIGNED_QA.');
+    if (process.env.SOFLIA_UNSIGNED_WINDOWS_RELEASE && !plan.windows) throw new Error('La excepción de firma requiere el destino Windows.');
     await prepareVoiceEngine(root);
     const npm = process.env.npm_execpath;
     if (!npm || !path.isAbsolute(npm)) throw new Error('Ejecuta la distribución mediante npm run build.');

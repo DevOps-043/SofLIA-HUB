@@ -12,10 +12,17 @@ requerir pip, Python del sistema ni descarga del modelo básico.
 ### Requirement: Firma de publicación
 La publicación Windows MUST exigir identidad de firma, Authenticode válido para
 cada binario PE y firma del editor esperado para ejecutables propios. MUST NOT
-publicar si falta configuración, hay firma inválida o artefactos no verificados.
+publicar si falta configuración, hay firma inválida o artefactos no verificados,
+salvo la excepción autorizada y limitada a Windows 1.0.0.
+
+#### Scenario: Excepción de publicación para 1.0.0
+- **WHEN** se despacha manualmente el workflow con la excepción explícita y el manifiesto declara Windows 1.0.0
+- **THEN** se generan instaladores de distribución sin firma, el build verifica el SHA-256 de los recursos de voz empaquetados y main verifica la misma huella antes de usar el motor incluido.
+- **AND** el motor se usa desde los recursos instalados y no se ofrece reparación automática en ese paquete.
+- **AND** un archivo alterado, ausente o ajeno al inventario de voz se rechaza antes de lanzar el motor.
 
 #### Scenario: Firma ausente
-- **WHEN** el build de publicación carece de identidad o deja un PE sin firma válida
+- **WHEN** el build de publicación normal carece de identidad o deja un PE sin firma válida
 - **THEN** falla antes de subir instaladores
 
 #### Scenario: Verificación local del empaquetado

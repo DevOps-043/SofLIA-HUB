@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { TOOLS_RUNTIME_FILES, pythonExecutable, validateRuntime } = require('./python-runtime-support.cjs');
+const { unsignedWindowsRelease } = require('./windows-signing.cjs');
 
 module.exports = async function verifyPackagedPython(context) {
   const platform = context.electronPlatformName;
@@ -20,6 +21,13 @@ module.exports = async function verifyPackagedPython(context) {
     if (!stat?.isFile() || stat.size === 0) {
       throw new Error(`[Instalador] Recurso Python ausente o incompleto: ${requiredPath}`);
     }
+  }
+
+  if (platform === 'win32' && unsignedWindowsRelease(context.packager.appInfo.version)) {
+    const { hashVoiceEngine } = await import('../electron/python/voice-engine-integrity.ts');
+    const expected = context.packager.config.extraMetadata?.sofliaVoiceEngine?.sha256;
+    if (await hashVoiceEngine(resourcesDir) !== expected) throw new Error('[Instalador] La huella del motor de voz empaquetado no coincide.');
+    console.log('[Instalador] SHA-256 del motor de voz empaquetado verificado.');
   }
 
   // La misma compuerta de preparación comprueba versión, pip, voz y documentos.

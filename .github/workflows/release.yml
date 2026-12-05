@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      unsigned_windows_1_0_0:
+        description: "Publicar Windows 1.0.0 sin firma (excepción autorizada para esta versión)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,8 +66,14 @@ jobs:
 
       - name: Get version from package.json
         id: version
+        env:
+          ALLOW_UNSIGNED_WINDOWS: ${{ inputs.unsigned_windows_1_0_0 }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
+          if [ "$ALLOW_UNSIGNED_WINDOWS" = "true" ] && [ "$VERSION" != "1.0.0" ]; then
+            echo "::error::La excepción de firma sólo admite la versión 1.0.0."
+            exit 1
+          fi
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Validate releases token
@@ -109,6 +120,7 @@ jobs:
     timeout-minutes: 90
     environment: windows-release
     env:
+      SOFLIA_UNSIGNED_WINDOWS_RELEASE: ${{ inputs.unsigned_windows_1_0_0 && '1.0.0' || '' }}
       SOFLIA_SIGNING_PROVIDER: azure
       SOFLIA_WINDOWS_PUBLISHER: ${{ vars.SOFLIA_WINDOWS_PUBLISHER }}
       SOFLIA_SIGNING_ENDPOINT: ${{ vars.SOFLIA_SIGNING_ENDPOINT }}
@@ -128,11 +140,13 @@ jobs:
         run: npm ci
 
       - name: Preparar .NET para el cliente de firma
+        if: ${{ !inputs.unsigned_windows_1_0_0 }}
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '10.0.x'
 
       - name: Preparar cliente de firma con SHA256 fijado
+        if: ${{ !inputs.unsigned_windows_1_0_0 }}
         shell: pwsh
         run: |
           npm run windows:signing:setup
@@ -142,6 +156,7 @@ jobs:
           "SOFLIA_SIGNING_DLIB_PATH=$dlibPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Comprobar configuración de firma antes de compilar
+        if: ${{ !inputs.unsigned_windows_1_0_0 }}
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -183,10 +198,30 @@ jobs:
       - name: Build Electron app (Windows)
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ !inputs.unsigned_windows_1_0_0 && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_ID: ${{ !inputs.unsigned_windows_1_0_0 && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ !inputs.unsigned_windows_1_0_0 && secrets.AZURE_CLIENT_SECRET || '' }}
         run: npm run build:win
+
+      - name: Verificar instaladores sin firma y manifiesto de actualización
+        if: inputs.unsigned_windows_1_0_0
+        shell: pwsh
+        run: |
+          $releaseDirectory = 'release/1.0.0'
+          $setupName = 'Soflia-Hub-Windows-1.0.0-Setup.exe'
+          $setup = Join-Path $releaseDirectory $setupName
+          foreach ($name in @($setupName, 'Soflia-Hub-Windows-1.0.0-Install.exe')) {
+            $file = Get-Item -LiteralPath (Join-Path $releaseDirectory $name)
+            if ($file.Length -le 0 -or (Get-AuthenticodeSignature -LiteralPath $file.FullName).Status -ne 'NotSigned') {
+              throw "Instalador de Windows inesperado: $name"
+            }
+          }
+          if ((Get-Item -LiteralPath "$setup.blockmap").Length -le 0) { throw 'Mapa de bloques del instalador vacío.' }
+          $sha512 = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash -LiteralPath $setup -Algorithm SHA512).Hash))
+          $manifest = Get-Content -LiteralPath (Join-Path $releaseDirectory 'latest.yml')
+          if ($manifest -cnotcontains "path: $setupName" -or $manifest -cnotcontains "sha512: $sha512") {
+            throw 'El manifiesto de actualización no corresponde al instalador Windows 1.0.0.'
+          }
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

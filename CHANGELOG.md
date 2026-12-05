@@ -39,8 +39,8 @@ Learning y las correcciones de navegación, acceso y actualización.
 - El historial de Actualizaciones se genera a partir del changelog. Las
   notificaciones distinguen los errores recuperables y permiten reintentar
   la descarga tras una interrupción de red.
-- La distribución de Windows incorpora la preparación de un motor de voz
-  firmado y la comprobación de integridad de los componentes del instalador.
+- El instalador de Windows incluye el motor de voz local y el modelo de
+  español para el dictado.
 
 ### Correcciones
 
@@ -57,6 +57,9 @@ Learning y las correcciones de navegación, acceso y actualización.
 
 ### Seguridad y privacidad
 
+- Los instaladores de Windows 1.0.0 se distribuyen sin firma Authenticode. Esta
+  edición verifica la integridad del motor de voz incluido por SHA-256. Si
+  esos archivos se dañan, la recuperación requiere reinstalar la aplicación.
 - Se refuerzan la custodia de sesiones y credenciales en el proceso principal
   y las comprobaciones de cuenta, organización y permisos en proyectos,
   archivos, correo y otras integraciones.

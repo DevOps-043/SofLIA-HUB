@@ -5,7 +5,7 @@ import { preparePrivatePython } from '../python/automatic-setup';
 
 const { execute, signed } = vi.hoisted(() => ({ execute: vi.fn(), signed: vi.fn() }));
 vi.mock('node:child_process', () => ({ execFile: execute }));
-vi.mock('../python/signed-engine', () => ({ ensureSignedVoiceEngine: signed }));
+vi.mock('../python/signed-engine', () => ({ ensurePackagedVoiceEngine: signed }));
 const resourcesDescriptor = Object.getOwnPropertyDescriptor(process, 'resourcesPath');
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllEnvs(); execute.mockReset(); signed.mockReset();

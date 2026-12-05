@@ -1,6 +1,15 @@
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
+function unsignedWindowsRelease(version, env = process.env, platform = process.platform) {
+  const requested = env.SOFLIA_UNSIGNED_WINDOWS_RELEASE;
+  if (!requested) return false;
+  if (requested !== '1.0.0' || version !== requested || platform !== 'win32' || env.SOFLIA_UNSIGNED_QA) {
+    throw new Error('La excepción de firma sólo está permitida para la distribución Windows 1.0.0.');
+  }
+  return true;
+}
+
 function signingConfiguration(env = process.env) {
   const provider = env.SOFLIA_SIGNING_PROVIDER;
   if (!['azure', 'certificate-store'].includes(provider)) throw new Error('Configura SOFLIA_SIGNING_PROVIDER: azure o certificate-store.');
@@ -32,7 +41,7 @@ function runSigning(action, target, options = {}) {
   return output.trim() ? JSON.parse(output.trim().replace(/^\uFEFF/u, '')) : null;
 }
 
-module.exports = { signingConfiguration, runSigning };
+module.exports = { signingConfiguration, runSigning, unsignedWindowsRelease };
 if (require.main === module) {
   try { console.log(JSON.stringify(runSigning(process.argv[2] || 'Check', process.argv[3]))); }
   catch (error) { console.error(`[Firma Windows] ${error.message}`); process.exitCode = 1; }

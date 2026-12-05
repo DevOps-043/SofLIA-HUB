@@ -53,8 +53,8 @@ function runtimeEnvironment(directory, platform = process.platform, source = pro
 function validateRuntime(directory, platform = process.platform, readerDirectory = path.join(__dirname, '..', 'python', 'tools_sidecar')) {
   const options = { encoding: 'utf8', env: runtimeEnvironment(directory, platform), windowsHide: true, timeout: 120000 };
   const executable = pythonExecutable(directory, platform);
-  execFileSync(executable, ['-I', '-m', 'pip', '--isolated', 'check'], options);
-  const result = execFileSync(executable, ['-I', '-c',
+  execFileSync(executable, ['-I', '-B', '-m', 'pip', '--isolated', 'check'], options);
+  const result = execFileSync(executable, ['-I', '-B', '-c',
     'import sys; '
     + `sys.path.insert(0, ${JSON.stringify(path.resolve(readerDirectory))}); `
     + 'from pathlib import Path; from reader_dependencies import assert_locked_reader_versions, assert_bootstrap_versions; '

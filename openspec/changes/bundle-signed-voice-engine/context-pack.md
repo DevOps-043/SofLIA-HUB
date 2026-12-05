@@ -8,11 +8,13 @@
 - No objetivos: cambiar políticas de Windows, crear credenciales/certificados,
   publicar versiones, instalar modelo grande/Whisper/Piper opcionales ni prometer
   funcionamiento offline de los proveedores de síntesis/conversación remotos.
-- Restricciones: conservar cambios previos de voz, sesiones y límites IPC; no
-  guardar secretos ni emitir una publicación Windows sin firma configurada.
+- Restricciones: conservar cambios previos de voz, sesiones y límites IPC.
+  Los secretos permanecen fuera del repositorio. La excepción autorizada
+  se limita a la publicación manual de Windows 1.0.0.
 - Contratos: recursos empaquetados y metadata del editor; mismas APIs de voz.
-- HITL: usuario autorizó implementar empaquetado/firma; no autorizó publicar ni
-  mutar identidades en Azure/GitHub. Instalar dependencias del build está en alcance.
+- HITL: el usuario autorizó publicar Windows 1.0.0 sin firma y verificar el
+  motor incluido por SHA-256, con reparación automática reservada para un
+  motor firmado.
 - Aceptación: modelo básico incluido; inventario PE íntegro y firmas verificadas;
   reparación valida editor antes de ejecutar, extrae sin escape y revalida imports;
   falta de identidad o firma inválida rechaza publicación; documentación operable.

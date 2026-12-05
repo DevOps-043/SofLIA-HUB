@@ -7,9 +7,10 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { ZipArchive } from 'archiver';
 import { prepareVoiceModel } from './voice-engine-model.mjs';
+import { hashVoiceEngine } from '../electron/python/voice-engine-integrity.ts';
 
 const require = createRequire(import.meta.url);
-const { runSigning, signingConfiguration } = require('./windows-signing.cjs');
+const { runSigning, signingConfiguration, unsignedWindowsRelease } = require('./windows-signing.cjs');
 export const voiceRoot = fileURLToPath(new URL('../', import.meta.url));
 
 function archiveTree(zip, directory, prefix) {
@@ -26,17 +27,24 @@ function archiveTree(zip, directory, prefix) {
 
 export async function prepareVoiceEngine(root = voiceRoot) {
   const windows = process.platform === 'win32';
-  if (windows) { signingConfiguration(); runSigning('Check'); }
+  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const unsigned = unsignedWindowsRelease(version);
+  const signRuntime = windows && !unsigned;
+  if (signRuntime) { signingConfiguration(); runSigning('Check'); }
   execFileSync(process.execPath, [path.join(root, 'scripts/setup-python-runtime.js')], {
     cwd: root, stdio: 'inherit', windowsHide: true,
-    env: { ...process.env, SOFLIA_REQUIRE_WINDOWS_SIGNING: windows ? '1' : '0' }, timeout: 50 * 60_000,
+    env: { ...process.env, SOFLIA_REQUIRE_WINDOWS_SIGNING: signRuntime ? '1' : '0' }, timeout: 50 * 60_000,
   });
   const model = await prepareVoiceModel(root);
   if (!windows) return { model };
-  const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/u.test(version)) throw new Error('Versión de motor inválida.');
   const output = path.join(root, 'voice-engine'); fs.mkdirSync(output, { recursive: true });
   if (fs.lstatSync(output).isSymbolicLink()) throw new Error('El directorio del motor no puede ser un enlace.');
+  if (unsigned) {
+    const sha256 = await hashVoiceEngine(root, true);
+    fs.writeFileSync(path.join(output, 'unsigned-release.json'), JSON.stringify({ version, sha256 }), 'utf8');
+    return { model };
+  }
   const stage = fs.mkdtempSync(path.join(root, 'tmp', 'voice-engine-'));
   const archive = path.join(stage, 'engine.zip');
   await new Promise((resolve, reject) => {

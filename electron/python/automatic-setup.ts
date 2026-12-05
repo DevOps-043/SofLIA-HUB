@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { app } from 'electron';
-import { ensureSignedVoiceEngine } from './signed-engine';
+import { ensurePackagedVoiceEngine } from './signed-engine';
 
 /** Ejecuta únicamente el preparador distribuido; nunca un comando del renderer. */
 export async function preparePrivatePython(): Promise<void> {
-  if (app.isPackaged && process.platform === 'win32') { await ensureSignedVoiceEngine(); return; }
+  if (app.isPackaged && process.platform === 'win32') { await ensurePackagedVoiceEngine(); return; }
   const root = app.isPackaged ? path.join(process.resourcesPath, 'python-setup') : app.getAppPath();
   const destination = app.isPackaged ? path.join(app.getPath('userData'), 'python-runtime') : path.join(root, 'python-runtime');
   // El hijo no hereda las variables de Vite exigidas al proceso principal.

@@ -17,7 +17,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { SidecarConnection, SidecarConnectionError, sidecarLaunchError, sidecarStopError } from './python/sidecar-connection';
 import { preparePrivatePython } from './python/automatic-setup';
-import { ensureSignedVoiceEngine } from './python/signed-engine';
+import { ensurePackagedVoiceEngine } from './python/signed-engine';
 
 import type { VoicePassiveConfig as PublicVoicePassiveConfig, TtsVoiceInfo, MicDeviceInfo } from '../src/shared/local-voice';
 export type { TtsVoiceInfo, MicDeviceInfo } from '../src/shared/local-voice';
@@ -142,7 +142,7 @@ export class PythonRuntimeService extends EventEmitter {
       if (app.isPackaged && process.platform === 'win32') {
         if (this.setupState === 'ready') return;
         this.setupState = 'runtime';
-        this.windowsEngineRoot = await ensureSignedVoiceEngine();
+        this.windowsEngineRoot = await ensurePackagedVoiceEngine();
       }
       if (!this.isRuntimeAvailable()) {
         this.setupState = 'runtime';
@@ -781,6 +781,7 @@ export class PythonRuntimeService extends EventEmitter {
   private async ensureSidecar(): Promise<void> {
     const version = this.lifecycleVersion;
     if (this.stopPromise) await this.stopPromise;
+    if (app.isPackaged && process.platform === 'win32' && !this.windowsEngineRoot) await this.prepareVoice();
     if (version !== this.lifecycleVersion) throw new SidecarConnectionError('SIDECAR_STOPPED', 'El arranque Python fue cancelado.');
     if (this.retiring) throw sidecarStopError();
     if (this.connection) return this.connection.start();
@@ -791,7 +792,10 @@ export class PythonRuntimeService extends EventEmitter {
     const libraryPath = process.platform === 'linux'
       ? [runtimeLib, process.env.LD_LIBRARY_PATH].filter(Boolean).join(path.delimiter) : process.env.LD_LIBRARY_PATH;
     let proc: ChildProcessWithoutNullStreams;
-    try { proc = spawn(pythonPath, ['-u', sidecarPath], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+    const args = this.windowsEngineRoot
+      ? ['-E', '-s', '-B', '-X', 'utf8', '-u', sidecarPath]
+      : ['-B', '-u', sidecarPath];
+    try { proc = spawn(pythonPath, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
       env: { ...process.env, PYTHONIOENCODING: 'utf-8', LD_LIBRARY_PATH: libraryPath } }); }
     catch (error) { const failure = sidecarLaunchError(error); this.lastError = failure.message; throw failure; }
     const connection = new SidecarConnection(proc, { protocol: 4, readyTimeoutMs: COMMAND_TIMEOUT_MS,

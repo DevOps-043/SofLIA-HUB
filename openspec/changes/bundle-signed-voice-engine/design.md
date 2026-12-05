@@ -19,6 +19,13 @@ incluidos recursos y extensiones nativas; una compuerta afterSign verifica el
 inventario real. NSIS y el instalador visual se firman antes de calcular sus hashes
 y antes de subir artefactos. No se modifica el payload después de firmar.
 
+La excepción autorizada para Windows 1.0.0 exige despacho manual con
+`unsigned_windows_1_0_0`. El build registra en el ASAR la huella de Python,
+del sidecar de voz y del modelo básico. El empaquetador y main verifican la
+huella de los recursos. Esta edición usa sólo ese motor instalado y requiere
+reinstalación si falla su verificación. La huella verifica los recursos
+respecto al ASAR distribuido. La identidad del editor requiere Authenticode.
+
 ## Reparación
 Un ejecutable .NET firmado contiene ZIP con Python/dependencias, sidecars y modelo.
 Main valida Authenticode/editor exacto antes de invocarlo sin shell. El extractor
