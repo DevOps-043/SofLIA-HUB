@@ -29,6 +29,8 @@ Una Edge Function alojada en Lia recibirá `Authorization: Bearer <JWT SOFIA>`. 
 
 `generateLink` conserva el usuario existente por correo y crea el faltante para `magiclink`, por lo que el `sub` Lia usado por RLS permanece estable. El token es breve, de un solo uso y viaja con `Cache-Control: no-store`.
 
+Después de comprobar que Lia devolvió el mismo correo verificado y registrar el enlace de identidades, el backend asegura el perfil mínimo de ese UUID. La escritura inserta únicamente `id` y `email` e ignora el conflicto por UUID para preservar los perfiles existentes. Una falla o vencimiento de este paso auxiliar se registra por etapa y permite completar el intercambio. El cliente conserva sus permisos de lectura y actualización del perfil propio.
+
 Alternativas descartadas:
 
 - Sincronizar contraseñas: conserva dos fuentes de verdad, requiere conocer credenciales previas y vuelve a divergir.

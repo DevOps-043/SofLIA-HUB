@@ -24,6 +24,7 @@ describe('Nucleo del intercambio federado SOFIA', () => {
         liaUserId: 'lia-user-1',
       }),
       recordFederatedIdentity: vi.fn().mockResolvedValue(undefined),
+      ensureOperationalProfile: vi.fn().mockResolvedValue(undefined),
     };
   });
 
@@ -40,6 +41,7 @@ describe('Nucleo del intercambio federado SOFIA', () => {
     const result = await exchangeSofiaSession('Bearer token-ficticio', { ...dependencies, reportUnavailable });
     expect(result).toEqual({ status: 503, body: { code: 'exchange_unavailable' } });
     expect(reportUnavailable).toHaveBeenCalledExactlyOnceWith('federated_identity');
+    expect(dependencies.ensureOperationalProfile).not.toHaveBeenCalled();
   });
 
   it('AUTH-030: token ausente se niega antes de cualquier operacion administrativa', async () => {
@@ -48,6 +50,7 @@ describe('Nucleo del intercambio federado SOFIA', () => {
     expect(result).toEqual({ status: 401, body: { code: 'not_authenticated' } });
     expect(dependencies.getSofiaIdentity).not.toHaveBeenCalled();
     expect(dependencies.generateOperationalAccess).not.toHaveBeenCalled();
+    expect(dependencies.ensureOperationalProfile).not.toHaveBeenCalled();
   });
 
   it('AUTH-031: identidad valida sin membresia activa no genera acceso', async () => {
@@ -140,6 +143,7 @@ describe('Nucleo del intercambio federado SOFIA', () => {
     expect(dependencies.getLegacyEmailVerification).not.toHaveBeenCalled();
     expect(dependencies.generateOperationalAccess).toHaveBeenCalledWith('test@soflia.com');
     expect(dependencies.recordFederatedIdentity).toHaveBeenCalledWith('sofia-user-1', 'lia-user-1');
+    expect(dependencies.ensureOperationalProfile).toHaveBeenCalledExactlyOnceWith('lia-user-1', 'test@soflia.com');
     expect(result).toEqual({ status: 200, body: { tokenHash: 'token-un-solo-uso' } });
     expect(result.body).not.toHaveProperty('email');
     expect(result.body).not.toHaveProperty('userId');
@@ -155,6 +159,15 @@ describe('Nucleo del intercambio federado SOFIA', () => {
     const result = await exchangeSofiaSession('Bearer token-sofia', dependencies);
 
     expect(result).toEqual({ status: 503, body: { code: 'exchange_unavailable' } });
+    expect(dependencies.ensureOperationalProfile).not.toHaveBeenCalled();
+  });
+
+  it('entrega la sesión si el perfil auxiliar falla y registra solamente la etapa', async () => {
+    const reportUnavailable = vi.fn();
+    vi.mocked(dependencies.ensureOperationalProfile).mockRejectedValue(new Error('detalle-privado-ficticio'));
+    const result = await exchangeSofiaSession('Bearer token-sofia', { ...dependencies, reportUnavailable });
+    expect(result).toEqual({ status: 200, body: { tokenHash: 'token-un-solo-uso' } });
+    expect(reportUnavailable).toHaveBeenCalledExactlyOnceWith('lia_profile');
   });
 
   it('AUTH-040: un fallo al leer evidencia legada degrada sin consultar membresia', async () => {
