@@ -24,3 +24,20 @@ Menú, ajustes y navegador SHALL compartir iconos de Proyectos con respuesta hov
 #### Scenario: Movimiento reducido
 - **WHEN** el sistema solicita reduced-motion
 - **THEN** los controles funcionan sin transformaciones ni animaciones de entrada
+
+### Requirement: Notificación de descarga legible
+La notificación global SHALL adaptar la tarjeta a la ventana y usar las superficies, el acento y los controles del tema activo.
+#### Scenario: Descarga en curso
+- **WHEN** el actualizador informa el progreso de una descarga
+- **THEN** la notificación muestra una sola barra accesible con el porcentaje, separado del título y la versión
+- **AND** el control para cerrar la notificación tiene un nombre accesible y mantiene el comportamiento de cierre existente
+#### Scenario: Animación durante la descarga
+- **WHEN** se recibe un nuevo porcentaje con el movimiento habilitado
+- **THEN** el relleno y la cifra interpolan juntos hasta el porcentaje recibido y el brillo recorre solo el tramo cargado
+- **AND** el valor accesible refleja de inmediato el porcentaje recibido
+#### Scenario: Descarga con movimiento reducido
+- **WHEN** el sistema solicita movimiento reducido antes o durante una descarga
+- **THEN** la barra y la cifra muestran el porcentaje recibido inmediatamente, sin el brillo en movimiento
+#### Scenario: Cambio de fase
+- **WHEN** hay una actualización disponible, lista para instalar o con error
+- **THEN** la notificación muestra el estado y sus acciones correspondientes sin la barra de descarga

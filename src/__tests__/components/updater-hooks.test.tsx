@@ -1,5 +1,6 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UpdateNotification } from '../../components/UpdateNotification';
 import { useUpdatePanel } from '../../components/update-panel/useUpdatePanel';
 import { useUpdaterPanel } from '../../components/update-panel/useUpdaterPanel';
 import { useUpdateNotification } from '../../components/update-notification/useUpdateNotification';
@@ -13,6 +14,42 @@ function installBridge() {
 }
 
 afterEach(() => { Reflect.deleteProperty(window, 'updater'); });
+
+describe('presentación de la notificación de actualización', () => {
+  it('muestra una sola barra accesible y la retira cuando la descarga termina', async () => {
+    installBridge();
+    const available = vi.fn<Window['updater']['onUpdateAvailable']>();
+    const progress = vi.fn<Window['updater']['onDownloadProgress']>();
+    const downloaded = vi.fn<Window['updater']['onUpdateDownloaded']>();
+    window.updater.onUpdateAvailable = available;
+    window.updater.onDownloadProgress = progress;
+    window.updater.onUpdateDownloaded = downloaded;
+    window.updater.downloadUpdate = vi.fn(async () => ({ success: true }));
+
+    render(<UpdateNotification />);
+    const info = { version: '1.0.0', releaseDate: '', releaseNotes: 'Mejoras de estabilidad' };
+    act(() => available.mock.calls[0][0](info));
+    const notes = screen.getByRole('button', { name: 'Ver novedades' });
+    expect(notes).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(notes);
+    expect(notes).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(info.releaseNotes)).toBeVisible();
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Actualizar ahora' })));
+    expect(window.updater.downloadUpdate).toHaveBeenCalledOnce();
+    act(() => progress.mock.calls[0][0]({ percent: 63, bytesPerSecond: 1, transferred: 63, total: 100 }));
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    expect(screen.getByRole('progressbar', { name: 'Progreso de descarga' })).toHaveAttribute('aria-valuenow', '63');
+    expect(await screen.findByText('63%')).toBeVisible();
+    expect(screen.getByText('Soflia Hub v1.0.0')).toBeVisible();
+
+    act(() => downloaded.mock.calls[0][0](info));
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reiniciar para actualizar' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar notificación de actualización' }));
+    expect(screen.queryByRole('complementary', { name: 'Actualizaciones de Soflia Hub' })).not.toBeInTheDocument();
+  });
+});
 
 describe('errores visibles de instalación', () => {
   it('libera la búsqueda y muestra el fallo aunque no llegue un evento de main', async () => {

@@ -40,6 +40,12 @@ gestores de conversaciones/carpetas/IRIS ni comprobaciones visuales del updater.
 Conserva voz, herramientas, fuentes y reuniones del avatar. La ventana principal
 carga `App`; `src/App.tsx` envuelve la aplicacion en
 `AuthProvider`, renderiza `AppContent` y mantiene `UpdateNotification` global.
+La [notificación de actualización](../../src/components/update-notification/UpdateNotification.tsx)
+usa la tarjeta y los botones compartidos del tema activo. Presenta la versión
+informada por el actualizador, una sola barra accesible durante la descarga y
+las acciones disponibles en cada fase. Framer Motion anima el relleno y el
+porcentaje visibles a partir del avance recibido. Si el sistema solicita
+movimiento reducido, el indicador se actualiza directamente.
 No se usa React Router: `ActiveView` es la union `chat | project | project-hub |
 productivity | meetings | live-sessions`. `AppWorkspace` selecciona chat y herramientas
 con render condicional; `AppContent` presenta la agenda y el aula de Learning.
