@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { manageZoomSharing } from '../../../packages/zoom-runtime/share-lifecycle';
-function stream() { const track = new EventTarget() as EventTarget & { stop: ReturnType<typeof vi.fn> }; track.stop = vi.fn(); return { track, value: { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream }; }
+function stream() { const track = Object.assign(new EventTarget(), { readyState: 'live', stop: vi.fn() }); return { track, value: { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream }; }
 describe('ciclo de vida de compartir en Zoom', () => {
   it('espera audio anunciado y no entrega una emisión incompleta antes de terminar la negociación',async()=>{
-    const video=Object.assign(new EventTarget(),{kind:'video',stop:vi.fn()}),clone=Object.assign(new EventTarget(),{kind:'audio',stop:vi.fn()});
+    const video=Object.assign(new EventTarget(),{kind:'video',readyState:'live',stop:vi.fn()}),clone=Object.assign(new EventTarget(),{kind:'audio',stop:vi.fn()});
     const originalAudio={readyState:'live',stop:vi.fn(),clone:()=>clone};
     const tracks:unknown[]=[video];
     const value={getTracks:()=>tracks,getVideoTracks:()=>[video],getAudioTracks:()=>tracks.filter(track=>track===clone),addTrack:(track:unknown)=>tracks.push(track),removeTrack:vi.fn()} as unknown as MediaStream;
@@ -13,7 +13,7 @@ describe('ciclo de vida de compartir en Zoom', () => {
     const sharing=manageZoomSharing(devices,changed,()=>audio);
     let delivered=false;
     const capture=devices.getDisplayMedia({video:true,audio:true}).then(stream=>{delivered=true;return stream;});
-    await Promise.resolve();await Promise.resolve();expect(delivered).toBe(false);expect(changed).not.toHaveBeenCalledWith(true);
+    await Promise.resolve();await Promise.resolve();expect(delivered).toBe(false);expect(changed).not.toHaveBeenCalled();
     ready(originalAudio as unknown as MediaStreamTrack);
     expect((await capture).getAudioTracks()).toEqual([clone]);sharing.stop();
     expect(clone.stop).toHaveBeenCalled();expect(originalAudio.stop).not.toHaveBeenCalled();
@@ -32,7 +32,7 @@ describe('ciclo de vida de compartir en Zoom', () => {
     const devices = { getDisplayMedia: original } as unknown as MediaDevices;
     const sharing = manageZoomSharing(devices, changed); await devices.getDisplayMedia({ video: true });
     const consumerEnded = vi.fn(); value.track.addEventListener('ended', consumerEnded);
-    expect(changed).toHaveBeenLastCalledWith(true); sharing.stop(); expect(value.track.stop).toHaveBeenCalledOnce(); expect(consumerEnded).toHaveBeenCalledOnce(); expect(changed).toHaveBeenLastCalledWith(false);
+    expect(changed).toHaveBeenLastCalledWith(true, value.value); sharing.stop(); expect(value.track.stop).toHaveBeenCalledOnce(); expect(consumerEnded).toHaveBeenCalledOnce(); expect(changed).toHaveBeenLastCalledWith(false);
     sharing.dispose(); expect(devices.getDisplayMedia).toBe(original);
   });
   it('libera una pista que llega después de cancelar y refleja fin nativo', async () => {

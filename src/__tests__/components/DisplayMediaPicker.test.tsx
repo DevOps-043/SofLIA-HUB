@@ -19,13 +19,22 @@ describe('vista previa de compartir pantalla', () => {
   it('espera una elección explícita, muestra miniatura y confirma sin audio por defecto', async () => {
     render(<DisplayMediaPicker />);
     const share = screen.getByRole('button', { name: 'Compartir' }); expect(share).toBeDisabled();
-    expect(screen.getByRole('status', { name: 'Cargando vistas previas' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Cargando fuentes' })).toBeInTheDocument();
     const card = await screen.findByRole('button', { name: /Pantalla 1/ });
     expect(screen.getByRole('img', { name: 'Vista previa de Pantalla 1' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox')).not.toBeChecked();
     fireEvent.click(card); expect(card).toHaveAttribute('aria-pressed', 'true'); expect(share).toBeEnabled();
     expect(api.select).not.toHaveBeenCalled();
     fireEvent.click(share); await waitFor(() => expect(api.select).toHaveBeenCalledWith({ sourceId: 'screen:1:0', withSystemAudio: false }));
+  });
+  it('permite seleccionar y compartir antes de recibir las miniaturas', async () => {
+    vi.mocked(api.list).mockResolvedValueOnce({ success: true, snapshot: { ...snapshot, sources: snapshot.sources.map((source) => ({ ...source, thumbnail: null })) } });
+    vi.mocked(api.list).mockImplementationOnce(() => new Promise(() => {}));
+    render(<DisplayMediaPicker />);
+    fireEvent.click(await screen.findByRole('button', { name: /Pantalla 1/ }));
+    expect(screen.getByText('Cargando vista previa…')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
+    await waitFor(() => expect(api.select).toHaveBeenCalledWith({ sourceId: 'screen:1:0', withSystemAudio: false }));
   });
   it('filtra por categoría y búsqueda y limpia selección al cambiar de categoría', async () => {
     render(<DisplayMediaPicker />); fireEvent.click(await screen.findByRole('button', { name: /Pantalla 1/ }));
@@ -66,7 +75,7 @@ describe('vista previa de compartir pantalla', () => {
     await waitFor(() => expect(api.cancel).toHaveBeenCalledOnce()); expect(api.select).not.toHaveBeenCalled();
   });
   it('permite navegar categorías con teclado y adopta tema oscuro', async () => {
-    vi.mocked(api.list).mockResolvedValueOnce({ success: true, snapshot: { ...snapshot, dark: true, audioAvailable: false } });
+    vi.mocked(api.list).mockResolvedValue({ success: true, snapshot: { ...snapshot, dark: true, audioAvailable: false } });
     render(<DisplayMediaPicker />); await screen.findByRole('button', { name: /Pantalla 1/ });
     fireEvent.keyDown(screen.getByRole('tab', { name: /Pantallas/ }), { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: /Ventanas/ })).toHaveFocus();

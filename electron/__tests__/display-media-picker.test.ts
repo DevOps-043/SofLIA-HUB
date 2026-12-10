@@ -3,7 +3,7 @@ import { BrowserWindow, desktopCapturer, type IpcMainInvokeEvent } from 'electro
 import { BrowserWindow as MockWindow } from '../../test/mocks/electron/windowing';
 import { ipcMain } from '../../test/mocks/electron/app-ipc';
 import { pickDisplayMediaSource } from '../integrated-browser/display-media-picker';
-import { listDisplayMediaChoices, setDisplayMediaTabProvider } from '../integrated-browser/display-media-sources';
+import { listDisplayMediaChoices, loadDisplayMediaPreviews, setDisplayMediaTabProvider } from '../integrated-browser/display-media-sources';
 import { exposeDisplayMediaPickerApi } from '../preload/display-media-api';
 import { createSafeIpc } from '../preload/safe-ipc';
 import type { DisplayMediaPickerApi } from '../../src/shared/display-media';
@@ -29,16 +29,42 @@ describe('selector propio de pantalla', () => {
   it('no entrega captura hasta confirmar una fuente enumerada y revalida al confirmar', async () => {
     const f = open();
     const result = await invoke('display-media:list', f.event);
-    expect(result).toMatchObject({ success: true, snapshot: { audioAvailable: false, sources: [{ kind: 'screen', thumbnail: thumbnail.toDataURL() }] } });
+    expect(result).toMatchObject({ success: true, snapshot: { audioAvailable: false, sources: [{ kind: 'screen', thumbnail: null }] } });
+    expect(desktopCapturer.getSources).toHaveBeenCalledWith(expect.objectContaining({ thumbnailSize: { width: 0, height: 0 } }));
+    expect(await invoke('display-media:list', f.event, true)).toMatchObject({ success: true, snapshot: { sources: [{ thumbnail: thumbnail.toDataURL() }] } });
     expect(desktopCapturer.getSources).toHaveBeenCalledWith(expect.objectContaining({ thumbnailSize: { width: 480, height: 270 }, fetchWindowIcons: true }));
     const finished = vi.fn(); void f.pending.then(finished);
     await Promise.resolve(); expect(finished).not.toHaveBeenCalled();
     expect(await invoke('display-media:select', f.event, { sourceId: 'screen:1:0', withSystemAudio: true })).toEqual({ success: true });
     expect(await f.pending).toMatchObject({ video: source(), withSystemAudio: false, choice: { preview: { name: 'Pantalla 1' } } });
-    expect(desktopCapturer.getSources).toHaveBeenCalledTimes(2);
+    expect(desktopCapturer.getSources).toHaveBeenCalledTimes(3);
     expect(f.picker.destroy).toHaveBeenCalledOnce();
     expect(f.parent.listenerCount('closed')).toBe(0);
     expect(await invoke('display-media:list', f.event)).toMatchObject({ success: false });
+  });
+  it('confirma la fuente con miniaturas pendientes y descarta la respuesta al cerrar', async () => {
+    const f = open();
+    await invoke('display-media:list', f.event, false);
+    let finish!: (sources: Electron.DesktopCapturerSource[]) => void;
+    vi.mocked(desktopCapturer.getSources).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const previews = invoke('display-media:list', f.event, true);
+    expect(await invoke('display-media:select', f.event, { sourceId: 'screen:1:0', withSystemAudio: false })).toEqual({ success: true });
+    expect(await f.pending).toMatchObject({ video: source() });
+    finish([source()]);
+    expect(await previews).toMatchObject({ success: false });
+  });
+  it('descarta las miniaturas de un inventario anterior tras actualizar las fuentes', async () => {
+    const f = open();
+    await invoke('display-media:list', f.event);
+    let finish!: (sources: Electron.DesktopCapturerSource[]) => void;
+    vi.mocked(desktopCapturer.getSources).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const previews = invoke('display-media:list', f.event, true);
+    vi.mocked(desktopCapturer.getSources).mockResolvedValue([source('window:2:0', 'Nueva ventana')]);
+    expect(await invoke('display-media:list', f.event)).toMatchObject({ success: true, snapshot: { sources: [{ id: 'window:2:0' }] } });
+    finish([source()]);
+    expect(await previews).toMatchObject({ success: false });
+    expect(await invoke('display-media:select', f.event, { sourceId: 'screen:1:0', withSystemAudio: false })).toMatchObject({ success: false });
+    expect(await invoke('display-media:list', f.event, { withPreviews: true })).toMatchObject({ success: false });
   });
   it('habilita audio solo cuando se solicitó y se eligió explícitamente', async () => {
     const f = open(true); await invoke('display-media:list', f.event);
@@ -127,7 +153,9 @@ describe('inventario de captura', () => {
     let documentToken = 'inicial';
     setDisplayMediaTabProvider(parent, () => [{ id: 'uno', name: 'Documento', documentToken, contents }]);
     const choices = await listDisplayMediaChoices(parent); const choice = choices.find((item) => item.preview.kind === 'tab')!;
-    expect(choice.preview.thumbnail).toBe(thumbnail.toDataURL()); expect(await choice.resolve()).toBe(frame);
+    expect(contents.capturePage).not.toHaveBeenCalled();
+    expect(await loadDisplayMediaPreviews(choices)).toContainEqual({ ...choice.preview, thumbnail: thumbnail.toDataURL() });
+    expect(await choice.resolve()).toBe(frame);
     url = 'https://ejemplo.com/otro'; expect(await choice.resolve()).toBeNull();
     url = 'https://ejemplo.com'; documentToken = 'recarga'; expect(await choice.resolve()).toBeNull();
     documentToken = 'inicial'; setDisplayMediaTabProvider(parent, null); expect(await choice.resolve()).toBeNull();

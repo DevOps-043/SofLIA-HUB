@@ -1,3 +1,4 @@
+/* global document, window, location, getComputedStyle, HTMLMediaElement */
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -22,7 +23,32 @@ export { setDisplayMediaTabProvider } from ${JSON.stringify(path.join(root, 'ele
 export { setAuthState } from ${JSON.stringify(path.join(root, 'electron/main/auth-state.ts').replaceAll('\\', '/'))};`);
 await bundle(entry, 'picker.cjs');
 await bundle('electron/preload.ts', 'preload.js');
-const server = await createServer({ configFile: false, envFile: false, root, resolve: { dedupe: ['react', 'react-dom'] }, plugins: [react()], logLevel: 'error', server: { host: '127.0.0.1', port: 0, fs: { allow: [root, directory] } } });
+const sdkFixture = {
+  name: 'zoom-local-de-prueba',
+  enforce: 'pre',
+  resolveId(id, importer) {
+    if (id === './video-client' && importer?.split('?')[0].replaceAll('\\', '/').endsWith('/packages/zoom-runtime/video-runtime.ts')) return '\0zoom-local-de-prueba';
+  },
+  load(id) {
+    if (id !== '\0zoom-local-de-prueba') return;
+    return `
+export const VideoQuality = { Video_360P: 2 };
+export const ZoomVideo = { createClient: () => ({
+  init() {}, join() {}, leave() {}, on() {},
+  getAllUser: () => [{ userId: 1, isHost: true, bVideoOn: true, displayName: 'Instructor de prueba' }],
+  getCurrentUserInfo: () => ({ userId: 1, isHost: true, bVideoOn: true }),
+  getSubsessionClient: () => ({ getCurrentSubsession: () => ({ userStatus: 'main session' }) }),
+  getRecordingClient: () => ({ getCloudRecordingStatus: () => 'Recording' }),
+  getMediaStream: () => ({
+    isStartShareScreenWithVideoElement: () => false,
+    async startShareScreen() { window.qaShare = await navigator.mediaDevices.getDisplayMedia({ video: true }); },
+    stopShareScreen() {},
+    attachVideo() { return document.createElement('video-player'); },
+  }),
+}), destroyClient() {} };`;
+  },
+};
+const server = await createServer({ configFile: false, envFile: false, root, resolve: { dedupe: ['react', 'react-dom'] }, plugins: [react(), sdkFixture], logLevel: 'error', server: { host: '127.0.0.1', port: 0, fs: { allow: [root, directory] } } });
 await server.listen();
 const devUrl = server.resolvedUrls.local[0];
 await writeFile(path.join(directory, 'main.cjs'), `
@@ -53,6 +79,7 @@ try {
   console.log('[QA local] Ventana de prueba abierta.');
   parent.on('pageerror', (error) => console.error('[QA local] ' + error.message));
   parent.on('console', (message) => { if (message.type() === 'error') console.error('[QA local] ' + message.text()); });
+  parent.on('response', (response) => { if (response.status() >= 400 && response.url().startsWith(devUrl)) console.error(`[QA local] HTTP ${response.status()} ${new URL(response.url()).pathname}`); });
   await parent.locator('#share').waitFor();
   const opening = electron.waitForEvent('window');
   await parent.locator('#share').click();
@@ -61,7 +88,7 @@ try {
   assert.equal(await picker.evaluate(() => Object.keys(window.displayMediaPicker).sort().join(',')), 'cancel,list,select');
   assert.equal(await picker.evaluate(() => typeof window.ipcRenderer), 'undefined');
   assert.equal(await picker.getByRole('button', { name: 'Compartir', exact: true }).isDisabled(), true);
-  assert.equal(await picker.locator('.share-thumbnail > img').count() > 0, true);
+  await picker.locator('.share-thumbnail > img').first().waitFor();
   await cards.first().click();
   const screenshot = path.join(directory, 'selector-real.png');
   await picker.screenshot({ path: screenshot });
@@ -139,6 +166,7 @@ createRoot(document.getElementById('root')).render(<Local />);
   const sceneOpening = electron.waitForEvent('window');
   await parent.getByRole('button', { name: 'Vincular fuente', exact: true }).click();
   const scenePicker = await sceneOpening;
+  await scenePicker.locator('.share-thumbnail > img').first().waitFor();
   await scenePicker.locator('.share-card').first().click();
   await scenePicker.getByRole('button', { name: 'Vincular fuente', exact: true }).click();
   await parent.getByRole('img', { name: /Fuente ligada/ }).waitFor();
@@ -161,6 +189,77 @@ createRoot(document.getElementById('root')).render(<Local />);
   await preview.waitFor({ state: 'detached' });
   assert.equal(await track.evaluate(videoTrack => videoTrack.readyState), 'ended');
   await track.dispose();
+  // Adaptador real con proveedor de prueba y una ventana nativa de color cambiante.
+  await writeFile(path.join(directory, 'fuente.html'), '<!doctype html><title>Fuente animada de prueba</title><body style="background:rgb(255,0,0)"></body>');
+  await writeFile(path.join(directory, 'llamada.html'), `<!doctype html><title>Llamada de prueba</title>
+<button id="iniciar">Iniciar captura</button><iframe style="width:800px;height:560px" allow="display-capture; autoplay"></iframe>
+<script src="./llamada.js"></script>`);
+  await writeFile(path.join(directory, 'llamada.js'), `
+const frame = document.querySelector('iframe');
+const send = (type, detail) => frame.contentWindow.postMessage({ source: 'soflia-studio', nonce: 'captura-local', presentation: 'instructor', type, detail }, location.origin);
+window.addEventListener('message', (event) => {
+  if (event.source === frame.contentWindow && event.data?.type === 'ready') send('join', {
+    provider: 'zoom-video', sessionName: 'prueba', token: 'prueba', userName: 'Instructor', password: '123456', recording_required: true
+  });
+});
+document.querySelector('#iniciar').onclick = () => send('start-share');
+frame.src = '/packages/zoom-runtime/index.html#captura-local';`);
+  const localUrl = `${devUrl}@fs/${directory.replaceAll('\\', '/')}/`;
+  const sourceOpening = electron.waitForEvent('window');
+  await electron.evaluate(({ BrowserWindow }, url) => {
+    const source = new BrowserWindow({ width: 320, height: 240, x: 0, y: 0, show: true });
+    void source.loadURL(url);
+  }, `${localUrl}fuente.html`);
+  const sourceWindow = await sourceOpening;
+  await sourceWindow.waitForLoadState();
+  await parent.goto(`${localUrl}llamada.html`);
+  const call = parent.frameLocator('iframe');
+  async function callCommand(type, detail) {
+    await parent.evaluate(({ type, detail }) => {
+      document.querySelector('iframe').contentWindow.postMessage({ source: 'soflia-studio', nonce: 'captura-local', type, detail }, location.origin);
+    }, { type, detail });
+  }
+  await call.locator('.video-tile').waitFor();
+  const callFrame = parent.frames().find((frame) => frame.url().includes('/packages/zoom-runtime/index.html'));
+  await callCommand('set-view', 'combined');
+  const shareOpening = electron.waitForEvent('window');
+  await parent.locator('#iniciar').click();
+  const sharePicker = await shareOpening;
+  await sharePicker.getByRole('tab', { name: /Ventanas/ }).click();
+  await sharePicker.getByRole('button', { name: /Fuente animada de prueba/ }).click();
+  await sharePicker.getByRole('button', { name: 'Compartir', exact: true }).click();
+  const live = call.getByLabel('Vista en vivo de la pantalla compartida');
+  await live.waitFor();
+  const camera = call.locator('.video-grid');
+  assert.equal(await camera.evaluate((grid) => getComputedStyle(grid).position), 'absolute');
+  assert.ok(await camera.evaluate((grid) => grid.clientWidth < grid.parentElement.clientWidth / 2));
+  async function color(channel) {
+    await callFrame.waitForFunction((channel) => {
+      const video = document.querySelector('.share-preview');
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+      const context = canvas.getContext('2d');
+      context.drawImage(video, Math.floor(video.videoWidth / 2), Math.floor(video.videoHeight / 2), 1, 1, 0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).every((value, index) => index === channel ? value > 180 : value < 60);
+    }, channel);
+  }
+  await color(0);
+  const captureId = await live.evaluate((video) => video.srcObject.getVideoTracks()[0].id);
+  await sourceWindow.evaluate(() => { document.body.style.background = 'rgb(0,255,0)'; });
+  await color(1);
+  await callCommand('set-view', 'screen'); await camera.waitFor({ state: 'hidden' });
+  await sourceWindow.evaluate(() => { document.body.style.background = 'rgb(0,0,255)'; });
+  await color(2);
+  assert.equal(await live.evaluate((video) => video.srcObject.getVideoTracks()[0].id), captureId);
+  assert.equal(await callFrame.evaluate(() => window.qaShare === document.querySelector('.share-preview').srcObject), true);
+  await callCommand('set-view', 'camera'); await live.waitFor({ state: 'hidden' });
+  await camera.waitFor();
+  assert.equal(await camera.evaluate((grid) => grid.clientWidth), await call.locator('#meeting').evaluate((meeting) => meeting.clientWidth));
+  await callCommand('set-view', 'combined'); await live.waitFor();
+  await callCommand('stop-share'); await live.waitFor({ state: 'hidden' });
+  assert.equal(await live.evaluate((video) => video.srcObject), null);
+  assert.equal(await callFrame.evaluate(() => window.qaShare.getVideoTracks()[0].readyState), 'ended');
+  console.log('Vista combinada en Electron: video nativo rojo, verde y azul en la misma pista, cámara en la esquina, modos y cierre correctos.');
   console.log('Smoke nativo: miniaturas, pantalla/ventana/pestaña, vínculo reutilizado sin selector, liberación, tema oscuro y cancelación correctos.');
   console.log('Editor nativo: escena local con fuente real, compartir, detener/retomar sin selector y quitar correctos.');
   console.log('Vista local: ' + screenshot);

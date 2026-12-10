@@ -10,6 +10,11 @@ abrir ni seleccionar una tarjeta. SHALL usar los tokens visuales del sistema.
 - **WHEN** el usuario elige una ventana disponible y pulsa Compartir
 - **THEN** el solicitante recibe únicamente la fuente elegida
 
+#### Scenario: Miniaturas pendientes
+- **WHEN** el inventario ya está disponible y las miniaturas aún se están capturando
+- **THEN** el selector SHALL permitir buscar, elegir y confirmar una fuente por nombre
+- **AND** la respuesta de miniaturas SHALL completar únicamente el inventario vigente
+
 #### Scenario: Cancelación
 - **WHEN** el usuario cancela, pulsa Escape, cierra el selector o la ventana padre
 - **THEN** la solicitud termina sin entregar fuente ni audio

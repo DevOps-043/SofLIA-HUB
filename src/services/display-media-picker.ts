@@ -4,7 +4,7 @@ function api(): DisplayMediaPickerApi {
   return window.displayMediaPicker;
 }
 export const displayMediaPicker = {
-  list: async () => api().list(),
+  list: async (withPreviews = false) => api().list(withPreviews),
   select: async (sourceId: string, withSystemAudio: boolean) => api().select({ sourceId, withSystemAudio }),
   cancel: async () => api().cancel(),
 };

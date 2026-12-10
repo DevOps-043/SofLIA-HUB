@@ -16,7 +16,7 @@ export type DisplayMediaPickerResult =
   | { success: true; snapshot: DisplayMediaPickerSnapshot }
   | { success: false; error: string };
 export interface DisplayMediaPickerApi {
-  list(): Promise<DisplayMediaPickerResult>;
+  list(withPreviews?: boolean): Promise<DisplayMediaPickerResult>;
   select(input: { sourceId: string; withSystemAudio: boolean }): Promise<{ success: boolean; error?: string }>;
   cancel(): Promise<{ success: boolean }>;
 }

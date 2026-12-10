@@ -28,7 +28,6 @@ export function start(initial: MessageEvent) {
   let recordingTimer: ReturnType<typeof setTimeout> | undefined;
   let operations = Promise.resolve(), renders = Promise.resolve();
   const programAudio=receiveProgramAudio(emit);
-  const sharing = manageZoomSharing(navigator.mediaDevices, active => { shared = active; emit('sharing', active); },programAudio.ready);
   let stream: ReturnType<typeof client.getMediaStream>;
   let devices:ReturnType<typeof callDevices>;
   let joinTask: Promise<void> = Promise.resolve();
@@ -41,9 +40,21 @@ export function start(initial: MessageEvent) {
   previous.textContent = 'Anterior'; next.textContent = 'Siguiente'; pageLabel.setAttribute('role', 'status');
   paging.append(previous, pageLabel, next);
   const share = document.createElement('video-player-container'); share.className = 'video-share'; share.hidden = true;
-  let preview = document.createElement('video') as HTMLVideoElement | HTMLCanvasElement;
+  const preview = document.createElement('video');
   preview.className = 'share-preview'; preview.hidden = true;
+  preview.muted = true; preview.autoplay = true; preview.playsInline = true;
+  preview.setAttribute('aria-label', 'Vista en vivo de la pantalla compartida');
+  let sdkPreview: HTMLVideoElement | HTMLCanvasElement;
   root.append(share, preview, grid);
+  const sharing = manageZoomSharing(navigator.mediaDevices, (active, capture) => {
+    shared = active;
+    root.classList.toggle('has-local-share', active);
+    preview.hidden = !active;
+    preview.srcObject = capture ?? null;
+    if (active) void preview.play().catch(() => { /* El video silenciado también intenta reproducirse por autoplay. */ });
+    else preview.pause();
+    emit('sharing', active);
+  }, programAudio.ready);
   function failure(connect = false) {
     status.hidden = false; status.textContent = 'No se pudo completar la acción. Revisa los permisos del dispositivo y la conexión.';
     emit(connect ? 'error' : 'action-error');
@@ -59,9 +70,8 @@ export function start(initial: MessageEvent) {
   }
   async function startShare() {
     if (shared) return;
-    preview.hidden = false;
-    try { await checked(stream.startShareScreen(preview)); }
-    catch (error) { sharing.stop(); preview.hidden = true; throw error; }
+    try { await checked(stream.startShareScreen(sdkPreview)); }
+    catch (error) { sharing.stop(); throw error; }
   }
   function media() {
     const user = client.getCurrentUserInfo(); camera = !!user?.bVideoOn;
@@ -83,7 +93,7 @@ export function start(initial: MessageEvent) {
   const currentRoom = () => switchingRoom ? undefined : roomVideoContext(currentSubsession());
   function reportVisual() { emit('visual', { cameras: videos.size > 0, remoteShare: !!remoteShare, roomId: publishedRoom }); }
   async function stopShare() {
-    sharing.stop(); preview.hidden = true;
+    if (shared) sharing.stop();
     if (joined) await checked(stream.stopShareScreen());
     media();
   }
@@ -241,12 +251,14 @@ export function start(initial: MessageEvent) {
     if (value === 'Recording') clearTimeout(recordingTimer);
     emit('recording', value);
   });
+  client.on('passively-stop-share', () => { if (shared) sharing.stop(); });
   client.on('active-share-change', event => {
-    if (!joined || disposed) return;
+    if (!joined || disposed || event.userId === client.getCurrentUserInfo()?.userId) return;
     const scope = currentRoom();
     if (scope === undefined) return;
     renders = renders.then(async () => {
       if (!joined || disposed || scope !== currentRoom()) return;
+      if (event.state !== 'Active' && remoteShare !== event.userId) return;
       if (remoteShare) { await stream.detachShareView(remoteShare); remoteShare = 0; share.replaceChildren(); }
       if (event.state === 'Active') {
         const player = await stream.attachShareView(event.userId);
@@ -266,8 +278,10 @@ export function start(initial: MessageEvent) {
       joined = true; stream = client.getMediaStream();
       devices=callDevices(stream,()=>({audio,camera}),checked);
       if (disposed) return;
-      const capture = document.createElement(stream.isStartShareScreenWithVideoElement() ? 'video' : 'canvas') as HTMLVideoElement | HTMLCanvasElement;
-      capture.className = 'share-preview'; capture.hidden = true; preview.replaceWith(capture); preview = capture;
+      sdkPreview = document.createElement(stream.isStartShareScreenWithVideoElement() ? 'video' : 'canvas');
+      sdkPreview.className = 'sdk-share-preview';
+      sdkPreview.setAttribute('aria-hidden', 'true');
+      root.append(sdkPreview);
       status.hidden = true; emit('connected'); render();
       const currentRecording = client.getRecordingClient().getCloudRecordingStatus();
       if (currentRecording === 'Recording' || currentRecording === 'Paused') emit('recording', currentRecording);

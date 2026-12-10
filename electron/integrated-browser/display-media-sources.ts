@@ -6,6 +6,7 @@ export const DISPLAY_MEDIA_MAX_SOURCES = 100;
 export interface DisplayMediaTab { id: string; name: string; documentToken: string; contents: WebContents }
 export interface CaptureChoice {
   preview: DisplayMediaSourcePreview;
+  captureThumbnail?(): Promise<string | null>;
   resolve(followTab?: boolean): Promise<Electron.DesktopCapturerSource | Electron.WebFrameMain | null>;
 }
 const tabProviders = new WeakMap<BrowserWindow, () => DisplayMediaTab[]>();
@@ -15,14 +16,16 @@ export function setDisplayMediaTabProvider(window: BrowserWindow, provider: (() 
 }
 const label = (name: string) => name.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 160) || 'Sin nombre';
 const image = (value: Electron.NativeImage | null): string | null => value && !value.isEmpty() ? value.toDataURL() : null;
+const sourceTypes: Electron.SourcesOptions['types'] = ['screen', 'window'];
+const noThumbnail = { width: 0, height: 0 };
 
 export async function listDisplayMediaChoices(parent: BrowserWindow, excludedWindowId?: string): Promise<CaptureChoice[]> {
-  const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: DISPLAY_MEDIA_THUMBNAIL, fetchWindowIcons: true });
+  const sources = await desktopCapturer.getSources({ types: sourceTypes, thumbnailSize: noThumbnail });
   const choices: CaptureChoice[] = sources.filter((source) => source.id !== excludedWindowId).slice(0, DISPLAY_MEDIA_MAX_SOURCES).map((source) => ({
-    preview: { id: source.id, name: label(source.name), kind: source.id.startsWith('screen:') ? 'screen' : 'window', thumbnail: image(source.thumbnail), appIcon: image(source.appIcon) },
+    preview: { id: source.id, name: label(source.name), kind: source.id.startsWith('screen:') ? 'screen' : 'window', thumbnail: null, appIcon: null },
     async resolve() {
       // La ventana pudo cerrarse mientras el usuario revisaba las miniaturas.
-      const current = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 0, height: 0 } });
+      const current = await desktopCapturer.getSources({ types: sourceTypes, thumbnailSize: noThumbnail });
       return current.find((candidate) => candidate.id === source.id) ?? null;
     },
   }));
@@ -33,12 +36,18 @@ export async function listDisplayMediaChoices(parent: BrowserWindow, excludedWin
     const contents = tab.contents;
     const url = contents.getURL();
     const frame = contents.mainFrame;
-    let thumbnail: string | null = null;
-    try { thumbnail = image((await contents.capturePage()).resize(DISPLAY_MEDIA_THUMBNAIL)); }
-    catch { /* Una pestaña no renderizada conserva una tarjeta sin miniatura. */ }
-    if (contents.isDestroyed() || contents.getURL() !== url || tabProviders.get(parent) !== provider) continue;
+    const documentIsCurrent = () => !contents.isDestroyed() && tabProviders.get(parent) === provider &&
+      contents.getURL() === url && contents.mainFrame === frame &&
+      provider?.().some((candidate) => candidate.id === tab.id && candidate.contents === contents && candidate.documentToken === tab.documentToken);
     choices.push({
-      preview: { id: `tab:${tab.id}`, name: label(tab.name), kind: 'tab', thumbnail, appIcon: null },
+      preview: { id: `tab:${tab.id}`, name: label(tab.name), kind: 'tab', thumbnail: null, appIcon: null },
+      async captureThumbnail() {
+        try {
+          if (!documentIsCurrent()) return null;
+          const captured = await contents.capturePage();
+          return documentIsCurrent() ? image(captured.resize(DISPLAY_MEDIA_THUMBNAIL)) : null;
+        } catch { return null; }
+      },
       async resolve(followTab = false) {
         const live = tabProviders.get(parent)?.().find((candidate) => candidate.id === tab.id && candidate.contents === contents);
         return live && !contents.isDestroyed() && (followTab || live.documentToken === tab.documentToken && contents.getURL() === url && contents.mainFrame === frame) ? contents.mainFrame : null;
@@ -46,4 +55,17 @@ export async function listDisplayMediaChoices(parent: BrowserWindow, excludedWin
     });
   }
   return choices;
+}
+
+export async function loadDisplayMediaPreviews(choices: CaptureChoice[]): Promise<DisplayMediaSourcePreview[]> {
+  const nativeSources = choices.some(({ preview }) => preview.kind !== 'tab')
+    ? desktopCapturer.getSources({ types: sourceTypes, thumbnailSize: DISPLAY_MEDIA_THUMBNAIL, fetchWindowIcons: true }).catch(() => [])
+    : Promise.resolve([]);
+  const nativeById = nativeSources.then((sources) => new Map(sources.map((source) => [source.id, source])));
+  return Promise.all(choices.map(async ({ preview, captureThumbnail }) => {
+    if (captureThumbnail) return { ...preview, thumbnail: await captureThumbnail() };
+    const source = (await nativeById).get(preview.id);
+    if (!source || label(source.name) !== preview.name) return preview;
+    return { ...preview, thumbnail: image(source.thumbnail), appIcon: image(source.appIcon) };
+  }));
 }

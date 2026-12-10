@@ -30,14 +30,20 @@ SHALL seguir la misma pestaña, sin admitir otro perfil o vista recreada.
 ### Requirement: RF-SCENE-003 Compartir utiliza la escena ligada
 El dock SHALL iniciar y detener la vista local de la fuente seleccionada. La
 solicitud nativa del SDK Zoom SHALL reutilizar la fuente ligada a la escena activa.
-El inicio remoto SHALL usar el control oficial Compartir del SDK integrado, que
-no expone un método público de inicio de pantalla. Cambiar la escena durante una
+El inicio remoto SHALL usar `startShareScreen` en Video SDK o el control oficial
+Compartir en Meeting SDK. Cambiar la escena durante una
 emisión Zoom SHALL detener la captura anterior y explicar cómo iniciar la nueva;
 no SHALL mostrar una escena nueva como si ya se estuviera transmitiendo.
 
 #### Scenario: Selección de otra escena
 - **WHEN** se selecciona otra escena de pantalla durante una vista local activa
 - **THEN** la nueva fuente reemplaza la anterior y se liberan sus pistas
+
+#### Scenario: Vista combinada con una pantalla compartida en Video SDK
+- **WHEN** el instructor inicia una captura autorizada
+- **THEN** el monitor SHALL mostrar la imagen en vivo desde el primer fotograma y presentar la cámara en una esquina
+- **AND** cambiar el modo del monitor SHALL conservar la pista enviada a la llamada
+- **AND** detener o perder la fuente SHALL retirar la vista activa
 
 ### Requirement: RNF-SCENE-001 Autorización y limpieza
 Los canales de vínculos SHALL aceptar únicamente al frame principal del Hub

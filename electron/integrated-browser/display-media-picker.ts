@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
-import { listDisplayMediaChoices, type CaptureChoice } from './display-media-sources';
+import { listDisplayMediaChoices, loadDisplayMediaPreviews, type CaptureChoice } from './display-media-sources';
 import type { DisplayMediaPickerResult } from '../../src/shared/display-media';
 export { setDisplayMediaTabProvider } from './display-media-sources';
 
@@ -17,6 +17,7 @@ const active = new Map<number, {
   audioAvailable: boolean;
   loading: boolean;
   choosing: boolean;
+  previews?: ReturnType<typeof loadDisplayMediaPreviews>;
   purpose?: 'bind';
   isRequestCurrent(): boolean;
   finish(selection: DisplayMediaSelection | null): void;
@@ -33,17 +34,32 @@ function authorized(event: IpcMainInvokeEvent) {
 function registerHandlers(): void {
   if (registered) return;
   registered = true;
-  ipcMain.handle('display-media:list', async (event): Promise<DisplayMediaPickerResult> => {
+  ipcMain.handle('display-media:list', async (event, withPreviews: unknown): Promise<DisplayMediaPickerResult> => {
     const picker = authorized(event);
     if (!picker) return { success: false, error: 'El selector ya no está disponible.' };
+    if (withPreviews !== undefined && typeof withPreviews !== 'boolean') return { success: false, error: 'Solicitud inválida.' };
     if (picker.loading || picker.choosing) return { success: false, error: 'Espera a que termine la operación actual.' };
+    const snapshot = (sources: CaptureChoice['preview'][]): DisplayMediaPickerResult => ({
+      success: true, snapshot: { sources, audioAvailable: picker.audioAvailable, dark: nativeTheme.shouldUseDarkColors, purpose: picker.purpose },
+    });
+    if (withPreviews) {
+      const choices = picker.choices;
+      try {
+        picker.previews ??= loadDisplayMediaPreviews(choices);
+        const previews = await picker.previews;
+        if (authorized(event) !== picker || picker.choices !== choices) return { success: false, error: 'El inventario cambió.' };
+        choices.forEach((choice, index) => { choice.preview = previews[index]; });
+        return snapshot(previews);
+      } catch { return { success: false, error: 'No pudimos cargar las vistas previas.' }; }
+    }
     picker.loading = true;
     try {
       const choices = await listDisplayMediaChoices(picker.parent, picker.window.getMediaSourceId());
       if (authorized(event) !== picker) return { success: false, error: 'El selector se cerró.' };
       picker.choices = choices;
-      return { success: true, snapshot: { sources: choices.map((choice) => choice.preview), audioAvailable: picker.audioAvailable, dark: nativeTheme.shouldUseDarkColors, purpose: picker.purpose } };
-    } catch { return { success: false, error: 'No pudimos cargar las vistas previas. Revisa los permisos de captura y vuelve a intentar.' }; }
+      picker.previews = undefined;
+      return snapshot(choices.map((choice) => choice.preview));
+    } catch { return { success: false, error: 'No pudimos cargar las fuentes. Revisa los permisos de captura y vuelve a intentar.' }; }
     finally { picker.loading = false; }
   });
   ipcMain.handle('display-media:select', async (event, input: unknown) => {

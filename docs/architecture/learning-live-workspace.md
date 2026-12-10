@@ -264,7 +264,11 @@ con miniaturas reales, búsqueda y categorías de pantallas, ventanas y pestaña
 materializadas del navegador del Hub. Abrir o seleccionar una tarjeta no inicia
 la transmisión: el usuario confirma Compartir. El Meeting SDK mantiene sus
 controles de llamada, pero sus solicitudes de captura pasan por este selector
-propio sin cuadros nativos de Windows.
+propio sin cuadros nativos de Windows. La lista permite elegir antes de que
+terminen de cargar las miniaturas. En Video SDK, al compartir, el monitor del
+instructor reproduce la pista aprobada por Electron. La vista combinada deja
+la cámara en una esquina. Los modos Pantalla y Cámara cambian solo el monitor
+local. La miniatura de una escena vinculada identifica la fuente antes de emitir.
 
 
 Los cuatro canales nuevos son `learning-live:studio`, `learning-live:watch-studio`, `learning-live:unwatch-studio` y `learning-live:studio-event`. Pasan por servicio main, handler, allowlist, API preload y wrapper tipado. Se comparte un presupuesto de cuatro solicitudes; cerrar, cambiar de sesión o cancelar una suscripción pendiente invalida su generación y libera listeners/canales. Los errores se traducen sin devolver cuerpos ni secretos del proveedor.
