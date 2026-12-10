@@ -47,6 +47,12 @@ export async function directWrite<T>(operation: PromiseLike<{ data: T; error: { 
 }
 
 export async function directData<T>(operation: PromiseLike<{ data: T; error: { code?: string } | null }>, context: { check(): Promise<void> }): Promise<T> {
+  return (await directResult(operation, context)).data;
+}
+
+export async function directResult<T extends { data: unknown; error: { code?: string } | null }>(
+  operation: PromiseLike<T>, context: { check(): Promise<void> },
+): Promise<T> {
   await context.check(); const result = await operation; await context.check();
   if (result.error) {
     if (result.error.code === '23505') throw new ProjectHubError('CONFLICT', 'Ya existe un registro con esos datos. Actualiza antes de repetir.');
@@ -58,7 +64,7 @@ export async function directData<T>(operation: PromiseLike<{ data: T; error: { c
     if (['42P01', '42703', 'PGRST202', 'PGRST204'].includes(result.error.code || '')) throw new ProjectHubError('DATABASE_SCHEMA_UNAVAILABLE', 'La base de datos no dispone del contrato requerido para esta operación.');
     throw new ProjectHubError('DATABASE_UNAVAILABLE', 'No se pudo completar la operación en la base de datos de proyectos.');
   }
-  return result.data;
+  return result;
 }
 
 /** La selección no concede permisos: se valida también en SOFIA con su sesión vigente. */

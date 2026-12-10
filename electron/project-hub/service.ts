@@ -25,6 +25,7 @@ export class ProjectHubApiService {
   archiveTask(input: ProjectManagementInputs['archiveTask'], authorization?: ProjectHubOperationAuthorization) { const request = managementRequest('archiveTask', input); return this.call(request.path, request.options, authorization); }
   listMilestones(input: ProjectManagementInputs['listMilestones'], authorization?: ProjectHubOperationAuthorization) { const request = managementRequest('listMilestones', input); return this.call(request.path, request.options, authorization); }
   createMilestone(input: ProjectManagementInputs['createMilestone'], authorization?: ProjectHubOperationAuthorization) { const request = managementRequest('createMilestone', input); return this.call(request.path, request.options, authorization); }
+  createProjectCycle(input: ProjectManagementInputs['createProjectCycle'], authorization?: ProjectHubOperationAuthorization) { const request = managementRequest('createProjectCycle', input); return this.call(request.path, request.options, authorization); }
   updateMilestone(input: ProjectManagementInputs['updateMilestone'], authorization?: ProjectHubOperationAuthorization) { const request = managementRequest('updateMilestone', input); return this.call(request.path, request.options, authorization); }
   cancelMilestone(input: ProjectManagementInputs['cancelMilestone'], authorization?: ProjectHubOperationAuthorization) { const request = managementRequest('cancelMilestone', input); return this.call(request.path, request.options, authorization); }
   getProjectTeam(input: ProjectManagementInputs['getProjectTeam'], authorization?: ProjectHubOperationAuthorization) { const request = managementRequest('getProjectTeam', input); return this.call(request.path, request.options, authorization); }
@@ -77,6 +78,9 @@ export class ProjectHubApiService {
   }
 
   updateProject(input: { workspaceId: string; projectId: string; updates: Record<string, unknown> }, authorization?: ProjectHubOperationAuthorization) {
+    if (!this.direct && input.updates.expected_updated_at !== undefined) {
+      return Promise.resolve<ProjectHubResult<ProjectHubProject>>({ success: false, code: 'UNAVAILABLE', error: 'Esta conexión no permite verificar la revisión del proyecto.' });
+    }
     return this.call<ProjectHubProject>(this.projectPath(input), { method: 'PATCH', body: input.updates, retry: false }, authorization);
   }
 

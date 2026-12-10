@@ -1,8 +1,11 @@
-import { directData, type DirectProjectContext, type ProjectRow } from './direct-context';
+import { directData, directResult, directWrite, type DirectProjectContext, type ProjectRow } from './direct-context';
 import { directPage } from './direct-projects';
 import { ProjectHubError } from './session-contract';
 import { taskDifficulty } from '../../src/shared/task-difficulty';
 import { canManageTaskStatuses } from './task-status';
+import { isProjectTaskOverdue } from '../../src/shared/project-task-dates';
+import { cycleFields } from '../../src/shared/project-management';
+import { directAdmin } from './direct-resources';
 
 export async function directTaskOptions(context: DirectProjectContext, project: ProjectRow) {
   const iris = context.iris;
@@ -14,8 +17,22 @@ export async function directTaskOptions(context: DirectProjectContext, project: 
   const members = (workspaceMembers ?? []).filter(row => users.has(row.user_id));
   const statuses = project.team_id ? await directData(iris.from('task_statuses').select('*').eq('team_id', project.team_id).order('position').limit(200), context) : [];
   const labels = project.team_id ? await directData(iris.from('task_labels').select('*').eq('team_id', project.team_id).order('name').limit(500), context) : [];
-  const cycles = project.team_id ? await directData(iris.from('task_cycles').select('*').eq('team_id', project.team_id).order('start_date', { ascending: false }).limit(200), context) : [];
+  const cycles = project.team_id ? await directData(iris.from('task_cycles').select('*').eq('team_id', project.team_id).order('start_date', { ascending: false }).order('cycle_id').limit(200), context) : [];
   return { data: { statuses: statuses ?? [], priorities: priorities ?? [], labels: labels ?? [], cycles: cycles ?? [], assignees: members, can_manage_statuses: await canManageTaskStatuses(context, project), can_manage_labels: ['owner', 'admin'].includes(String(project.role)) } };
+}
+export async function directCreateCycle(context: DirectProjectContext, project: ProjectRow, fields: unknown) {
+  directAdmin(project);
+  if (!project.team_id) throw new ProjectHubError('PROJECT_TEAM_REQUIRED', 'Asigna un equipo principal para crear ciclos.');
+  if (!await canManageTaskStatuses(context, project)) throw new ProjectHubError('PROJECT_FORBIDDEN', 'Sólo quien administra el equipo principal puede crear ciclos.');
+  const cycle = cycleFields.parse(fields);
+  const data = await directWrite(context.iris.rpc('hub_create_project_cycle_v1', {
+    p_workspace: context.workspace.id,
+    p_project: project.project_id,
+    p_name: cycle.name,
+    p_start: cycle.start_date,
+    p_end: cycle.end_date,
+  }), context);
+  return { data };
 }
 export async function directTeamView(context: DirectProjectContext, project: ProjectRow) {
   const teams = await directData(context.iris.from('teams').select('*').eq('workspace_id', context.workspace.id).eq('status', 'active').order('name').limit(501), context);
@@ -38,25 +55,67 @@ export async function directTeamView(context: DirectProjectContext, project: Pro
     },
   };
 }
+const ANALYTICS_MAX_ROWS = 5_000;
+const ANALYTICS_PAGE_SIZE = 500;
+
+type AnalyticsQuery = {
+  range(from: number, to: number): PromiseLike<{ data: unknown[] | null; count: number | null; error: { code?: string } | null }>;
+};
+
+async function completeAnalyticsRows(query: AnalyticsQuery, context: DirectProjectContext): Promise<ProjectRow[]> {
+  const rows: ProjectRow[] = [];
+  let expected: number | null = null;
+  let size = ANALYTICS_PAGE_SIZE;
+  do {
+    const page = await directResult(query.range(rows.length, rows.length + size - 1), context);
+    if (page.count === null || expected !== null && page.count !== expected || !Array.isArray(page.data)) {
+      throw new ProjectHubError('DATABASE_UNAVAILABLE', 'Los datos cambiaron o no se pudo confirmar el total. Actualiza las métricas.');
+    }
+    expected = page.count;
+    if (expected > ANALYTICS_MAX_ROWS) {
+      throw new ProjectHubError('LIMIT_REACHED', 'No se pueden calcular totales completos con este volumen de datos.');
+    }
+    if (!page.data.length && rows.length < expected) {
+      throw new ProjectHubError('DATABASE_UNAVAILABLE', 'La base de datos devolvió métricas incompletas. Actualiza el proyecto.');
+    }
+    rows.push(...page.data as ProjectRow[]);
+    if (page.data.length) size = Math.min(size, page.data.length);
+  } while (rows.length < expected);
+  if (rows.length !== expected) throw new ProjectHubError('DATABASE_UNAVAILABLE', 'La base de datos devolvió métricas incompletas. Actualiza el proyecto.');
+  return rows;
+}
+
 export async function directAnalytics(context: DirectProjectContext, projectId: string) {
-  const tasks = await directData(context.iris.from('task_issues').select('issue_id,due_date,assignee_id,task_statuses(status_type,is_closed),task_priorities(level)').eq('project_id', projectId).is('archived_at', null).limit(5001), context) as ProjectRow[] | null;
-  const evidence = await directData(context.iris.from('pm_project_evidence').select('evidence_id,evidence_type,pm_project_evidence_items(item_type)').eq('workspace_id', context.workspace.id).eq('project_id', projectId).is('archived_at', null).limit(5001), context) as ProjectRow[] | null;
-  if ((tasks?.length ?? 0) > 5000 || (evidence?.length ?? 0) > 5000) throw new ProjectHubError('LIMIT_REACHED', 'No se pueden calcular totales completos con este volumen de datos.');
+  const [tasks, evidence] = await Promise.all([
+    completeAnalyticsRows(context.iris.from('task_issues').select('issue_id,due_date,assignee_id,cycle_id,task_statuses(status_type,is_closed),task_priorities(level)', { count: 'exact' }).eq('project_id', projectId).is('archived_at', null).order('issue_id'), context),
+    completeAnalyticsRows(context.iris.from('pm_project_evidence').select('evidence_id,evidence_type,pm_project_evidence_items(item_type)', { count: 'exact' }).eq('workspace_id', context.workspace.id).eq('project_id', projectId).is('archived_at', null).order('evidence_id'), context),
+  ]);
   const statuses: Record<string, number> = {}; const priorities: Record<string, number> = {}; const workload: Record<string, number> = {}; const items: Record<string, number> = {};
-  let completed = 0; let overdue = 0;
-  const today = new Date().toISOString().slice(0, 10);
+  const cycles = new Map<string, { total: number; completed: number; cancelled: number }>();
+  let completed = 0; let cancelled = 0; let overdue = 0;
+  const now = new Date();
   for (const task of tasks ?? []) {
     const status = (Array.isArray(task.task_statuses) ? task.task_statuses[0] : task.task_statuses) as ProjectRow | null;
     const priority = (Array.isArray(task.task_priorities) ? task.task_priorities[0] : task.task_priorities) as ProjectRow | null;
     const key = String(status?.status_type ?? 'unknown'); statuses[key] = (statuses[key] ?? 0) + 1;
     const level = String(priority?.level ?? 'none'); priorities[level] = (priorities[level] ?? 0) + 1;
-    if (status?.is_closed) completed++;
-    if (typeof task.due_date === 'string' && task.due_date < today && !status?.is_closed) overdue++;
+    if (key === 'done') completed++;
+    if (key === 'cancelled') cancelled++;
+    if (isProjectTaskOverdue(task.due_date, key, status?.is_closed, now)) overdue++;
     if (task.assignee_id) workload[String(task.assignee_id)] = (workload[String(task.assignee_id)] ?? 0) + 1;
+    if (typeof task.cycle_id === 'string') {
+      const counts = cycles.get(task.cycle_id) ?? { total: 0, completed: 0, cancelled: 0 };
+      counts.total++;
+      if (key === 'done') counts.completed++;
+      if (key === 'cancelled') counts.cancelled++;
+      cycles.set(task.cycle_id, counts);
+    }
   }
   for (const row of evidence ?? []) for (const entry of Array.isArray(row.pm_project_evidence_items) ? row.pm_project_evidence_items : []) { const key = String((entry as ProjectRow).item_type); items[key] = (items[key] ?? 0) + 1; }
-  const activity = await directData(context.iris.from('pm_project_activity').select('*').eq('workspace_id', context.workspace.id).eq('project_id', projectId).order('created_at', { ascending: false }).limit(25), context);
-  return { data: { progress: tasks?.length ? Math.round(completed / tasks.length * 100) : 0, tasks: { total: tasks?.length ?? 0, completed, overdue, by_status: statuses, by_priority: priorities, workload }, evidence: { total: evidence?.length ?? 0, meetings: evidence?.filter(row => row.evidence_type === 'meeting').length ?? 0, decisions: items.decision ?? 0, agreements: items.agreement ?? 0, by_item_type: items }, recent_activity: activity ?? [] } };
+  const activity = await directData(context.iris.from('pm_project_activity').select('activity_id,action,created_at,actor:account_users!pm_project_activity_actor_user_id_fkey(display_name)').eq('workspace_id', context.workspace.id).eq('project_id', projectId).order('created_at', { ascending: false }).order('activity_id', { ascending: false }).limit(25), context);
+  const total = tasks?.length ?? 0;
+  const accountable = total - cancelled;
+  return { data: { progress: accountable ? Math.round(completed / accountable * 100) : 0, tasks: { total, completed, cancelled, overdue, by_status: statuses, by_priority: priorities, workload, by_cycle: Object.fromEntries(cycles) }, evidence: { total: evidence?.length ?? 0, meetings: evidence?.filter(row => row.evidence_type === 'meeting').length ?? 0, decisions: items.decision ?? 0, agreements: items.agreement ?? 0, by_item_type: items }, recent_activity: activity ?? [] } };
 }
 export async function directReadCollection(context: DirectProjectContext, projectId: string, collection: string, params: URLSearchParams) {
   if (collection === 'tasks') {

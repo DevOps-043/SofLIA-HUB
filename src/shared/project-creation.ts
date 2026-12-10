@@ -25,6 +25,7 @@ export const projectCreationInputs = {
     additionalSelectionIds: z.array(uuid).max(10),
   }).strict(),
   getLocation: target,
+  recoverLocalFolder: target,
   locationFiles: target,
   uploadLocationFiles: target.extend({ operationId: uuid }),
   cancelLocationUpload: z.object({ operationId: uuid }).strict(),
@@ -49,7 +50,7 @@ export interface ProjectLocation {
   additionalFolders: string[];
   cloud?: ProjectCloudLocation;
 }
-export interface ProjectLocationFiles { location: ProjectLocation | null; files: Array<{ id: string; name: string; size: number; webUrl?: string }>; partial: boolean }
+export interface ProjectLocationFiles { location: ProjectLocation | null; missingLocalFolder?: boolean; files: Array<{ id: string; name: string; size: number; webUrl?: string }>; partial: boolean }
 export function projectDirectoryName(name: string): string {
   const printable = [...name].map(character => character.charCodeAt(0) < 32 ? '-' : character).join('');
   const cleaned = printable.trim().replace(/[<>:"/\\|?*]/g, '-').replace(/[. ]+$/g, '').slice(0, 100).replace(/[. ]+$/g, '');

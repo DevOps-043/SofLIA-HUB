@@ -13,6 +13,7 @@ import type { CalendarService } from '../calendar-service';
 import { createProjectCloudStorage } from './cloud-storage';
 import { ProjectLocationFilesService } from './location-files';
 import { registerProjectLocationFileHandlers } from './location-file-handlers';
+import { getOrganizationContext } from '../main/organization-context';
 
 export function registerProjectCreationHandlers(service: ProjectHubApiService, windows: () => (BrowserWindow | null)[], calendar?: CalendarService) {
   const resolve = (id: string, auth: ProjectHubOperationAuthorization) => resolveProjectOrganization(service, id, auth);
@@ -55,6 +56,26 @@ export function registerProjectCreationHandlers(service: ProjectHubApiService, w
       auth.assertCurrent();
       if (selected.canceled || !selected.filePaths[0]) return { success: false, cancelled: true };
       return { success: true, data: await storage().selectFolder(selected.filePaths[0], auth) };
+    } finally { selectingFolder = false; }
+  });
+  register('project-hub:recover-local-folder', projectCreationInputs.recoverLocalFolder, async (input, auth, parent) => {
+    if (selectingFolder) return { success: false, error: 'Ya hay un selector de carpetas abierto.' };
+    selectingFolder = true;
+    const organization = getOrganizationContext();
+    const scopedAuth = { ...auth, assertCurrent: () => {
+      auth.assertCurrent();
+      if (getOrganizationContext().revision !== organization.revision) throw new Error('La organización cambió.');
+    } };
+    try {
+      const selected = await dialog.showOpenDialog(parent, {
+        title: 'Vincular carpeta existente del proyecto', buttonLabel: 'Vincular esta carpeta',
+        defaultPath: app.getPath('documents'), properties: ['openDirectory'],
+      });
+      scopedAuth.assertCurrent();
+      if (selected.canceled || !selected.filePaths[0]) return { success: false, cancelled: true };
+      const result = await storage().recoverLocalFolder(input, selected.filePaths[0], scopedAuth);
+      scopedAuth.assertCurrent();
+      return result;
     } finally { selectingFolder = false; }
   });
   register('project-hub:cloud-accounts', projectCreationInputs.cloudAccounts, async (_input, auth) => ({ success: true, data: await connections().accounts(auth) }));

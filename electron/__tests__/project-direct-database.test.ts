@@ -46,11 +46,14 @@ function client(host: string) {
       tables[table].push(...rows);
     } else if (method === 'PATCH') rows.forEach(row => Object.assign(row, body));
     else if (method === 'DELETE') tables[table] = tables[table].filter(row => !matches(row));
+    const count = rows.length;
     const offset = Number(url.searchParams.get('offset') ?? 0), limit = Number(url.searchParams.get('limit') ?? 10000);
     rows = rows.slice(offset, offset + limit);
     afterQuery?.(table);
-    const single = new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object');
-    return Response.json(single ? rows[0] ?? null : rows);
+    const headers = new Headers(init?.headers);
+    const single = headers.get('accept')?.includes('vnd.pgrst.object');
+    const range = rows.length ? `${offset}-${offset + rows.length - 1}/${count}` : `*/${count}`;
+    return Response.json(single ? rows[0] ?? null : rows, headers.get('prefer')?.includes('count=exact') ? { headers: { 'Content-Range': range } } : undefined);
   } } });
 }
 beforeEach(() => {
@@ -74,6 +77,43 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); resetAuthStateForTests(); });
 
 describe('Proyectos mediante la base de datos directa', () => {
+  it('calcula avance y vencimiento sin confundir tareas cerradas y canceladas', async () => {
+    const due_date = '2000-01-01';
+    tables.task_issues = [
+      { issue_id: 'hecha', project_id: projectId, cycle_id: other, due_date, task_statuses: { status_type: 'done', is_closed: true } },
+      { issue_id: 'cancelada', project_id: projectId, cycle_id: other, due_date, task_statuses: { status_type: 'cancelled', is_closed: true } },
+      { issue_id: 'vigente', project_id: projectId, due_date, task_statuses: { status_type: 'todo', is_closed: false } },
+      { issue_id: 'ajena', project_id: other, cycle_id: other, due_date, task_statuses: { status_type: 'done', is_closed: true } },
+    ];
+    const result = await api.getAnalytics({ workspaceId: workspace, projectId }, auth);
+    expect(result).toMatchObject({ success: true, data: { progress: 50, tasks: { total: 3, completed: 1, cancelled: 1, overdue: 1 } } });
+    expect(result.data).toMatchObject({ tasks: { by_cycle: { [other]: { total: 2, completed: 1, cancelled: 1 } } } });
+  });
+
+  it('verifica el total de métricas en más de una página y rechaza un volumen excesivo', async () => {
+    const target = { workspaceId: workspace, projectId };
+    tables.task_issues = Array.from({ length: 505 }, (_, i) => ({ issue_id: String(i), project_id: projectId }));
+    expect(await api.getAnalytics(target, auth)).toMatchObject({ success: true, data: { tasks: { total: 505 } } });
+    expect(calls.filter(call => call.url.pathname.endsWith('/task_issues')).map(call => call.url.searchParams.get('offset'))).toEqual(['0', '500']);
+    tables.task_issues = Array.from({ length: 5_001 }, (_, i) => ({ issue_id: String(i), project_id: projectId }));
+    expect(await api.getAnalytics(target, auth)).toMatchObject({ success: false, code: 'LIMIT_REACHED' });
+  });
+
+  it('respeta la revisión abierta y valida una fecha contra su contraparte guardada', async () => {
+    tables.pm_projects[0].start_date = '2026-10-24';
+    const target = { workspaceId: workspace, projectId };
+    expect(await api.updateProject({ ...target, updates: { name: 'Viejo', expected_updated_at: '2026-10-23T12:00:00Z' } }, auth))
+      .toMatchObject({ success: false, code: 'CONFLICT' });
+    expect(await api.updateProject({ ...target, updates: { target_date: '2026-10-23' } }, auth))
+      .toMatchObject({ success: false, code: 'INVALID_PAYLOAD' });
+    expect(calls.filter(call => call.method === 'PATCH')).toHaveLength(0);
+    expect(await api.updateProject({ ...target, updates: { name: 'Actualizado', expected_updated_at: '2026-10-24T12:00:00Z' } }, auth))
+      .toMatchObject({ success: true, data: { project_name: 'Actualizado' } });
+    expect(calls.find(call => call.method === 'PATCH')?.body).toEqual({ project_name: 'Actualizado', updated_at: expect.any(String) });
+    expect(await api.updateProject({ ...target, updates: { name: 'Segundo cambio', expected_updated_at: '2026-10-24T12:00:00Z' } }, auth))
+      .toMatchObject({ success: false, code: 'CONFLICT' });
+  });
+
   it('confirma un marcador existente sin cambiar la página al volver a guardarla', async () => {
     const url = 'https://example.test/guia';
     const evidence = { type: 'link', source_system: 'soflia-browser', title: 'Título nuevo', external_reference: url, metadata: { url, saved_from: 'browser' }, items: [] };

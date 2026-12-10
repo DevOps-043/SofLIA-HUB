@@ -80,6 +80,10 @@ export function managementRequest<K extends keyof ProjectManagementInputs>(
     }
     case "getTaskOptions":
       return read("/task-options");
+    case "createProjectCycle":
+      return mutation("/cycles", "POST", {
+        cycle: (value as ProjectManagementInputs["createProjectCycle"]).cycle,
+      });
     case "archiveTask": {
       const v = value as ProjectManagementInputs["archiveTask"];
       return mutation(`/tasks/${v.taskId}/archive`, "POST", expected);

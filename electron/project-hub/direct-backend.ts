@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { captureDirectProjectContext, directData, directWrite, directProject, directProjectDependencies, type DirectProjectContext, type DirectProjectDependencies } from './direct-context';
 import { directProjectCollection, directProjectRecord } from './direct-projects';
-import { directAnalytics, directReadCollection, directTaskOptions, directTeamView } from './direct-views';
+import { directAnalytics, directCreateCycle, directReadCollection, directTaskOptions, directTeamView } from './direct-views';
 import { directEvidence, directLinkedDocuments, directMilestone, directRecord } from './direct-resources';
 import { directTaskRecord } from './direct-tasks';
 import { directProjectMember, directTeamMutation } from './direct-members';
@@ -34,7 +34,7 @@ export class DirectProjectBackend {
       if (parts.length === 5) result = await directProjectCollection(context, method, options.body, url.searchParams);
       else {
         const projectId = z.string().uuid().parse(parts[5]);
-        if (method !== 'GET') context.writeTarget = { projectId, access: parts.length === 6 || ['milestones', 'members', 'team', 'task-labels'].includes(parts[6]) || parts[6] === 'evidence' && !!parts[7] ? 'admin' : 'write' };
+        if (method !== 'GET') context.writeTarget = { projectId, access: parts.length === 6 || ['milestones', 'members', 'team', 'task-labels', 'cycles'].includes(parts[6]) || parts[6] === 'evidence' && !!parts[7] ? 'admin' : 'write' };
         if (parts.length === 6) result = await directProjectRecord(context, projectId, method, options.body);
         else result = await this.resource(context, projectId, parts.slice(6), method, directRecord(options.body), url.searchParams, options);
       }
@@ -59,6 +59,7 @@ export class DirectProjectBackend {
     }
     if (kind === 'documents') return directLinkedDocuments(context, project, undefined, id, method, body, params);
     if (kind === 'milestones') return directMilestone(context, project, id, method, body, params);
+    if (kind === 'cycles' && method === 'POST' && parts.length === 1) return directCreateCycle(context, project, body.cycle);
     if (kind === 'members') return directProjectMember(context, project, id, method, body);
     if (kind === 'evidence') return directEvidence(context, project, id, method, body);
     if (kind === 'team') return directTeamMutation(context, project, id, nested, method, body);

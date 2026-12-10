@@ -42,6 +42,26 @@ async function chooseDrive() {
 afterEach(() => { vi.useRealTimers(); delete (window as Window & { projectHubApi?: unknown }).projectHubApi; });
 
 describe('Creación de proyectos dentro de la aplicación', () => {
+  it('conserva la primera página si la segunda falla y añade sólo proyectos únicos del mismo espacio', async () => {
+    const { bridge, props } = setup();
+    const next = { ...project, project_id: organizationB, project_name: 'Proyecto de la segunda página' };
+    const foreign = { ...project, project_id: workspaceB, workspace_id: workspaceB, project_name: 'Proyecto ajeno' };
+    bridge.listProjects.mockResolvedValueOnce({ success: true, data: [project], meta: { next_cursor: '100' } })
+      .mockResolvedValueOnce({ success: false, error: 'Falló la conexión' })
+      .mockResolvedValueOnce({ success: true, data: [project, next, foreign] });
+    render(<UnifiedProjectsSection props={props} />);
+    await screen.findByRole('button', { name: /Proyecto API/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar más proyectos' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falló la conexión');
+    expect(screen.getByRole('button', { name: /Proyecto API/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar más proyectos' }));
+    fireEvent.click(await screen.findByRole('button', { name: /segunda página/ }));
+    expect(screen.queryByRole('button', { name: /Proyecto ajeno/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Proyecto API/ })).toHaveLength(1);
+    expect(props.onOpenUnifiedProject).toHaveBeenCalledWith(workspaceA, next.project_id);
+    expect(bridge.listProjects).toHaveBeenLastCalledWith({ workspaceId: workspaceA, cursor: '100', search: undefined });
+  });
+
   it('abre el proyecto elegido desde la barra inferior y cierra su menú', async () => {
     const { bridge, props } = setup();
     bridge.listProjects.mockResolvedValue({ success: true, data: [project] });

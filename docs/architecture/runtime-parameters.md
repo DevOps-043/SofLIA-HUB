@@ -173,6 +173,8 @@ del coordinador ni constituyen un límite monetario. Ver
 | espera del guardado de sesión antes de salir/instalar | 5000 ms por espera; timeout ofrece reintentar/cancelar/salir sin guardar, nunca concede salida por sí solo | `electron/main/shutdown-guard.ts` |
 | espera de publicación de auth antes del estado de proyectos | 10.000 ms; devuelve sesión pendiente al agotarse, sin ampliar permisos | `src/services/auth-state.ts` |
 | recuperación automática de proyectos | 3 reintentos, tras 300 / 1000 / 3000 ms desde el fallo anterior; manual reinicia el presupuesto | `src/components/sidebar/UnifiedProjectsSection.tsx` |
+| métricas de proyectos | hasta 5.000 tareas y 5.000 evidencias. Páginas de hasta 500 filas con total confirmado por IRIS | `electron/project-hub/direct-views.ts` |
+| manifiesto para recuperar una carpeta | versión 1, estado activo, archivo de hasta 16 KiB dentro de `.soflia` | `electron/project-hub/project-creation.ts` |
 | recuperación inicial de conversaciones | 2 intentos tras 500 / 2000 ms, sin solapamiento; después conserva reintento manual | `src/app/ChatUnavailableState.tsx` |
 
 ## Navegador integrado

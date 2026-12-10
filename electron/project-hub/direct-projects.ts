@@ -60,13 +60,31 @@ export async function directProjectRecord(context: DirectProjectContext, project
   const current = await directProject(context, context.workspace.id, projectId, method === 'GET' ? 'read' : 'admin');
   if (method === 'GET') return { data: current };
   if (method !== 'PATCH') throw new ProjectHubError('INVALID_PAYLOAD', 'Operación de proyecto inválida.');
-  const updates = projectHubProjectUpdate.parse(body);
+  const { expected_updated_at: revision, ...updates } = projectHubProjectUpdate.parse(body);
+  if (revision && revision !== current.updated_at) {
+    throw new ProjectHubError('CONFLICT', 'El proyecto cambió desde que abriste el editor. Actualiza sus datos antes de repetir.');
+  }
+  const start = updates.start_date === undefined ? current.start_date : updates.start_date;
+  const end = updates.target_date === undefined ? current.target_date : updates.target_date;
+  if (typeof start === 'string' && typeof end === 'string' && start > end) {
+    throw new ProjectHubError('INVALID_PAYLOAD', 'La fecha objetivo debe ser igual o posterior a la fecha de inicio.');
+  }
   if (updates.lead_user_id) {
     const member = await directData(context.iris.from('workspace_members').select('user_id').eq('workspace_id', context.workspace.id).eq('user_id', updates.lead_user_id).eq('is_active', true).maybeSingle(), context);
     if (!member) throw new ProjectHubError('INVALID_REFERENCE', 'La persona responsable no pertenece a este espacio.');
   }
   const fields: Record<string, string> = { name: 'project_name', description: 'project_description', priority: 'priority_level', status: 'project_status', health: 'health_status' };
   const values = Object.fromEntries(Object.entries(updates).map(([key, value]) => [fields[key] ?? key, value]));
-  if (updates.status === 'archived') values.archived_at = new Date().toISOString();
-  return { data: await directWrite(context.iris.from('pm_projects').update(values).eq('workspace_id', context.workspace.id).eq('project_id', projectId).eq('updated_at', current.updated_at).select('*').single(), context) };
+  const storedTime = typeof current.updated_at === 'string' ? Date.parse(current.updated_at) : 0;
+  const nextRevision = new Date(Math.max(Date.now(), (storedTime || 0) + 1)).toISOString();
+  values.updated_at = nextRevision;
+  if (updates.status === 'archived') values.archived_at = nextRevision;
+  const operation = context.iris.from('pm_projects').update(values).eq('workspace_id', context.workspace.id)
+    .eq('project_id', projectId).eq('updated_at', current.updated_at).select('*').single();
+  // El builder es perezoso. Iniciar la petición después de la revalidación de directWrite.
+  return { data: await directWrite({
+    then: (resolve, reject) => operation.then(result => result.error?.code === 'PGRST116'
+      ? { ...result, error: { ...result.error, code: 'PT409' } }
+      : result).then(resolve, reject),
+  }, context) };
 }

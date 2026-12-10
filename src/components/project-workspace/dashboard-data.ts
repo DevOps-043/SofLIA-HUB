@@ -44,7 +44,9 @@ export function dateLabel(value: unknown) {
 }
 export function projectProgress(analytics: DataRecord | null) {
   const tasks = record(analytics?.tasks);
-  const total = count(tasks.total);
+  const visible = count(tasks.total);
+  const cancelled = count(tasks.cancelled) ?? 0;
+  const total = visible === null ? null : visible - cancelled;
   const completed = count(tasks.completed);
   if (total === null || completed === null || completed > total) return null;
   return total

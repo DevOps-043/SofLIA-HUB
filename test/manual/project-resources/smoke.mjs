@@ -11,7 +11,17 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await app.capture(resolve(reports, name));
  };
+ const recover = page.getByRole('button', { name: 'Vincular carpeta existente', exact: true });
+ await recover.waitFor();
+ if (!await page.getByRole('button', { name: 'Añadir archivo', exact: true }).isDisabled()) throw new Error('Se permiten archivos antes de recuperar la carpeta.');
+ await recover.click();
  await page.getByRole('button', { name: 'Vista previa de Notas del proyecto.md', exact: true }).waitFor();
+ await page.getByRole('button', { name: 'Editar proyecto', exact: true }).click();
+ const editor = page.getByRole('dialog', { name: 'Editar proyecto', exact: true });
+ await editor.getByLabel('Descripción del proyecto').fill('Descripción editada desde el panel de pruebas');
+ await editor.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+ await editor.waitFor({ state: 'detached' });
+ await page.getByText('Descripción editada desde el panel de pruebas', { exact: true }).waitFor();
  const linkDrive = page.getByRole('button', { name: 'Vincular Drive', exact: true });
  await linkDrive.locator('img').evaluate(icon => icon.decode());
  if (await page.getByRole('button', { name: 'Añadir colaborador', exact: true }).count() || await page.getByRole('button', { name: 'Añadir tarea', exact: true }).count()) throw new Error('Persisten las acciones superiores.');
@@ -34,5 +44,5 @@ try {
  await page.getByRole('button', { name: 'Menú compacto por el ancho disponible' }).waitFor(); await page.waitForFunction(() => document.querySelector('aside')?.getBoundingClientRect().width < 100); await capture('proyecto-archivos-compacto.png');
  if (!await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) throw new Error('Archivos desborda el viewport.');
  if (errors.length) throw new Error(errors.join('\n'));
- console.log('Smoke Electron correcto: archivos unificados, vista previa, selector Drive, páginas, selección de proyecto, chats y ancho compacto. Datos simulados.');
+ console.log('Smoke Electron correcto: edición de proyecto, recuperación local, vista previa, selector Drive, páginas, selección de proyecto, chats y ancho compacto. Datos simulados.');
 } finally { await app?.close(); }
