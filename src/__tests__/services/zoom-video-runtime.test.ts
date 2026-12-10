@@ -17,6 +17,8 @@ function command(type: string, detail?: unknown, source: MessageEventSource | nu
 }
 beforeEach(() => {
   vi.useFakeTimers(); vi.resetAllMocks(); location.hash = 'video-prueba';
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   document.body.innerHTML = '<div id="status"></div><div id="meeting"></div>';
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: vi.fn() } });
   sdk.client.init.mockResolvedValue(''); sdk.client.join.mockResolvedValue(''); sdk.client.leave.mockResolvedValue('');
@@ -32,7 +34,7 @@ beforeEach(() => {
   sdk.stream.getMicList.mockReturnValue([{deviceId:'usb',label:'USB'}]);sdk.stream.getSpeakerList.mockReturnValue([]);sdk.stream.getCameraList.mockReturnValue([]);sdk.stream.getActiveMicrophone.mockReturnValue('usb');sdk.stream.getActiveSpeaker.mockReturnValue('default');
   sdk.destroy.mockResolvedValue(undefined);
 });
-afterEach(async () => { command('leave'); await flush(); vi.useRealTimers(); });
+afterEach(async () => { command('leave'); await flush(); vi.restoreAllMocks(); vi.useRealTimers(); });
 describe('ciclo de vida del adaptador Video SDK', () => {
   it('respeta una pausa existente sin reiniciar la grabación automáticamente', async () => {
     const recording = { getCloudRecordingStatus: vi.fn(() => 'Paused'), canStartRecording: vi.fn(() => true), startCloudRecording: vi.fn() };
@@ -68,6 +70,41 @@ describe('ciclo de vida del adaptador Video SDK', () => {
     expect(document.getElementById('meeting')?.dataset.view).toBe('screen');
     command('start-share'); await flush();
     expect(sdk.stream.startShareScreen).toHaveBeenCalledOnce();
+  });
+  it.each([true, false])('muestra la fuente aprobada desde el primer frame y la libera al terminar (video SDK: %s)', async (usesVideo) => {
+    const track = Object.assign(new EventTarget(), { readyState: 'live', stop: vi.fn() });
+    const capture = { getVideoTracks: () => [track], getTracks: () => [track] } as unknown as MediaStream;
+    vi.mocked(navigator.mediaDevices.getDisplayMedia).mockResolvedValue(capture);
+    sdk.stream.isStartShareScreenWithVideoElement.mockReturnValue(usesVideo);
+    sdk.stream.startShareScreen.mockImplementation(async () => { await navigator.mediaDevices.getDisplayMedia({ video: true }); });
+    const post = vi.spyOn(window, 'postMessage');
+    launch(); await flush();
+    command('set-view', 'combined'); command('start-share'); await flush();
+    const preview = document.querySelector<HTMLVideoElement>('.share-preview')!;
+    expect(sdk.stream.startShareScreen.mock.calls[0][0].tagName).toBe(usesVideo ? 'VIDEO' : 'CANVAS');
+    expect(preview.srcObject).toBe(capture);
+    expect(preview.muted).toBe(true);
+    expect(preview.hidden).toBe(false);
+    expect(document.getElementById('meeting')).toHaveClass('has-local-share');
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: 'sharing', detail: true }), origin);
+    track.dispatchEvent(new Event('ended'));
+    expect(preview.hidden).toBe(true);
+    expect(preview.srcObject).toBeNull();
+    expect(document.getElementById('meeting')).not.toHaveClass('has-local-share');
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: 'sharing', detail: false }), origin);
+  });
+  it('retira la vista activa cuando el proveedor rechaza la transmisión', async () => {
+    const track = Object.assign(new EventTarget(), { readyState: 'live', stop: vi.fn() });
+    vi.mocked(navigator.mediaDevices.getDisplayMedia).mockResolvedValue({ getVideoTracks: () => [track], getTracks: () => [track] } as unknown as MediaStream);
+    sdk.stream.startShareScreen.mockImplementation(async () => {
+      await navigator.mediaDevices.getDisplayMedia({ video: true });
+      return { type: 'INSUFFICIENT_PRIVILEGES' };
+    });
+    const post = vi.spyOn(window, 'postMessage');
+    launch(); await flush(); command('start-share'); await flush();
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(document.querySelector<HTMLVideoElement>('.share-preview')?.srcObject).toBeNull();
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: 'action-error' }), origin);
   });
   it('usa assets de la versión oficial en el protocolo nativo y conserva los locales bajo HTTP(S)', () => {
     expect(videoAssetSource('soflia-zoom://meeting/index.html#prueba')).toBe('Global');

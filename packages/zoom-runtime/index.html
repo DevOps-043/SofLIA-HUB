@@ -1,6 +1,8 @@
 <!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sesión de SofLIA</title><style>
 html,body,#meeting{margin:0;width:100%;min-height:100%;background:#10161c;color:#fff;font:14px system-ui}#status{padding:16px}[hidden]{display:none!important}
 .video-session{box-sizing:border-box}
+.sdk-share-preview{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.has-local-share .video-share{display:none}
 .video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.video-tile{position:relative;min-height:150px;aspect-ratio:16/9;background:#19272f;border-radius:8px;overflow:hidden}.video-tile video-player{width:100%;height:100%}.video-tile span{position:absolute;bottom:4px;left:6px;background:#10161ccc;padding:4px}.video-share{display:block;height:55vh}.video-share video-player{width:100%;height:100%}.share-preview{width:100%;max-height:45vh;object-fit:contain}.video-participants{max-height:85px;overflow:auto;color:#bbcbd4}
 .participant-presentation{height:100vh;min-height:0;display:flex;flex-direction:column;padding:0;position:relative;overflow:hidden}.participant-presentation .video-grid{flex:1;min-height:0;padding:8px}.participant-presentation .video-share{flex:1;min-height:0;height:auto}.participant-presentation.has-remote-share .video-grid{position:absolute;bottom:12px;right:12px;width:24%;min-width:100px;max-height:30%;display:block;padding:0;overflow:hidden}.participant-presentation.has-remote-share .video-tile{min-height:0}.participant-presentation.has-remote-share .video-tile:not(:first-child){display:none}
 .instructor-video-document,.instructor-video-document body,.instructor-video-document #meeting{background:transparent;height:100%;min-height:0;overflow:hidden}
@@ -9,11 +11,11 @@ html,body,#meeting{margin:0;width:100%;min-height:100%;background:#10161c;color:
 .instructor-presentation .video-tile{min-height:0;height:100%;aspect-ratio:auto}
 .instructor-presentation .video-tile span{font-size:clamp(8px,4vw,12px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:90%}
 .instructor-presentation .video-share,.instructor-presentation .share-preview{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
-.instructor-presentation.has-remote-share .video-grid{position:absolute;right:6px;bottom:6px;width:24%;height:24%;display:block;overflow:hidden}
-.instructor-presentation.has-remote-share .video-tile:not(:first-child){display:none}
+.instructor-presentation:is(.has-remote-share,.has-local-share) .video-grid{position:absolute;right:6px;bottom:6px;width:24%;height:24%;display:block;overflow:hidden;z-index:1}
+.instructor-presentation:is(.has-remote-share,.has-local-share) .video-tile:not(:first-child){display:none}
 .instructor-presentation[data-view="screen"] .video-grid,.instructor-presentation[data-view="camera"] .video-share,.instructor-presentation[data-view="camera"] .share-preview{display:none}
-.instructor-presentation.has-remote-share[data-view="camera"] .video-grid{position:static;display:grid;width:100%;height:100%}
-.instructor-presentation.has-remote-share[data-view="camera"] .video-tile{display:block}
+.instructor-presentation:is(.has-remote-share,.has-local-share)[data-view="camera"] .video-grid{position:static;display:grid;width:100%;height:100%}
+.instructor-presentation:is(.has-remote-share,.has-local-share)[data-view="camera"] .video-tile{display:block}
 .video-grid-paging{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px;font-size:12px}
 .video-grid-paging button{font:inherit;color:inherit;background:#19272f;border:1px solid #607480;border-radius:6px;padding:5px 9px;cursor:pointer}
 .video-grid-paging button:disabled{opacity:.45;cursor:default}
@@ -23,5 +25,5 @@ html,body,#meeting{margin:0;width:100%;min-height:100%;background:#10161c;color:
 .video-session.room-presentation .video-tile-name{font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:90%}
 .video-tile-initial{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#31434e;color:#fff;font-size:22px}
 .video-session.room-presentation .video-share,.video-session.room-presentation .share-preview{position:static;flex:1;min-height:0;height:auto;max-height:65vh;object-fit:contain}
-.video-session.room-presentation.has-remote-share .video-grid{flex:0 1 28%;grid-auto-rows:minmax(75px,1fr)}
+.video-session.room-presentation:is(.has-remote-share,.has-local-share) .video-grid{flex:0 1 28%;grid-auto-rows:minmax(75px,1fr)}
 </style></head><body><div id="status" role="status">Preparando la sesión…</div><div id="meeting"></div><script type="module" src="./runtime.ts"></script></body></html>

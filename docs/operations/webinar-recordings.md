@@ -1,6 +1,6 @@
 # Grabación y repeticiones de webinars
 
-Estado: implementación local coordinada con Learning; activación pendiente.
+El importador de Learning está activo y el archivo privado se verificó con una sesión de prueba de Video SDK.
 
 Soflia utiliza anfitriones Zoom centrales; el instructor no vincula ni paga una
 cuenta individual. La plataforma debe disponer de capacidad cloud/webinar.
@@ -37,8 +37,9 @@ privacidad/retención Zoom, S3, FFprobe, proceso duradero, cuotas, purga/hold,
 reconciliación, scripts de mantenimiento y rollback sin borrar vídeos.
 Las cinco migraciones se aplicaron en SOFIA/Learning el 14 de octubre de 2026,
 con autorización del usuario, desde el editor SQL del navegador. Se verificaron
-historial e integridad, RLS, permisos y bucket privado. La captura real, el worker
-y la publicación por organización siguen pendientes de activación y PoC.
+historial e integridad, RLS, permisos y bucket privado. La recepción, reproducción
+y publicación autorizada de una clase reciente siguen pendientes de verificación.
+[Comprobación de grabaciones del 10 de diciembre](../../openspec/changes/implement-live-studio-runtime/reports/2026-12-10-screen-share-and-recordings.md).
 
 Revisión y evidencia de este cambio: [reporte de grabaciones](../../openspec/changes/record-webinars-and-publish-replays/reports/implementation.md).
 El estudio conserva su [operación previa](live-studio-runtime.md) y sus vínculos

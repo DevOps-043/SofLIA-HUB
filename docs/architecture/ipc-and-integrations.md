@@ -1141,6 +1141,10 @@ de una ventana efímera creada por main. El preload de esa ventana expone solo
 `displayMediaPicker`; el renderer del Hub y las páginas remotas no reciben las
 miniaturas ni pueden seleccionar mediante estos canales. Se reutiliza el mismo
 selector para el Hub, el Meeting SDK y el navegador integrado.
+`displayMediaPicker.list()` devuelve nombres y categorías sin capturar imágenes.
+`list(true)` completa las miniaturas del mismo inventario en segundo plano. El
+selector permite confirmar la fuente mientras llegan las imágenes y descarta
+respuestas de inventarios reemplazados.
 La página solicitante recibe solo la fuente confirmada. Se revalida la existencia
 de pantallas/ventanas y el documento/perfil de pestañas al confirmar. Audio del
 sistema desactivado por defecto, únicamente cuando fue solicitado en Windows.

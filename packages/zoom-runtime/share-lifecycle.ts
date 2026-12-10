@@ -1,5 +1,5 @@
 /** Posee las pistas nativas del SDK; permite parar sin usar internals ni DOM de Zoom. */
-export function manageZoomSharing(devices: MediaDevices, changed: (sharing: boolean) => void,programAudio?:()=>MediaStreamTrack|null|Promise<MediaStreamTrack|null>) {
+export function manageZoomSharing(devices: MediaDevices, changed: (sharing: boolean, stream?: MediaStream) => void,programAudio?:()=>MediaStreamTrack|null|Promise<MediaStreamTrack|null>) {
   const original = devices.getDisplayMedia;
   let active: MediaStream | null = null;
   let generation = 0;
@@ -27,12 +27,13 @@ export function manageZoomSharing(devices: MediaDevices, changed: (sharing: bool
       // Esperar una preparación anunciada evita entregar video sin audio silenciosamente.
       const audio=await programAudio?.();
       if(revision!==generation)throw new DOMException('La captura se canceló.','AbortError');
+      if (!stream.getVideoTracks().some((track) => track.readyState === 'live')) throw new DOMException('La fuente dejó de compartir.', 'AbortError');
       const previous = active; active = null;stopTracks(previous);
       // La pista es una copia local del programa; nunca audio global del equipo.
       if(audio?.readyState==='live'){stream.getAudioTracks().forEach(track=>{stream.removeTrack(track);track.stop();});stream.addTrack(audio.clone());}
       active = stream;
       stream.getVideoTracks().forEach((track) => track.addEventListener('ended', () => { if (active === stream) stop(); }, { once: true }));
-      changed(true);return stream;
+      changed(true, stream);return stream;
     }catch(error){stopTracks(stream);throw error;}
     finally{pending.delete(stream);}
   };

@@ -33,3 +33,4 @@ Evidencia local, alcance y excepciones: [evidence.md](evidence.md). No archivar 
 El selector propio queda verificado localmente: [reporte del selector](reports/display-media-picker.md).
 Escenas locales y fuentes ligadas verificadas: [reporte de escenas](reports/studio-local-scenes.md).
 Presentación y diagnóstico SDK: [reporte del panel](reports/2026-10-14-studio-presentation.md).
+El [reporte de verificación](reports/2026-12-10-screen-share-and-recordings.md) cubre la vista combinada, el selector y las grabaciones.

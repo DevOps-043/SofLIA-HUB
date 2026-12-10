@@ -5,7 +5,7 @@ import type { StudioPreparedScene } from './studio-types';
 export function StudioSceneCanvas({ scene }: { scene: StudioPreparedScene }) {
   const [mediaError, setMediaError] = useState(false);
   const position = useRef(0), playing = useRef(false);
-  if (scene.kind === 'screen' && scene.capture) return <div className="studio-scene-media">{scene.capture.thumbnail && <img src={scene.capture.thumbnail} alt={`Fuente ligada: ${scene.capture.name}`} />}<span>{scene.capture.name} · fuente ligada · pulsa Compartir</span></div>;
+  if (scene.kind === 'screen' && scene.capture) return <div className="studio-scene-media">{scene.capture.thumbnail && <img src={scene.capture.thumbnail} alt={`Fuente ligada: ${scene.capture.name}`} />}<span>{scene.capture.name} · {scene.capture.thumbnail ? 'Miniatura de la fuente' : 'Fuente ligada'}</span></div>;
   if (scene.assetUrl && !mediaError) return <div className="studio-scene-media">
     {scene.kind === 'video' ? <video src={scene.assetUrl} aria-label={`Video de ${scene.name}`} muted loop playsInline controls onTimeUpdate={(event) => { position.current = event.currentTarget.currentTime; }} onPlay={() => { playing.current = true; }} onPause={(event) => { if (event.currentTarget.readyState) playing.current = false; }} onLoadedMetadata={(event) => { event.currentTarget.currentTime = Math.min(position.current, event.currentTarget.duration || 0); if (playing.current) void event.currentTarget.play().catch(() => {}); }} onError={() => setMediaError(true)} /> : <img src={scene.assetUrl} alt={scene.title} onError={() => setMediaError(true)} />}
     <span>{scene.name} · contenido de la escena</span>

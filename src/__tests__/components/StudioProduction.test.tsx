@@ -141,6 +141,24 @@ describe('medios locales de escenas', () => {
     await waitFor(() => expect(shareBinding).toHaveBeenCalledWith(capture.id));
     expect(choose).toHaveBeenCalledOnce(); expect(stage()).not.toHaveTextContent('Learning no confirmó');
   });
+  it('sustituye la miniatura por el monitor de la llamada al empezar a compartir en vista combinada', async () => {
+    const capture: StudioCaptureBinding = { id: crypto.randomUUID(), name: 'Presentación', kind: 'window', thumbnail: 'data:image/png;base64,aA==', withSystemAudio: false };
+    window.studioCapture = { choose: vi.fn(async () => ({ success: true as const, binding: capture })), activate: vi.fn(async () => ({ success: true })), release: vi.fn(), clear: vi.fn() };
+    const startZoomShare = vi.fn();
+    const media = { zoomConnected: true, zoomCamera: true, zoomStage: <span>Monitor Video SDK</span>, callVisual: { cameras: true, remoteShare: false }, programAudioAvailable: true, startZoomShare } as unknown as StudioMediaRuntime;
+    function studio(zoomSharing: boolean) {
+      return <StudioMediaContext.Provider value={{ ...media, zoomSharing }}><InstructorStudio onBack={vi.fn()} onClose={vi.fn()} /></StudioMediaContext.Provider>;
+    }
+    const view = render(studio(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir pantalla' }));
+    await waitFor(() => expect(startZoomShare).toHaveBeenCalledOnce());
+    expect(stage()).toHaveTextContent('Miniatura de la fuente');
+    view.rerender(studio(true));
+    expect(stage()).not.toHaveTextContent('Miniatura de la fuente');
+    expect(within(stage()).getByText('Monitor Video SDK')).toBeVisible();
+    view.rerender(studio(false));
+    expect(stage()).toHaveTextContent('Miniatura de la fuente');
+  });
   it('rechaza tipos y tamaños no admitidos y libera las URLs al quitar y desmontar', () => {
     const create = vi.fn().mockReturnValueOnce('blob:first').mockReturnValueOnce('blob:second');
     const revoke = vi.fn(); vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke });

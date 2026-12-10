@@ -22,6 +22,7 @@ export function DisplayMediaPicker() {
   const [selected, setSelected] = useState<string | null>(null);
   const [audio, setAudio] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingPreviews, setLoadingPreviews] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(false);
@@ -35,6 +36,13 @@ export function DisplayMediaPicker() {
       setSelected((previous) => result.snapshot.sources.some((source) => source.id === previous) ? previous : null);
       if (!result.snapshot.audioAvailable) setAudio(false);
       document.documentElement.classList.toggle('dark', result.snapshot.dark);
+      if (result.snapshot.sources.length) {
+        setLoadingPreviews(true);
+        void displayMediaPicker.list(true).then((previews) => {
+          if (mounted.current && !request.cancelled && previews.success) setSnapshot(previews.snapshot);
+        }).catch(() => { /* Las fuentes siguen disponibles con sus nombres. */ })
+          .finally(() => { if (mounted.current && !request.cancelled) setLoadingPreviews(false); });
+      }
     }).catch(() => { if (mounted.current && !request.cancelled) setError('El selector no está disponible. Cierra esta ventana y vuelve a intentar.'); })
       .finally(() => { if (mounted.current && !request.cancelled) setLoading(false); });
   }, []);
@@ -42,7 +50,7 @@ export function DisplayMediaPicker() {
     if (requestRef.current) requestRef.current.cancelled = true;
     const request = { cancelled: false };
     requestRef.current = request;
-    setLoading(true); setError(null);
+    setLoading(true); setLoadingPreviews(false); setError(null);
     await load(request);
   }
   useEffect(() => {
@@ -96,9 +104,9 @@ export function DisplayMediaPicker() {
       <div className="share-list-meta"><p>{category.hint}</p><label className="share-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" aria-label="Buscar fuente" placeholder="Buscar…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
       {error && <div className="share-error" role="alert"><span>{error}</span><button disabled={loading || sharing} onClick={() => void refresh()}>Reintentar</button></div>}
       <div id="share-sources" className="share-sources" role="tabpanel" aria-labelledby={`share-tab-${kind}`} aria-busy={loading}>
-        {loading ? <div className="share-skeletons" role="status" aria-label="Cargando vistas previas">{[0, 1, 2, 3, 4, 5].map((id) => <div key={id} className="share-skeleton" />)}</div>
+        {loading ? <div className="share-skeletons" role="status" aria-label="Cargando fuentes">{[0, 1, 2, 3, 4, 5].map((id) => <div key={id} className="share-skeleton" />)}</div>
           : visible.length ? <div className="share-grid" role="group" aria-label="Selecciona una fuente">{visible.map((source) => <button className={`share-card ${source.id === selected ? 'is-selected' : ''}`} key={source.id} aria-pressed={source.id === selected} disabled={sharing} onClick={() => setSelected(source.id)}>
-            <span className="share-thumbnail">{source.thumbnail ? <img src={source.thumbnail} alt={`Vista previa de ${source.name}`} draggable={false} /> : <span className="share-no-preview"><SourceIcon kind={source.kind} /><span>Vista previa no disponible</span></span>}<span className="share-selected-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8" /></svg></span></span>
+            <span className="share-thumbnail">{source.thumbnail ? <img src={source.thumbnail} alt={`Vista previa de ${source.name}`} draggable={false} /> : <span className="share-no-preview"><SourceIcon kind={source.kind} /><span>{loadingPreviews ? 'Cargando vista previa…' : 'Vista previa no disponible'}</span></span>}<span className="share-selected-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8" /></svg></span></span>
             <span className="share-card-label">{source.appIcon ? <img src={source.appIcon} alt="" /> : <SourceIcon kind={source.kind} />}<span title={source.name}>{source.name}</span></span>
           </button>)}</div>
           : <div className="share-empty"><SourceIcon kind={kind} /><strong>{query ? 'No encontramos esa fuente' : `No hay ${category.label.toLocaleLowerCase('es')} disponibles`}</strong><p>{query ? 'Prueba con otro nombre.' : kind === 'tab' ? 'Abre una pestaña en el navegador del Hub y actualiza las vistas previas.' : 'Abre la aplicación que quieras compartir y actualiza las vistas previas.'}</p></div>}
