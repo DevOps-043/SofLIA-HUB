@@ -20,3 +20,19 @@ describe('frontera audiovisual del aula',()=>{
     expect(onCaption).toHaveBeenCalledWith({text:'Subtítulo real',speaker:'Docente'});expect(onControls).toHaveBeenCalledWith({camera:true,captions:true,captionsEnabled:true});view.unmount();
   });
 });
+
+
+it('un fallo de grabación o de controles no inventa una conexión antes del evento connected',()=>{
+  const onStatus=vi.fn();
+  const view=render(<StudioZoomFrame join={{provider:'zoom-video',sessionName:'qa_aula',token:'sintetico',userName:'QA',password:'qa123',recording_required:true}} onStatus={onStatus} onMedia={vi.fn()} onShare={vi.fn()}/>);
+  const frame=screen.getByTitle('Sesión audiovisual integrada') as HTMLIFrameElement;
+  vi.spyOn(frame.contentWindow!,'postMessage').mockImplementation(()=>{});
+  const nonce=frame.src.split('#')[1];
+  const emit=(type:string)=>act(()=>window.dispatchEvent(new MessageEvent('message',{origin:location.origin,source:frame.contentWindow,data:{source:'soflia-zoom',nonce,type}})));
+  emit('recording-error');emit('action-error');
+  expect(onStatus.mock.calls.every(([connected])=>connected===false)).toBe(true);
+  emit('connected');expect(onStatus).toHaveBeenLastCalledWith(true);
+  emit('recording-error');expect(onStatus).toHaveBeenLastCalledWith(true,expect.any(String));
+  emit('disconnected');emit('action-error');expect(onStatus).toHaveBeenLastCalledWith(false,expect.any(String));
+  view.unmount();
+});

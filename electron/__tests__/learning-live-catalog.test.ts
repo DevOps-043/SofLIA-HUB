@@ -91,3 +91,16 @@ describe('capacidades y origen de gestión del catálogo', () => {
     expect(deps.fetcher).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: JSON.stringify({ ...input, view: 'instructor', period: 'past' }) }));
   });
 });
+
+
+it('conserva ID, instructor y el instante reprogramado por Academy al refrescar la agenda', async () => {
+  const deps = dependencies();
+  const session = { id: '51000000-0000-4000-8000-000000000009', title: 'Actividad de aula sintética', description: '', starts_at: '2099-12-10T08:43:00-06:00', duration_minutes: 90, status: 'scheduled', session_type: 'meeting', course_title: 'IA en educación · sintético', instructor_name: 'Alex sintético' };
+  deps.fetcher.mockResolvedValueOnce(new Response(JSON.stringify({ ...catalog, can_teach: true, total: 1, sessions: [session] })));
+  const result = await requestLearningLiveCatalog({ ...input, view: 'instructor', period: 'upcoming' }, deps);
+  expect(result.success).toBe(true);
+  if (!result.success) throw new Error(result.error);
+  expect(result.catalog.sessions[0]).toEqual(session);
+  expect(new Date(result.catalog.sessions[0].starts_at).toISOString()).toBe('2099-12-10T14:43:00.000Z');
+  expect(deps.fetcher).toHaveBeenCalledWith('https://learning.test/api/auth/live/catalog', expect.objectContaining({ cache: 'no-store', body: JSON.stringify({ organization_slug: 'acme', page: 0, view: 'instructor', period: 'upcoming' }) }));
+});

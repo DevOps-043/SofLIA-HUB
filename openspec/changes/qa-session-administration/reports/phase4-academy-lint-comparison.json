@@ -1,0 +1,92 @@
+[
+  {
+    "path": "apps/web/src/features/live/InstructorForms.tsx",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/HybridPublicationWorkspace.tsx",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/hybrid-publications.server.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/database.types.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/__tests__/always-available.test.tsx",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/lib/course-import/__tests__/hybrid-publication-decision.test.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/app/api/[orgSlug]/instructor/courses/[courseId]/scheduling/route.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/CourseSchedulingGuidance.tsx",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/scheduling-guide.contract.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/services/scheduling-guide.service.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/__tests__/hybrid-publication-workspace.test.tsx",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/__tests__/hybrid-scheduling-service.test.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/__tests__/scheduling-guidance.test.tsx",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/__tests__/hybrid-scheduling-retry.test.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  },
+  {
+    "path": "apps/web/src/features/live/__tests__/scheduling-guide-route.test.ts",
+    "before": 0,
+    "after": 0,
+    "added": []
+  }
+]
