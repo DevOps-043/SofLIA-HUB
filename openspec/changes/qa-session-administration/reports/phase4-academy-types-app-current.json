@@ -1,0 +1,1142 @@
+[
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/CompanyEditCard.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/CompanyEditCard.tsx",
+    "code": 2322,
+    "message": "Type '{ color: string; } | undefined' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/CompanyEditInputField.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/users-section/users-section.helpers.ts",
+    "code": 2339,
+    "message": "Property 'toLowerCase' does not exist on type '{}'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/users-section/users-section.helpers.ts",
+    "code": 2339,
+    "message": "Property 'toLowerCase' does not exist on type '{}'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/users-section/users-section.helpers.ts",
+    "code": 2339,
+    "message": "Property 'toLowerCase' does not exist on type '{}'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/UsersSection.tsx",
+    "code": 2339,
+    "message": "Property 'data' does not exist on type '{ user: User | null; loading: boolean; isLoading: boolean; logout: () => Promise<void>; mutate: KeyedMutator<User | null>; refreshUser: () => Promise<User | null>; authUnavailable: boolean; error: any; isAuthenticated: boolean; }'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/UsersSection.tsx",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>[]' is not assignable to type 'InvitationItem[]'."
+  },
+  {
+    "file": "apps/web/src/app/admin/companies/[id]/edit/sections/UsersSection.tsx",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>[]' is not assignable to type 'InviteLinkItem[]'."
+  },
+  {
+    "file": "apps/web/src/app/admin/moderation-ai/page.tsx",
+    "code": 2345,
+    "message": "Argument of type '{ categories: Json; confidence_score: number | null; content_id: string | null; content_preview: string | null; content_type: string | null; created_at: string | null; email: string | null; ... 5 more ...; username: string | null; }[]' is not assignable to parameter of type 'SetStateAction<PendingReview[]>'."
+  },
+  {
+    "file": "apps/web/src/app/admin/moderation-ai/page.tsx",
+    "code": 2352,
+    "message": "Conversion of type 'SupabaseClient<Database, \"public\", \"public\", { Tables: { organization_nodes: { Row: { code: string | null; created_at: string | null; depth: number | null; id: string; manager_id: string | null; ... 8 more ...; updated_at: string | null; }; Insert: { ...; }; Update: { ...; }; Relationships: [...]; }; ... 139 more .....' to type 'ModerationStatsRpcClient' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/certificates/templates/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/certificates/templates/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ created_at?: string | null | undefined; description?: string | null | undefined; design_config?: Json | undefined; id?: string | undefined; is_active?: boolean | null | undefined; is_default?: boolean | ... 1 more ... | undefined; name?: string | undefined; organization_id?: string | undefin...'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/courses/defaults/route.delete.ts",
+    "code": 2322,
+    "message": "Type 'string | undefined' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/courses/defaults/route.get.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/courses/defaults/route.get.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/courses/defaults/route.post.ts",
+    "code": 2322,
+    "message": "Type 'string | undefined' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/courses/defaults/route.post.ts",
+    "code": 2322,
+    "message": "Type 'string | undefined' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/dashboard/layout/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/dashboard/layout/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/analytics/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"get_hierarchy_analytics\"' is not assignable to parameter of type '\"get_admin_user_stats_learning\" | \"get_admin_user_stats_overview\" | \"get_public_system_status\" | \"get_public_system_status_current\" | \"approve_community_creation_request\" | ... 72 more ... | \"validate_session_times\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/config/route.get.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/config/route.get.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/config/route.put.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_config' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/config/route.put.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/config/route.put.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/config/route.put.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/courses/assignments/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/courses/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"get_hierarchy_courses\"' is not assignable to parameter of type '\"get_admin_user_stats_learning\" | \"get_admin_user_stats_overview\" | \"get_public_system_status\" | \"get_public_system_status_current\" | \"approve_community_creation_request\" | ... 72 more ... | \"validate_session_times\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/disable/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_enabled' does not exist in type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/enable/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_enabled' does not exist in type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/enable/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_scope' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/nodes/[nodeId]/members/[userId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/nodes/[nodeId]/members/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/nodes/[nodeId]/members/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/nodes/[nodeId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ [x: string]: unknown; structure_id?: string | undefined; parent_id?: string | null | undefined; type?: string | undefined; name?: string | undefined; description?: string | null | undefined; ... 4 more ...; metadata?: Record<...> | ... 1 more ... | undefined; }' is not assignable to parameter of type 'RejectExcessProperties<{ code?: string | null | undefined; created_at?: string | null | undefined; depth?: number | null | undefined; id?: string | undefined; manager_id?: string | null | undefined; name?: string | undefined; ... 7 more ...; updated_at?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/nodes/[nodeId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/nodes/route.post.ts",
+    "code": 18047,
+    "message": "'parent.depth' is possibly 'null'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/nodes/route.post.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/regions/[regionId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ address?: string | null | undefined; banner_url?: string | null | undefined; city?: string | null | undefined; code?: string | null | undefined; country?: string | null | undefined; ... 16 more ...; updated_at?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/regions/[regionId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"region_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/regions/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/seed/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'team_id' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/seed/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_scope' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/seed/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_config' does not exist in type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/seed/route.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_config' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/stats/route.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ address?: string | null | undefined; banner_url?: string | null | undefined; city?: string | null | undefined; code?: string | null | undefined; country?: string | null | undefined; ... 20 more ...; zone_id?: string | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/teams/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2339,
+    "message": "Property 'role' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2339,
+    "message": "Property 'team_id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'team_id' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/assign/route.ts",
+    "code": 2339,
+    "message": "Property 'role' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/assign/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/assign/route.ts",
+    "code": 2339,
+    "message": "Property 'team_id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/assign/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/users/assign/route.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/zones/[zoneId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ address?: string | null | undefined; banner_url?: string | null | undefined; city?: string | null | undefined; code?: string | null | undefined; country?: string | null | undefined; ... 17 more ...; updated_at?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/zones/[zoneId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"zone_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/hierarchy/zones/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/learning-paths/defaults/route.delete.ts",
+    "code": 2322,
+    "message": "Type 'string | undefined' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/learning-paths/defaults/route.get.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/learning-paths/defaults/route.get.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/learning-paths/defaults/route.post.ts",
+    "code": 2322,
+    "message": "Type 'string | undefined' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/learning-paths/defaults/route.post.ts",
+    "code": 2322,
+    "message": "Type 'string | undefined' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/notifications/settings/route.ts",
+    "code": 2322,
+    "message": "Type 'unknown' is not assignable to type 'string | null | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/notifications/settings/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'NotificationSettingData[]' is not assignable to parameter of type 'RejectExcessProperties<{ channels?: Json | undefined; created_at?: string | null | undefined; enabled?: boolean | null | undefined; event_type: string; id?: string | undefined; organization_id: string; template?: string | ... 1 more ... | undefined; updated_at?: string | ... 1 more ... | undefined; }, { ...; }> | Re...'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/settings/organization/route.put.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/settings/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ billing_cycle: string | null; brand_banner_url: string | null; brand_color_accent: string | null; brand_color_primary: string | null; brand_color_secondary: string | null; ... 26 more ...; website_url: string | null; }' is not assignable to parameter of type 'OrganizationSettingsRow'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/settings/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/settings/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/settings/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'error' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'error' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'status' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'organizationId' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/[orgSlug]/organization/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'profile_visibility' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'show_email' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'show_activity' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'show_activity' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_email' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_email' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_push' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_push' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_marketing' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_course_updates' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_course_updates' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.get.ts",
+    "code": 2339,
+    "message": "Property 'notification_community_updates' does not exist on type 'SelectQueryError<\"column 'profile_visibility' does not exist on 'users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/account-settings/route.post.ts",
+    "code": 2345,
+    "message": "Argument of type 'AccountSettingsUpdateData' is not assignable to parameter of type 'RejectExcessProperties<{ ban_reason?: string | null | undefined; banned_at?: string | null | undefined; bio?: string | null | undefined; platform_role?: string | null | undefined; country_code?: string | null | undefined; ... 28 more ...; username?: string | undefined; }, AccountSettingsUpdateData>'."
+  },
+  {
+    "file": "apps/web/src/app/api/admin/companies/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ name: string; slug?: string | null | undefined; description?: string | null | undefined; contact_email?: string | null | undefined; contact_phone?: string | null | undefined; website_url?: string | ... 1 more ... | undefined; ... 15 more ...; owner_position?: string | ... 1 more ... | undefined; }' is not assignable to parameter of type 'CompanyCreatePayload'."
+  },
+  {
+    "file": "apps/web/src/app/api/admin/courses/[id]/modules/[moduleId]/lessons/route.post.validation.ts",
+    "code": 2352,
+    "message": "Conversion of type 'Record<string, unknown>' to type 'CreateLessonData' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first."
+  },
+  {
+    "file": "apps/web/src/app/api/admin/upload/community-image/route.ts",
+    "code": 2783,
+    "message": "'success' is specified more than once, so this usage will be overwritten."
+  },
+  {
+    "file": "apps/web/src/app/api/admin/workshops/create/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ title: string; description: string; category: string; level: string; duration_total_minutes: number; instructor_id: string; is_active: boolean; slug: string; price: number; learning_objectives: unknown[]; thumbnail_url?: string | ... 1 more ... | undefined; }' is not assignable to parameter of type 'Partial<AdminWorkshop>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/certificates/templates/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/certificates/templates/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ created_at?: string | null | undefined; description?: string | null | undefined; design_config?: Json | undefined; id?: string | undefined; is_active?: boolean | null | undefined; is_default?: boolean | ... 1 more ... | undefined; name?: string | undefined; organization_id?: string | undefin...'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/activity/route.ts",
+    "code": 2352,
+    "message": "Conversion of type '{ completed_at: string | null; completion_percentage: number | null; user: SelectQueryError<\"Could not embed because more than one relationship was found for 'users' and 'organization_course_assignments' you need to hint the column with users!<columnName> ?\">; course: { ...; }; }[]' to type 'CompletedCourseRow[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/activity/route.ts",
+    "code": 2769,
+    "message": "No overload matches this call."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/activity/route.ts",
+    "code": 2352,
+    "message": "Conversion of type '{ joined_at: string | null; user: SelectQueryError<\"Could not embed because more than one relationship was found for 'users' and 'organization_users' you need to hint the column with users!<columnName> ?\">; }[]' to type 'NewUserRow[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/activity/route.ts",
+    "code": 2769,
+    "message": "No overload matches this call."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/activity/route.ts",
+    "code": 2352,
+    "message": "Conversion of type '{ assigned_at: string | null; completion_percentage: number | null; user: SelectQueryError<\"Could not embed because more than one relationship was found for 'users' and 'organization_course_assignments' you need to hint the column with users!<columnName> ?\">; course: { ...; }; }[]' to type 'StartedCourseRow[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/activity/route.ts",
+    "code": 2769,
+    "message": "No overload matches this call."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/layout/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/dashboard/layout/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/analytics/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"get_hierarchy_analytics\"' is not assignable to parameter of type '\"get_admin_user_stats_learning\" | \"get_admin_user_stats_overview\" | \"get_public_system_status\" | \"get_public_system_status_current\" | \"approve_community_creation_request\" | ... 72 more ... | \"validate_session_times\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"auth_uid\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"created_at\" | \"email\" | \"phone\" | \"last_activity_at\" | \"location\" | \"ban_reason\" | \"banned_at\" | \"bio\" | \"platform_role\" | \"country_code\" | \"date_of_birth\" | ... 20 more ... | \"username\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2339,
+    "message": "Property 'role' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2339,
+    "message": "Property 'role' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2339,
+    "message": "Property 'organization_id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/check-team/route.ts",
+    "code": 2339,
+    "message": "Property 'team_id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/config/route.get.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/config/route.get.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/config/route.put.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_config' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/config/route.put.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/config/route.put.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/config/route.put.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/courses/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"get_hierarchy_courses\"' is not assignable to parameter of type '\"get_admin_user_stats_learning\" | \"get_admin_user_stats_overview\" | \"get_public_system_status\" | \"get_public_system_status_current\" | \"approve_community_creation_request\" | ... 72 more ... | \"validate_session_times\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/disable/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_enabled' does not exist in type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/enable/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_enabled' does not exist in type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/enable/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_scope' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/nodes/[nodeId]/members/[userId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/nodes/[nodeId]/members/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/nodes/[nodeId]/members/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/nodes/[nodeId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ [x: string]: unknown; structure_id?: string | undefined; parent_id?: string | null | undefined; type?: string | undefined; name?: string | undefined; description?: string | null | undefined; ... 4 more ...; metadata?: Record<...> | ... 1 more ... | undefined; }' is not assignable to parameter of type 'RejectExcessProperties<{ code?: string | null | undefined; created_at?: string | null | undefined; depth?: number | null | undefined; id?: string | undefined; manager_id?: string | null | undefined; name?: string | undefined; ... 7 more ...; updated_at?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/nodes/[nodeId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/nodes/[nodeId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/regions/[regionId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ address?: string | null | undefined; banner_url?: string | null | undefined; city?: string | null | undefined; code?: string | null | undefined; country?: string | null | undefined; ... 16 more ...; updated_at?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/regions/[regionId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"region_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/regions/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/seed/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'team_id' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/seed/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_scope' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/seed/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'hierarchy_config' does not exist in type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/seed/route.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_config' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/stats/route.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ address?: string | null | undefined; banner_url?: string | null | undefined; city?: string | null | undefined; code?: string | null | undefined; country?: string | null | undefined; ... 20 more ...; zone_id?: string | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/teams/[teamId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/teams/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2339,
+    "message": "Property 'role' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2339,
+    "message": "Property 'team_id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2353,
+    "message": "Object literal may only specify known properties, and 'team_id' does not exist in type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/[userId]/unassign/route.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/assign/route.ts",
+    "code": 2339,
+    "message": "Property 'role' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/assign/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"team_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/assign/route.ts",
+    "code": 2339,
+    "message": "Property 'team_id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/assign/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; invited_at?: string | null | undefined; invited_by?: string | null | undefined; job_description?: string | null | undefined; ... 6 more ...; user_id?: string | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/users/assign/route.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'SelectQueryError<\"column 'team_id' does not exist on 'organization_users'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/zones/[zoneId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ address?: string | null | undefined; banner_url?: string | null | undefined; city?: string | null | undefined; code?: string | null | undefined; country?: string | null | undefined; ... 17 more ...; updated_at?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/zones/[zoneId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"zone_id\"' is not assignable to parameter of type '\"id\" | \"updated_at\" | \"user_id\" | \"created_at\" | \"status\" | \"organization_id\" | \"role\" | \"job_title\" | \"joined_at\" | \"invited_at\" | \"invited_by\" | \"job_description\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/hierarchy/zones/route.ts",
+    "code": 2322,
+    "message": "Type 'Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/notifications/settings/route.ts",
+    "code": 2322,
+    "message": "Type 'unknown' is not assignable to type 'string | null | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/notifications/settings/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'NotificationSettingData[]' is not assignable to parameter of type 'RejectExcessProperties<{ channels?: Json | undefined; created_at?: string | null | undefined; enabled?: boolean | null | undefined; event_type: string; id?: string | undefined; organization_id: string; template?: string | ... 1 more ... | undefined; updated_at?: string | ... 1 more ... | undefined; }, { ...; }> | Re...'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/settings/check-slug/route.ts",
+    "code": 2339,
+    "message": "Property 'success' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/settings/check-slug/route.ts",
+    "code": 2339,
+    "message": "Property 'organization' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/settings/check-slug/route.ts",
+    "code": 2339,
+    "message": "Property 'organization' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/settings/organization/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'OrganizationUpdatePayload' is not assignable to parameter of type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/settings/subscription/change-plan/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/settings/subscription/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ billing_cycle?: string | null | undefined; brand_banner_url?: string | null | undefined; brand_color_accent?: string | null | undefined; brand_color_primary?: string | null | undefined; ... 32 more ...; website_url?: string | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/[userId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ first_name?: string | undefined; last_name?: string | undefined; display_name?: string | null | undefined; email?: string | undefined; phone?: string | null | undefined; job_title?: string | ... 1 more ... | undefined; role?: \"owner\" | ... 2 more ... | undefined; status?: \"pending\" | ... 2 more ... | undefined; da...' is not assignable to parameter of type 'UpdateBusinessUserRequest'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/import/hierarchy.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_config' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/import/hierarchy.ts",
+    "code": 2339,
+    "message": "Property 'hierarchy_enabled' does not exist on type 'SelectQueryError<\"column 'hierarchy_enabled' does not exist on 'organizations'.\">'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/import/import.service.ts",
+    "code": 2345,
+    "message": "Argument of type '{ node_id: string | null; user_id: string; role: string; is_primary: boolean; }[]' is not assignable to parameter of type 'RejectExcessProperties<{ created_at?: string | null | undefined; id?: string | undefined; is_primary?: boolean | null | undefined; node_id: string; role?: string | undefined; updated_at?: string | null | undefined; user_id: string; }, { ...; }> | RejectExcessProperties<...>[]'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'error' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'error' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'status' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/business/users/upload-picture/route.ts",
+    "code": 2339,
+    "message": "Property 'organizationId' does not exist on type 'NextResponse<unknown> | BusinessAuth'."
+  },
+  {
+    "file": "apps/web/src/app/api/certificates/[id]/download/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Buffer<ArrayBufferLike>' is not assignable to parameter of type 'BodyInit | null | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/intro-videos/watched/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'PromiseLike<unknown>' is not assignable to parameter of type 'Promise<unknown>'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/intro-videos/watched/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'PromiseLike<unknown>' is not assignable to parameter of type 'Promise<unknown>'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/intro-videos/watched/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'PromiseLike<unknown>' is not assignable to parameter of type 'Promise<unknown>'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/lessons/[lessonId]/activities/route.ts",
+    "code": 2339,
+    "message": "Property 'toolTask' does not exist on type '{ interactionType: \"long_text\"; submission: { requireEvidence: boolean; responsePlaceholder?: string | undefined; evidencePlaceholder?: string | undefined; maxLength?: number | undefined; }; validation: { ...; }; toolTask?: { ...; } | undefined; } | { ...; } | { ...; } | { ...; } | { ...; }'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/lessons/[lessonId]/sidebar-data/route.ts",
+    "code": 2339,
+    "message": "Property 'toolTask' does not exist on type '{ interactionType: \"long_text\"; submission: { requireEvidence: boolean; responsePlaceholder?: string | undefined; evidencePlaceholder?: string | undefined; maxLength?: number | undefined; }; validation: { ...; }; toolTask?: { ...; } | undefined; } | { ...; } | { ...; } | { ...; } | { ...; }'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/lessons/[lessonId]/sidebar-data/sidebar-data/sidebar-context.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'never'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/lessons/[lessonId]/sidebar-data/sidebar-data/sidebar-context.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'never'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/lessons/[lessonId]/sidebar-data/sidebar-data/sidebar-context.ts",
+    "code": 2339,
+    "message": "Property 'id' does not exist on type 'never'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/questions/[questionId]/responses/[responseId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ attachment_data?: Json | undefined; attachment_type?: string | null | undefined; attachment_url?: string | null | undefined; content?: string | undefined; course_id?: string | undefined; ... 13 more ...; user_id?: string | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/questions/[questionId]/responses/route.ts",
+    "code": 2322,
+    "message": "Type 'string | Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/questions/[questionId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type '\"increment_question_view_count\"' is not assignable to parameter of type '\"get_admin_user_stats_learning\" | \"get_admin_user_stats_overview\" | \"get_public_system_status\" | \"get_public_system_status_current\" | \"approve_community_creation_request\" | ... 72 more ... | \"validate_session_times\"'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/questions/[questionId]/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ attachment_data?: Json | undefined; attachment_type?: string | null | undefined; attachment_url?: string | null | undefined; content?: string | undefined; course_id?: string | undefined; ... 14 more ...; view_count?: number | ... 1 more ... | undefined; }, Record<...>>'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/questions/route.ts",
+    "code": 2322,
+    "message": "Type 'string | Record<string, unknown>' is not assignable to type 'Json | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/courses/[slug]/skills/route.ts",
+    "code": 2345,
+    "message": "Argument of type '(_request: NextRequest, body: { skills: { skill_id: string; is_primary?: boolean | undefined; is_required?: boolean | undefined; proficiency_level?: string | undefined; display_order?: number | undefined; }[]; }, { params }: { ...; }) => Promise<...>' is not assignable to parameter of type 'ValidatedRouteHandler<{ skills: { skill_id: string; is_primary?: boolean | undefined; is_required?: boolean | undefined; proficiency_level?: string | undefined; display_order?: number | undefined; }[]; }, { ...; }>'."
+  },
+  {
+    "file": "apps/web/src/app/api/internal/jobs/users/bulk-import/route.ts",
+    "code": 2322,
+    "message": "Type 'string | undefined' is not assignable to type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/internal/jobs/users/bulk-import/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'string | undefined' is not assignable to parameter of type 'string'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to parameter of type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; messages: { [x: string]: unknown; role: \"user\" | \"assistant\" | \"system\"; content: string; attachments?: { [x: string]: unknown; kind: \"image\"; fileName: string; mimeType: string; size: number; dataUrl: string; width?: number | ... 1 more ... | undefined; height?: number | ... 1 more ... | und...' is not assignable to type 'LiaChatProcessingBody'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to parameter of type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2322,
+    "message": "Type '{ [x: string]: unknown; userName: string | undefined; userRole: string | undefined; userJobTitle: string | undefined; userJobDescription: string | undefined; userId: string | undefined; ... 22 more ...; userCheck?: { ...; } | undefined; } | undefined' is not assignable to type 'PlatformContext | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/chat/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ [x: string]: unknown; messages: { [x: string]: unknown; role: \"user\" | \"assistant\" | \"system\"; content: string; attachments?: { [x: string]: unknown; kind: \"image\"; fileName: string; mimeType: string; size: number; dataUrl: string; width?: number | ... 1 more ... | undefined; height?: number | ... 1 more ... | und...' is not assignable to parameter of type 'LiaChatProcessingBody'."
+  },
+  {
+    "file": "apps/web/src/app/api/lia/feedback/route.ts",
+    "code": 2339,
+    "message": "Property 'auth' does not exist on type 'Promise<SupabaseClient<Database, \"public\", \"public\", { Tables: { organization_nodes: { Row: { code: string | null; created_at: string | null; depth: number | null; id: string; manager_id: string | null; ... 8 more ...; updated_at: string | null; }; Insert: { ...; }; Update: { ...; }; Relationships: [...]; }; ... 139...'."
+  },
+  {
+    "file": "apps/web/src/app/api/organizations/my-status/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ id: string; name: string; slug: string; is_active: boolean | null; subscription_status: string | null; }' is not assignable to parameter of type 'OrganizationStatusInfo | OrganizationStatusInfo[] | null'."
+  },
+  {
+    "file": "apps/web/src/app/api/organizations/my-status/route.ts",
+    "code": 2345,
+    "message": "Argument of type '{ id: string; name: string; slug: string; is_active: boolean | null; }' is not assignable to parameter of type 'OrganizationStatusInfo | OrganizationStatusInfo[] | null'."
+  },
+  {
+    "file": "apps/web/src/app/api/tours/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ completed_at?: string | null | undefined; created_at?: string | null | undefined; id?: string | undefined; skipped_at?: string | null | undefined; step_reached?: number | null | undefined; tour_id?: string | undefined; updated_at?: string | ... 1 more ... | undefined; user_id?: string | unde...'."
+  },
+  {
+    "file": "apps/web/src/app/api/tours/route.ts",
+    "code": 2345,
+    "message": "Argument of type 'Record<string, unknown>' is not assignable to parameter of type 'RejectExcessProperties<{ completed_at?: string | null | undefined; created_at?: string | null | undefined; id?: string | undefined; skipped_at?: string | null | undefined; step_reached?: number | null | undefined; tour_id: string; updated_at?: string | ... 1 more ... | undefined; user_id: string; }, { ...; }> | Reje...'."
+  },
+  {
+    "file": "apps/web/src/app/api/video-tracking/resume/[lessonId]/route.ts",
+    "code": 18047,
+    "message": "'tracking.video_total_duration_seconds' is possibly 'null'."
+  },
+  {
+    "file": "apps/web/src/app/api/video-tracking/resume/[lessonId]/route.ts",
+    "code": 18047,
+    "message": "'tracking.video_max_seconds' is possibly 'null'."
+  },
+  {
+    "file": "apps/web/src/app/api/video-tracking/resume/[lessonId]/route.ts",
+    "code": 18047,
+    "message": "'tracking.video_total_duration_seconds' is possibly 'null'."
+  },
+  {
+    "file": "apps/web/src/app/api/video-tracking/resume/[lessonId]/route.ts",
+    "code": 18047,
+    "message": "'tracking.video_max_seconds' is possibly 'null'."
+  },
+  {
+    "file": "apps/web/src/app/business/BusinessHomePageClient.tsx",
+    "code": 2322,
+    "message": "Type '{ title: string; subtitle: string; buttonText: string; }' is not assignable to type 'IntrinsicAttributes'."
+  },
+  {
+    "file": "apps/web/src/app/business/what-we-do/page.tsx",
+    "code": 2322,
+    "message": "Type '\"outline\"' is not assignable to type '\"secondary\" | \"primary\" | \"gradient\" | \"tertiary\" | \"ghost\" | \"destructive\" | null | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/conocer-lia/components/LiaCapabilitiesSection.tsx",
+    "code": 2322,
+    "message": "Type 'RefObject<HTMLElement | null>' is not assignable to type 'LegacyRef<HTMLElement> | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/conocer-lia/components/LiaHeroSection.tsx",
+    "code": 2322,
+    "message": "Type 'RefObject<HTMLElement | null>' is not assignable to type 'LegacyRef<HTMLElement> | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/conocer-lia/components/LiaMetaphorsSection.tsx",
+    "code": 2322,
+    "message": "Type 'RefObject<HTMLElement | null>' is not assignable to type 'LegacyRef<HTMLElement> | undefined'."
+  },
+  {
+    "file": "apps/web/src/app/conocer-lia/components/LiaPersonalitySection.tsx",
+    "code": 2322,
+    "message": "Type 'RefObject<HTMLElement | null>' is not assignable to type 'LegacyRef<HTMLElement> | undefined'."
+  },
+  {
+    "file": "apps/web/src/core/components/LiaSidePanel/LiaQuickActionsChips.tsx",
+    "code": 2322,
+    "message": "Type 'number' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/core/components/LiaSidePanel/LiaQuickActionsChips.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/core/layout/PageShell.tsx",
+    "code": 2745,
+    "message": "This JSX tag's 'children' prop expects type 'never' which requires multiple children, but only a single child was provided."
+  },
+  {
+    "file": "apps/web/src/core/layout/PageShell.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/features/admin/components/admin-companies/AdminCompaniesStatCard.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/features/admin/services/admin-workshops/workshops-mutation.service.ts",
+    "code": 2345,
+    "message": "Argument of type '{ id: string; title: string; description: string | null; category: string; level: string; duration_total_minutes: number | null; instructor_id: string | null; is_active: boolean | null; ... 12 more ...; updated_at: string | null; }' is not assignable to parameter of type '{ approval_status: string | null; approved_at: string | null; approved_by: string | null; average_rating: number | null; category: string; created_at: string | null; description: string | null; ... 15 more ...; updated_at: string | null; }'."
+  },
+  {
+    "file": "apps/web/src/features/admin/services/admin-workshops/workshops-mutation.service.ts",
+    "code": 2345,
+    "message": "Argument of type '{ id: string; title: string; description: string | null; category: string; level: string; duration_total_minutes: number | null; instructor_id: string | null; is_active: boolean | null; ... 12 more ...; updated_at: string | null; }' is not assignable to parameter of type '{ approval_status: string | null; approved_at: string | null; approved_by: string | null; average_rating: number | null; category: string; created_at: string | null; description: string | null; ... 15 more ...; updated_at: string | null; }'."
+  },
+  {
+    "file": "apps/web/src/features/landing/components/testimonials-section/FeatureVisual.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/features/lia/components/personalization-settings/Section.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  }
+]

@@ -64,6 +64,7 @@ export async function requestLearningStudio(input: unknown, deps: { baseUrl: str
       'X-Soflia-Studio-Participation': '1',
       'X-Soflia-Studio-Preparation': '1',
       'X-Soflia-Studio-Documents': '1',
+      'X-Soflia-Studio-Lifecycle': '1',
       'X-Soflia-Studio-Rooms': '1',
       [STUDIO_TUTOR_HEADER]: '1',
       Authorization: `Bearer ${identity.accessToken}`,

@@ -96,6 +96,7 @@ export const studioStateSchema = z.object({
 }).strict();
 export type StudioState = z.infer<typeof studioStateSchema>;
 export const studioSnapshotSchema = z.object({
+  session_status:z.enum(['scheduled','live','ended','cancelled']).optional(),
   tutor_replies: z.array(studioTutorReplySchema).max(100).optional(),
   rooms_version:z.literal(1).optional(),
   participation_version:z.literal(1).optional(),

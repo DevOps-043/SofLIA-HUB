@@ -181,3 +181,13 @@ describe('frontera HTTP del estudio', () => {
     expect(await requestLearningStudio(input,{...deps,fetcher})).toEqual({success:false,code:'access_denied',error:'Esta sesión ya no está disponible en tu organización.'});
   });
 });
+
+
+it('negocia el estado académico sin cambiar el cuerpo ni aceptarlo como permiso de escritura',async()=>{
+  const fetcher=vi.fn<typeof fetch>(async()=>new Response(JSON.stringify({snapshot:{...snapshot,session_status:'live'}})));
+  const result=await requestLearningStudio(input,{...deps,fetcher});
+  expect(result).toMatchObject({success:true,snapshot:{session_status:'live'}});
+  expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('X-Soflia-Studio-Lifecycle')).toBe('1');
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual(input);
+  expect(await requestLearningStudio({...input,operation:{type:'set_status',status:'live'}},{...deps,fetcher})).toMatchObject({success:false,code:'access_denied'});
+});

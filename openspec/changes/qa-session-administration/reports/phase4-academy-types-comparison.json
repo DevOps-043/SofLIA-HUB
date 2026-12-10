@@ -1,0 +1,15 @@
+{
+  "method": "Comparación de archivo/código y multiplicidad con la evidencia de fase 2. Mensajes CLI truncados conservados en logs; no equivale a tipos globales aprobados.",
+  "features": {
+    "baseline": 10,
+    "current": 10,
+    "new": [],
+    "inventoryMatches": true
+  },
+  "app": {
+    "baseline": 228,
+    "current": 228,
+    "new": [],
+    "inventoryMatches": true
+  }
+}

@@ -1,3 +1,4 @@
+import { keepConfirmedSessionStatus } from '../../../shared/studio-session-status';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LearningLiveSessionReference } from '../../../shared/learning-live-session';
 import { STUDIO_TUTOR_UNAVAILABLE, type StudioCommand, type StudioSnapshot } from '../../../shared/live-studio.contract';
@@ -34,7 +35,7 @@ export function useStudioSession(reference: LearningLiveSessionReference) {
           return;
         }
         setReadError('');
-        if (!current.current || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(result.snapshot, Date.now()); setSnapshot(current.current); }
+        if (!current.current || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, result.snapshot), Date.now()); setSnapshot(current.current); }
       } while (dirty.current);
     } finally { if (generation === epoch.current) reading.current = false; }
   }, [slug, session]);
@@ -61,7 +62,7 @@ export function useStudioSession(reference: LearningLiveSessionReference) {
         if (result.success || result.code !== 'conflict' || command.type !== 'presence') setError(result.success ? 'Learning no confirmó la acción.' : result.error);
         await refresh(); return false;
       }
-      if (!current.current || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(result.snapshot, Date.now()); setSnapshot(current.current); }
+      if (!current.current || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, result.snapshot), Date.now()); setSnapshot(current.current); }
       return true;
     } finally { if (generation === epoch.current) { commandPending.current = false; setBusy(false); } }
   }, [slug, session, refresh]);
@@ -79,7 +80,7 @@ export function useStudioSession(reference: LearningLiveSessionReference) {
       return STUDIO_TUTOR_UNAVAILABLE;
     }
     if (updated.state.revision >= current.current.state.revision) {
-      current.current = assets.current.normalize(updated, Date.now());
+      current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, updated), Date.now());
       setSnapshot(current.current);
     }
   }, [slug, session, refresh]);

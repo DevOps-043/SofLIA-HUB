@@ -1,0 +1,52 @@
+[
+  {
+    "file": "apps/web/src/core/components/LiaSidePanel/LiaQuickActionsChips.tsx",
+    "code": 2322,
+    "message": "Type 'number' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/core/components/LiaSidePanel/LiaQuickActionsChips.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/core/layout/PageShell.tsx",
+    "code": 2745,
+    "message": "This JSX tag's 'children' prop expects type 'never' which requires multiple children, but only a single child was provided."
+  },
+  {
+    "file": "apps/web/src/core/layout/PageShell.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/features/admin/components/admin-companies/AdminCompaniesStatCard.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/features/admin/services/admin-workshops/workshops-mutation.service.ts",
+    "code": 2345,
+    "message": "Argument of type '{ id: string; title: string; description: string | null; category: string; level: string; duration_total_minutes: number | null; instructor_id: string | null; is_active: boolean | null; ... 12 more ...; updated_at: string | null; }' is not assignable to parameter of type '{ approval_status: string | null; approved_at: string | null; approved_by: string | null; average_rating: number | null; category: string; created_at: string | null; description: string | null; ... 15 more ...; updated_at: string | null; }'."
+  },
+  {
+    "file": "apps/web/src/features/admin/services/admin-workshops/workshops-mutation.service.ts",
+    "code": 2345,
+    "message": "Argument of type '{ id: string; title: string; description: string | null; category: string; level: string; duration_total_minutes: number | null; instructor_id: string | null; is_active: boolean | null; ... 12 more ...; updated_at: string | null; }' is not assignable to parameter of type '{ approval_status: string | null; approved_at: string | null; approved_by: string | null; average_rating: number | null; category: string; created_at: string | null; description: string | null; ... 15 more ...; updated_at: string | null; }'."
+  },
+  {
+    "file": "apps/web/src/features/auth/actions/verify-email.ts",
+    "code": 2339,
+    "message": "Property 'errors' does not exist on type 'ZodError<unknown>'."
+  },
+  {
+    "file": "apps/web/src/features/landing/components/testimonials-section/FeatureVisual.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  },
+  {
+    "file": "apps/web/src/features/lia/components/personalization-settings/Section.tsx",
+    "code": 2322,
+    "message": "Type 'string' is not assignable to type 'never'."
+  }
+]
