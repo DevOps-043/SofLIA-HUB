@@ -29,13 +29,14 @@ const project = {
   team_id: "t",
 };
 const ok = (data: unknown) => Promise.resolve({ success: true, data });
+const fixtureActivity: Record<string, unknown>[] = [];
 Object.assign(window, {
   projectHubApi: {
     getProject: () => ok(project),
     getAnalytics: () =>
       ok({
-        tasks: { total: 36, completed: 24, overdue: 4 },
-        recent_activity: [],
+        tasks: { total: 36, completed: 24, overdue: 4, workload: { ana: 2 } },
+        recent_activity: [...fixtureActivity],
       }),
     listTasks: () =>
       ok([
@@ -85,12 +86,18 @@ const fixtureMilestones: Record<string, unknown>[]=[{milestone_id:'h1',milestone
 const fixtureDocs: Record<string, unknown>[]=[];
 const fixtureComments: Record<string, unknown>[]=[];
 const fixtureMembers: Record<string, unknown>[]=[{member_id:'owner',user_id:'owner',role:'owner',user:{display_name:'Ana López'}}];
-const fixtureOptions={statuses:[{status_id:'todo',name:'Por hacer'},{status_id:'progress',name:'En curso'}],priorities:[{priority_id:'high',name:'Alta',level:2}],assignees:[{user:{user_id:'ana',display_name:'Ana López'}}],cycles:[{cycle_id:'cycle',name:'Ciclo de lanzamiento',status:'active',start_date:'2026-10-19',end_date:'2026-11-02'}],labels:[{label_id:'design',name:'Diseño'}]};
+const fixtureOptions={statuses:[{status_id:'todo',name:'Por hacer'},{status_id:'progress',name:'En curso'}],priorities:[{priority_id:'high',name:'Alta',level:2}],assignees:[{user:{user_id:'ana',display_name:'Ana López'}}],cycles:[{cycle_id:'cycle',name:'Ciclo de lanzamiento',status:'active',start_date:'2026-10-19',end_date:'2026-11-02'}],labels:[{label_id:'design',name:'Diseño'}],can_manage_statuses:true};
 const api=(window as unknown as {projectHubApi:Record<string,(input:Record<string,unknown>)=>Promise<unknown>>}).projectHubApi;
 const initialTasks=api.listTasks;
 const milestoneValues=(input:Record<string,unknown>)=>({milestone_name:input.name,milestone_description:input.description,milestone_status:input.status || 'pending',target_date:input.target_date,sort_order:input.sort_order || 0,updated_at:new Date().toISOString()});
 Object.assign(api,{
  getTaskOptions:()=>ok(fixtureOptions),
+ createProjectCycle:(input:{cycle:{name:string;start_date:string;end_date:string}})=>{
+   const row={cycle_id:crypto.randomUUID(),...input.cycle,status:'upcoming'};
+   fixtureOptions.cycles.push(row);
+   fixtureActivity.push({activity_id:crypto.randomUUID(),action:'cycle.created',actor:{display_name:'Ana López'},created_at:input.cycle.start_date});
+   return ok(row);
+ },
  listTasks:async(input:Record<string,unknown>)=>{const initial=await initialTasks(input) as {data:Record<string,unknown>[]};return {success:true,data:[...initial.data,...fixtureTasks].filter(row=>!input.search || String(row.title).toLowerCase().includes(String(input.search).toLowerCase()))};},
  createTask:(input:{task:Record<string,unknown>})=>{const row={issue_id:crypto.randomUUID(),...input.task,updated_at:new Date().toISOString()};fixtureTasks.push(row);return ok(row);},
  updateTask:(input:{taskId:string;updates:Record<string,unknown>})=>{const row=fixtureTasks.find(row=>row.issue_id===input.taskId);Object.assign(row || {},input.updates);return ok(row);},
@@ -101,9 +108,9 @@ Object.assign(api,{
  createMilestone:(input:{milestone:Record<string,unknown>})=>{const row={milestone_id:crypto.randomUUID(),...milestoneValues(input.milestone)};fixtureMilestones.push(row);return ok(row);},
  updateMilestone:(input:{milestoneId:string;updates:Record<string,unknown>})=>{const row=fixtureMilestones.find(row=>row.milestone_id===input.milestoneId);Object.assign(row || {},milestoneValues(input.updates));return ok(row);},
  cancelMilestone:(input:{milestoneId:string})=>{const row=fixtureMilestones.find(row=>row.milestone_id===input.milestoneId);if(row)row.milestone_status='cancelled';return ok(row);},
- listDocuments:()=>ok([...fixtureDocs]),listTaskDocuments:()=>ok([]),
- createDocument:(input:{document:Record<string,unknown>})=>{const row={id:crypto.randomUUID(),...input.document,updated_at:new Date().toISOString()};fixtureDocs.push(row);return ok(row);},
- removeDocument:(input:{documentId:string})=>{const index=fixtureDocs.findIndex(row=>row.id===input.documentId);if(index>=0)fixtureDocs.splice(index,1);return ok({unlinked:true});},
+ listDocuments:()=>ok([]),listTaskDocuments:()=>ok([...fixtureDocs]),
+ createTaskDocument:(input:{document:Record<string,unknown>})=>{const row={id:crypto.randomUUID(),...input.document,updated_at:new Date().toISOString()};fixtureDocs.push(row);return ok(row);},
+ removeTaskDocument:(input:{documentId:string})=>{const index=fixtureDocs.findIndex(row=>row.id===input.documentId);if(index>=0)fixtureDocs.splice(index,1);return ok({unlinked:true});},
  getProjectTeam:()=>ok({team:{team_id:'t',name:'Equipo de producto',description:'Diseño, desarrollo y lanzamiento de Soflia',owner_id:'owner'},members:fixtureMembers,available:[{team_id:'t',name:'Equipo de producto'}],directory:[{user:{user_id:'diego',display_name:'Diego Martínez',email:'diego@example.test'}}],can_manage:true,can_assign:true,can_create:true}),
  addTeamMember:(input:{userId:string;role:string})=>{fixtureMembers.push({member_id:'new-member',user_id:input.userId,role:input.role,user:{display_name:'Diego Martínez'}});return ok({saved:true});},
  removeTeamMember:(input:{memberId:string})=>{const index=fixtureMembers.findIndex(row=>row.member_id===input.memberId);if(index>=0)fixtureMembers.splice(index,1);return ok({removed:true});},

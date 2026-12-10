@@ -24,6 +24,7 @@ export const projectHubIpcCases = [
   {channel:'archive-task',method:'archiveTask',mutation:true,input:{...target,taskId:IPC_ID}},
   {channel:'list-milestones',method:'listMilestones',mutation:false,input:target},
   {channel:'create-milestone',method:'createMilestone',mutation:true,input:{...target,milestone:{name:'Hito ficticio',target_date:'2026-12-01'}}},
+  {channel:'create-project-cycle',method:'createProjectCycle',mutation:true,input:{...target,cycle:{name:'Ciclo ficticio',start_date:'2026-12-09',end_date:'2026-12-16'}}},
   {channel:'update-milestone',method:'updateMilestone',mutation:true,input:{...target,milestoneId:IPC_ID,updates:{status:'completed'}}},
   {channel:'cancel-milestone',method:'cancelMilestone',mutation:true,input:{...target,milestoneId:IPC_ID}},
   {channel:'get-project-team',method:'getProjectTeam',mutation:false,input:target},

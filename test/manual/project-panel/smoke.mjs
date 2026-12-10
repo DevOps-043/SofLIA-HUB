@@ -8,10 +8,7 @@ import { _electron } from "playwright-core";
 
 const require = createRequire(import.meta.url);
 const root = process.cwd();
-const reports = resolve(
-  root,
-  "openspec/changes/add-portable-project-workspaces/reports",
-);
+const reports = resolve(process.argv[2] || resolve(root, "openspec/changes/add-portable-project-workspaces/reports"));
 // No carga el config Electron ni los archivos .env de la aplicación.
 const server = await createServer({
   configFile: false,
@@ -20,7 +17,7 @@ const server = await createServer({
   envDir: resolve(root, "test/manual/project-panel"),
   plugins: [react()],
   optimizeDeps: { entries: ["test/manual/project-panel/index.html"] },
-  server: { host: "127.0.0.1", port: 0 },
+  server: { host: "127.0.0.1", port: 0, watch: { ignored: ["**/coverage/**"] } },
 });
 await server.listen();
 const port = server.httpServer.address().port;
@@ -83,15 +80,16 @@ try {
   await page.getByRole('button',{name:'Guardar hito',exact:true}).click();
   await page.getByRole('heading',{name:'Entrega QA nativa',exact:true}).waitFor();
   await capture('project-management-milestones.png');
-  await page.getByRole('button',{name:'Archivos',exact:true}).click();
+  await page.getByRole('button',{name:'Tareas',exact:true}).click();
+  await page.getByRole('button',{name:/Tarea QA editada/}).click();
   await page.getByRole('button',{name:'Vincular documento',exact:true}).click();
   await page.getByLabel('Nombre del documento',{exact:true}).fill('Documento QA nativo');
   await page.getByLabel('Enlace del documento',{exact:true}).fill('https://drive.example.test/guia');
   await page.getByRole('button',{name:'Guardar documento',exact:true}).click();
   await page.getByRole('heading',{name:'Documento QA nativo',exact:true}).waitFor();
   await page.getByRole('button',{name:'Desvincular documento',exact:true}).click();
-  await page.getByRole('button',{name:'Confirmar desvinculación',exact:true}).click();
   await page.getByRole('heading',{name:'Documento QA nativo',exact:true}).waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Cerrar ventana',exact:true}).click();
   await page.getByRole('button',{name:'Equipos',exact:true}).click();
   await page.getByRole('combobox',{name:'Nuevo integrante',exact:true}).click();
   await page.getByRole('option',{name:'Diego Martínez',exact:true}).click();
@@ -100,8 +98,34 @@ try {
   await page.getByRole('heading',{name:'Integrantes del equipo',exact:true}).scrollIntoViewIfNeeded();
   await capture('project-management-team.png');
   await page.getByRole('button',{name:'Retirar del equipo',exact:true}).click();
-  await page.getByRole('button',{name:'Confirmar retiro del equipo',exact:true}).click();
   await page.getByText('Diego Martínez',{exact:true}).waitFor({state:'detached'});
+  await page.getByRole('button', { name: 'Ciclos', exact: true }).click();
+  await page.getByRole('button', { name: 'Nuevo ciclo', exact: true }).click();
+  await page.getByLabel('Nombre del ciclo', { exact: true }).fill('Ciclo QA nativo');
+  await page.getByLabel('Fecha de inicio', { exact: true }).fill('2026-12-09');
+  await page.getByLabel('Fecha de fin', { exact: true }).fill('2026-12-16');
+  await page.getByRole('button', { name: 'Guardar ciclo' }).click();
+  await page.getByRole('heading', { name: 'Ciclo QA nativo', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Tareas', exact: true }).click();
+  await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click();
+  await page.getByLabel('Título de la tarea', { exact: true }).fill('Tarea QA asignada al ciclo');
+  await page.getByRole('dialog').getByText('Más opciones', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Ciclo de trabajo', exact: true }).click();
+  await page.getByRole('option', { name: 'Ciclo QA nativo', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Responsable', exact: true }).click();
+  await page.getByRole('option', { name: 'Ana López', exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar tarea', exact: true }).click();
+  await page.getByRole('button', { name: /Tarea QA asignada al ciclo/ }).click();
+  await page.getByRole('dialog').getByText('Más opciones', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Ciclo de trabajo', exact: true }).getByText('Ciclo QA nativo', { exact: true }).waitFor();
+  await page.getByRole('combobox', { name: 'Responsable', exact: true }).getByText('Ana López', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Cerrar ventana', exact: true }).click();
+  await page.getByRole('button', { name: 'Métricas', exact: true }).click();
+  await page.getByRole('heading', { name: 'Tareas por responsable', exact: true }).waitFor();
+  await page.getByText('Ana López', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Actividad', exact: true }).click();
+  await page.getByText('Ciclo creado', { exact: true }).waitFor();
+  await page.getByText(/Ana López ·/).waitFor();
   await page.getByRole('button',{name:'Resumen',exact:true}).click();
   if (await page.getByRole("tab").count())
     throw new Error("Se crearon pestañas de navegación");
@@ -118,7 +142,7 @@ try {
     .waitFor();
   await capture("panel-implemented-compact.png");
   console.log(
-    "Smoke Electron: crear/editar tarea, comentar, crear hito, vincular/desvincular documento, añadir/retirar integrante, navegación, una ventana, sin tabs y temas/menú compacto correctos. Datos ficticios, sin servidor de producción.",
+    "Smoke Electron: tareas, comentarios, hitos, documentos, integrantes, ciclos, métricas por responsable, actividad con autor, navegación y menú compacto correctos. Datos ficticios.",
   );
 } finally {
   await app?.close();

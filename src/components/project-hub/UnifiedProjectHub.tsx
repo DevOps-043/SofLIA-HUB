@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { ProjectOverview } from "../project-workspace/ProjectOverview";
+import { ProjectEditor } from "../project-workspace/ProjectEditor";
+import { ProjectCycles } from "../project-workspace/ProjectCycles";
+import { rows, userRows } from "../project-workspace/management-state";
 import { ProjectFiles } from "../project-workspace/ProjectFiles";
 import { ProjectMilestones } from "../project-workspace/ProjectMilestones";
 import { ProjectTasks } from "../project-workspace/ProjectTasks";
@@ -18,6 +21,7 @@ import {
   projectProgress,
   projectStatus,
   record,
+  relation,
   text,
 } from "../project-workspace/dashboard-data";
 import { useProjectDashboard } from "../project-workspace/useProjectDashboard";
@@ -42,6 +46,7 @@ export function UnifiedProjectHub(props: Props) {
 }
 function ProjectDashboard(props: Props) {
   const data = useProjectDashboard(props.workspaceId, props.projectId);
+  const [editing, setEditing] = useState(false);
   const [internalSection, setInternalSection] =
     useState<ProjectSection>("summary");
   const section = props.section ?? internalSection;
@@ -118,8 +123,10 @@ function ProjectDashboard(props: Props) {
                 {dateLabel(project.updated_at)}
               </p>
             </div>
+            {manage && <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>Editar proyecto</Button>}
           </div>
         </header>
+        {manage && editing && <ProjectEditor project={project} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); data.reload(); }} />}
         {section === "summary" && (
           <ProjectOverview
             project={project}
@@ -194,51 +201,15 @@ function ProjectDashboard(props: Props) {
             onRefresh={data.reload}
           />
         )}
-        {section === "cycles" && (
-          <Card>
-            <h2 className="text-lg font-semibold">
-              Ciclos de trabajo del equipo
-            </h2>
-            <p className="my-3 text-xs text-secondary">
-              Los ciclos pertenecen al equipo principal. Asigna las tareas del
-              proyecto desde su detalle.
-            </p>
-            {data.options.loading ? (
-              <p>Cargando ciclos…</p>
-            ) : data.options.error ? (
-              <p role="alert">{data.options.error}</p>
-            ) : Array.isArray(data.options.data?.cycles) &&
-              data.options.data.cycles.length ? (
-              data.options.data.cycles.map((item) => {
-                const cycle = record(item);
-                return (
-                  <div
-                    key={text(cycle.cycle_id)}
-                    className="border-b border-border py-3"
-                  >
-                    <h3 className="font-medium">{text(cycle.name)}</h3>
-                    <p className="mt-1 text-xs text-secondary">
-                      {dateLabel(cycle.start_date)} —{" "}
-                      {dateLabel(cycle.end_date)} ·{" "}
-                      {(
-                        {
-                          upcoming: "Próximo",
-                          active: "Activo",
-                          completed: "Completado",
-                          cancelled: "Cancelado",
-                        } as Record<string, string>
-                      )[text(cycle.status)] || "Sin estado"}
-                    </p>
-                  </div>
-                );
-              })
-            ) : (
-              <p className="text-sm text-secondary">
-                El equipo no tiene ciclos disponibles.
-              </p>
-            )}
-          </Card>
-        )}
+        {section === "cycles" && <ProjectCycles
+          key={props.projectId}
+          workspaceId={props.workspaceId}
+          projectId={props.projectId}
+          hasTeam={Boolean(project.team_id)}
+          canManage={manage}
+          options={data.options}
+          onRefresh={data.reload}
+        />}
         {section === "metrics" && (
           <Card>
             <h2 className="text-lg font-semibold">Métricas del proyecto</h2>
@@ -282,8 +253,17 @@ function ProjectDashboard(props: Props) {
                     </div>
                   ))}
                 </dl>
+                <ProjectWorkload
+                  workload={record(data.analytics.data?.tasks).workload}
+                  assignees={data.options.data?.assignees}
+                  loading={data.options.loading}
+                />
+                <ProjectCycleProgress
+                  countsByCycle={record(data.analytics.data?.tasks).by_cycle}
+                  cycles={data.options.data?.cycles}
+                />
                 <p className="mt-5 text-xs text-secondary">
-                  Corte actual de la API. Avance: completadas / total informado.
+                  Datos actuales del proyecto. El avance compara las tareas completadas con las tareas del plan. Las canceladas quedan fuera del cálculo.
                   Las tendencias históricas requieren historial de cambios; no
                   se infieren de esta instantánea.
                 </p>
@@ -310,8 +290,17 @@ function ProjectDashboard(props: Props) {
                       "project.created": "Proyecto creado",
                       "project.updated": "Proyecto actualizado",
                       "task.created": "Tarea creada",
+                      "task.updated": "Tarea actualizada",
+                      "milestone.created": "Hito creado",
+                      "milestone.updated": "Hito actualizado",
+                      "evidence.created": "Recurso añadido",
+                      "evidence.updated": "Recurso actualizado",
+                      "cycle.created": "Ciclo creado",
+                      "member.created": "Colaborador añadido",
+                      "member.updated": "Colaborador actualizado",
                       "member.added": "Colaborador añadido",
                     };
+                    const actor = text(relation(row.actor).display_name);
                     return (
                       <div
                         key={text(row.activity_id, String(index))}
@@ -322,7 +311,7 @@ function ProjectDashboard(props: Props) {
                             "Actualización del proyecto"}
                         </p>
                         <p className="mt-1 text-xs text-secondary">
-                          {dateLabel(row.created_at)}
+                          {actor ? `${actor} · ` : ""}{dateLabel(row.created_at)}
                         </p>
                       </div>
                     );
@@ -339,4 +328,41 @@ function ProjectDashboard(props: Props) {
       </div>
     </div>
   );
+}
+
+function ProjectWorkload({ workload, assignees, loading }: { workload: unknown; assignees: unknown; loading: boolean }) {
+  const totals = Object.entries(record(workload)).flatMap(([id, value]) => {
+    const total = count(value);
+    return total ? [{ id, total }] : [];
+  });
+  if (!totals.length) return null;
+  const names = new Map(userRows(assignees).map(row => [text(row.user_id), text(row.display_name)]));
+  return <section className="mt-5">
+    <h3 className="text-sm font-semibold">Tareas por responsable</h3>
+    {loading ? <p role="status" className="mt-2 text-xs text-secondary">Cargando responsables…</p> : <dl className="mt-2 divide-y divide-border">
+      {totals.sort((a, b) => b.total - a.total).map(({ id, total }) => <div key={id} className="flex justify-between py-2 text-sm">
+        <dt>{names.get(id) || "Responsable sin nombre disponible"}</dt>
+        <dd>{total}</dd>
+      </div>)}
+    </dl>}
+  </section>;
+}
+
+function ProjectCycleProgress({ countsByCycle, cycles }: { countsByCycle: unknown; cycles: unknown }) {
+  const counts = record(countsByCycle);
+  const visible = rows(cycles).flatMap(cycle => {
+    const id = text(cycle.cycle_id);
+    const progress = projectProgress({ tasks: counts[id] });
+    return progress ? [{ id, name: text(cycle.name), progress }] : [];
+  });
+  if (!visible.length) return null;
+  return <section className="mt-5">
+    <h3 className="text-sm font-semibold">Avance por ciclo</h3>
+    <dl className="mt-2 divide-y divide-border">
+      {visible.map(({ id, name, progress }) => <div key={id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+        <dt>{name}</dt>
+        <dd>{progress.percent === null ? 'Sin tareas en el plan' : `${progress.completed} de ${progress.total} completadas · ${progress.percent} %`}</dd>
+      </div>)}
+    </dl>
+  </section>;
 }

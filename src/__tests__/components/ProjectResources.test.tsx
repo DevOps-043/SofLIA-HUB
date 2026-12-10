@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectFiles } from '../../components/project-workspace/ProjectFiles';
 import { BrowserSaveToProject, SavePageDialog } from '../../components/browser/BrowserSaveToProject';
@@ -14,6 +14,7 @@ beforeEach(() => {
   authScope.orgId = w;
   api = {
     locationFiles: vi.fn().mockResolvedValue(ok({ location: { mode: 'local', rootPath: 'C:\\Proyecto', additionalFolders: [] }, files: [{ id: 'nota.txt', name: 'nota.txt', size: 4 }], partial: false })),
+    recoverLocalFolder: vi.fn().mockResolvedValue(ok({ mode: 'local' })),
     listDocuments: vi.fn().mockResolvedValue(ok([{ id: 'doc', name: 'Guía de marca', external_url: 'https://drive.google.com/file/d/guia/view', provider: 'google_drive' }])),
     listEvidence: vi.fn().mockResolvedValue(ok([{ evidence_id: 'web', evidence_type: 'link', title: 'Documentación web', external_reference: 'https://example.test/', metadata: { url: 'https://example.test/' } }, { evidence_id: 'file', evidence_type: 'upload', title: 'Archivo anterior' }])),
     cloudAccounts: vi.fn().mockResolvedValue(ok([{ provider: 'google_drive', connected: true }])),
@@ -29,6 +30,17 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); delete (window as Window & { projectHubApi?: unknown }).projectHubApi; });
 describe('Recursos unificados del proyecto', () => {
+  it('explica la falta de ubicación y permite retomarla antes de añadir archivos', async () => {
+    api.locationFiles.mockResolvedValueOnce(ok({ location: null, files: [], partial: false }));
+    render(<ProjectFiles {...props} kind="files" />);
+    expect(await screen.findByText(/no tiene una ubicación guardada/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Añadir archivo' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Vincular carpeta existente' }));
+    expect(await screen.findByText('Carpeta vinculada a este proyecto.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Añadir archivo' })).toBeEnabled());
+    expect(api.recoverLocalFolder).toHaveBeenCalledExactlyOnceWith({ workspaceId: w, projectId: p });
+  });
+
   it('un rechazo de almacenamiento no culpa al usuario ni presenta un éxito falso', async () => {
     api.addEvidence.mockResolvedValue({ success: false, code: 'DATABASE_FORBIDDEN', error: 'La base de datos no permite esta operación' });
     render(<BrowserSaveToProject title="Página" url="https://example.test/" projectTarget={{ workspaceId: w, projectId: p, organizationId: w, name: 'Soflia Hub', canWrite: true }} />);
@@ -61,9 +73,14 @@ describe('Recursos unificados del proyecto', () => {
     expect(api.addEvidence).toHaveBeenCalledTimes(1);
   });
   it('fuera de un proyecto mantiene el selector y no escribe antes de seleccionar destino', async () => {
+    api.listProjects.mockResolvedValueOnce(ok([
+      { project_id: p, workspace_id: w, project_name: 'Diseño Soflia', role: 'owner' },
+      { project_id: w, workspace_id: p, project_name: 'Proyecto ajeno', role: 'owner' },
+    ]));
     render(<BrowserSaveToProject title="Página actual" url="https://example.test/guia" />);
     fireEvent.click(screen.getByRole('button', { name: 'Guardar página en un proyecto' }));
     await screen.findByRole('button', { name: 'Diseño Soflia' });
+    expect(screen.queryByRole('button', { name: 'Proyecto ajeno' })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument(); expect(api.addEvidence).not.toHaveBeenCalled();
   });
   it('un guardado incierto no se reenvía ni se presenta como completado', async () => {
@@ -137,6 +154,19 @@ describe('Recursos unificados del proyecto', () => {
     expect(screen.queryByRole('textbox')).toBeNull(); expect(screen.queryByRole('button', { name: 'Añadir enlace' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Abrir navegador' })); expect(props.onOpenBrowser).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Abrir página' })); expect(props.onOpenWeb).toHaveBeenCalledWith('https://example.test/');
+  });
+  it('abre desde el detalle una página guardada cuya dirección solo está en la referencia externa', async () => {
+    api.listEvidence.mockResolvedValueOnce(ok([{
+      evidence_id: 'web', evidence_type: 'link', title: 'Página de QA',
+      external_reference: 'https://example.test/guia?token=privado',
+    }]));
+    render(<ProjectFiles {...props} kind="web" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }));
+    const detail = within(screen.getByRole('dialog', { name: 'Página de QA' }));
+    expect(detail.getByText('https://example.test/guia')).toBeInTheDocument();
+    fireEvent.click(detail.getByRole('button', { name: 'Abrir página' }));
+    expect(props.onOpenWeb).toHaveBeenCalledExactlyOnceWith('https://example.test/guia');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
   it('guarda desde navegador sólo en un proyecto editable de la organización elegida, sin campos manuales', async () => {
     const onClose = vi.fn();

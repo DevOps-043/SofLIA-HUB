@@ -17,16 +17,22 @@ function OrganizationProjects({ props }: { props: SidebarProps }) {
   const [projects, setProjects] = useState<ProjectHubProject[]>([]);
   const [organization, setOrganization] = useState<ProjectOrganization | null>(null);
   const [loading, setLoading] = useState(true);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pageError, setPageError] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [creatorOpen, setCreatorOpen] = useState(false);
   const [autoRetry, setAutoRetry] = useState(false);
   const [retryRevision, setRetryRevision] = useState(0);
   const loadSequence = useRef(0);
   const retryCount = useRef(0);
+  const pageRequest = useRef<number | null>(null);
   const currentOrgId = props.currentOrgId;
   const load = useCallback(async (retryAuthentication = false, automatic = false) => {
     if (!automatic) retryCount.current = 0;
     const sequence = ++loadSequence.current;
+    pageRequest.current = null;
+    setCursor(null); setLoadingMore(false); setPageError('');
     setLoading(true); setError(null); setAutoRetry(false);
     if (!currentOrgId) { setProjects([]); setOrganization(null); setError('Selecciona una organización para ver sus proyectos.'); setLoading(false); return; }
     try {
@@ -52,6 +58,7 @@ function OrganizationProjects({ props }: { props: SidebarProps }) {
       const result = await projectHubApi.listProjects(scoped.workspaceId);
       if (sequence !== loadSequence.current) return;
       setProjects(result.success ? (result.data || []).filter(project => project.workspace_id === scoped.workspaceId) : []);
+      setCursor(result.success ? result.meta?.next_cursor || null : null);
       setError(result.success ? null : result.error || 'No se pudieron cargar los proyectos.');
       setAutoRetry(!result.success && retryCount.current < AUTO_RETRY_DELAYS_MS.length && RECOVERABLE_CODES.has(result.code || ''));
     } catch { if (sequence === loadSequence.current) { setProjects([]); setOrganization(null); setError('No se pudieron cargar los proyectos. Reintenta la conexión.'); } }
@@ -76,6 +83,32 @@ function OrganizationProjects({ props }: { props: SidebarProps }) {
     props.onOpenUnifiedProject?.(organization.workspaceId, project.project_id);
     void load();
   };
+  const loadMore = async () => {
+    if (!organization || !cursor || loading || pageRequest.current !== null) return;
+    const sequence = loadSequence.current;
+    pageRequest.current = sequence;
+    setLoadingMore(true);
+    setPageError('');
+    try {
+      const result = await projectHubApi.listProjects(organization.workspaceId, undefined, cursor);
+      if (sequence !== loadSequence.current) return;
+      if (!result.success || !result.data) {
+        setPageError(result.error || 'No se pudo cargar la siguiente página de proyectos.');
+        return;
+      }
+      const rows = result.data.filter(project => project.workspace_id === organization.workspaceId);
+      setProjects(previous => [...new Map([...previous, ...rows].map(project => [project.project_id, project])).values()]);
+      const nextCursor = result.meta?.next_cursor;
+      setCursor(nextCursor && nextCursor !== cursor ? nextCursor : null);
+    } catch {
+      if (sequence === loadSequence.current) setPageError('No se pudo cargar la siguiente página de proyectos.');
+    } finally {
+      if (sequence === loadSequence.current) {
+        pageRequest.current = null;
+        setLoadingMore(false);
+      }
+    }
+  };
   const recovering = autoRetry;
   return <>
     {props.isOpen && <SidebarSectionLabel label="Proyectos" action={<div className="flex gap-1">
@@ -89,6 +122,8 @@ function OrganizationProjects({ props }: { props: SidebarProps }) {
       className={`flex min-h-9 w-full items-center gap-2 rounded-xl px-2 text-left text-[12px] transition-colors ${props.activeUnifiedProjectId === project.project_id ? 'bg-primary/10 font-semibold text-primary dark:bg-accent/10 dark:text-accent' : 'text-secondary hover:bg-surface-2'}`} title={`${props.orgName || organization?.name} · ${project.project_key}`}>
       <FolderIcon size={18} className="text-accent" /><span className="min-w-0 flex-1 truncate">{project.project_name}</span><span className="text-[9px] tabular-nums opacity-60">{project.completion_percentage}%</span>
     </button>)}
+    {props.isOpen && pageError && <p role="alert" className="px-3 py-2 text-[11px] text-secondary">{pageError}</p>}
+    {props.isOpen && cursor && !loading && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mx-2 rounded-lg px-2 py-1.5 text-left text-xs text-primary hover:bg-surface-2 disabled:opacity-40">{loadingMore ? 'Cargando más proyectos…' : 'Cargar más proyectos'}</button>}
     {props.isOpen && !loading && !error && projects.length === 0 && <p className="px-3 py-2 text-[11px] text-secondary">Aún no hay proyectos.</p>}
   </>;
 }

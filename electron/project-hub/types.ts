@@ -19,6 +19,7 @@ export interface ProjectHubProject {
   team_id?: string | null;
   updated_at: string;
   membership?: { project_role: string };
+  role?: string;
 }
 
 export interface ProjectHubEnvelope<T> {

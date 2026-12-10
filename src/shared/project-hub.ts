@@ -14,7 +14,6 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const date = z.iso.date();
 const tags = z.array(text(50)).max(25);
 const datesOrdered = (value: { start_date?: string | null; target_date?: string | null }) => !value.start_date || !value.target_date || value.start_date <= value.target_date;
-const notEmpty = (value: object) => Object.values(value).some(field => field !== undefined);
 const sourceUrl = z.string().url().max(4000).refine(value => {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password; }
   catch { return false; }
@@ -31,7 +30,8 @@ export const projectHubProjectUpdate = z.object({
   status: z.enum(['planning', 'active', 'on_hold', 'completed', 'cancelled', 'archived']).optional(),
   priority: priority.optional(), health: z.enum(['on_track', 'at_risk', 'off_track', 'none']).optional(),
   lead_user_id: uuid.nullable().optional(), start_date: date.nullable().optional(), target_date: date.nullable().optional(), tags: tags.optional(),
-}).strict().refine(datesOrdered).refine(notEmpty);
+  expected_updated_at: z.iso.datetime({ offset: true }).optional(),
+}).strict().refine(datesOrdered).refine(value => Object.entries(value).some(([field, content]) => field !== 'expected_updated_at' && content !== undefined));
 export const projectHubTaskCreate = z.object({
   title: text(500), description: z.string().max(50_000).nullable().optional(), status_id: uuid.optional(),
   status_stage: taskStage.optional(),

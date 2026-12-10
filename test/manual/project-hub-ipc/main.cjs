@@ -30,7 +30,7 @@ app.whenReady().then(async () => {
   const service = {
     getStatus: async auth => { auth.assertCurrent(); return { authenticated: true, workspaces: [{ id: ID, name: 'Workspace comprobado' }] }; },
     listProjects: async (_input, auth) => { auth.assertCurrent(); return { success: true, data: [] }; },
-    getProject: async (_input, auth) => { auth.assertCurrent(); return { success: true, data: { project_id: ID, workspace_id: ID, project_name: 'Proyecto comprobado' } }; },
+    getProject: async (_input, auth) => { auth.assertCurrent(); return { success: true, data: { project_id: ID, workspace_id: ID, project_name: 'Proyecto comprobado', role: 'owner' } }; },
     uploadFiles: async (input, auth) => {
       auth.assertCurrent(); assert.deepEqual(input.paths, [path.join(__dirname, 'archivo-ficticio.txt')]);
       assert.equal(await auth.approve([{ name: 'archivo-ficticio.txt', mime_type: 'text/plain', size: 4, sha256: 'a'.repeat(64) }]), true);
@@ -83,6 +83,28 @@ app.whenReady().then(async () => {
   assert.ok(detail.includes('archivo-ficticio.txt')); assert.ok(!JSON.stringify(download).includes('ficticia'));
   assert.equal(await window.webContents.executeJavaScript(`'getDownload' in window.projectHubApi`), false);
   checks.push('descarga-nativa-sin-url-ruta-renderer');
+
+  const folder = fs.realpathSync(__dirname);
+  fs.mkdirSync(path.join(folder, 'proyecto', '.soflia'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'proyecto', '.soflia', 'project.json'), JSON.stringify({
+    schema_version: 1, state: 'active', project_id: ID, workspace_id: ID,
+  }));
+  fs.writeFileSync(path.join(folder, 'proyecto', 'prueba.txt'), 'Documento ficticio');
+  const recover = target => target.webContents.executeJavaScript(`window.projectHubApi.recoverLocalFolder({workspaceId:${JSON.stringify(ID)},projectId:${JSON.stringify(ID)}})`);
+  let folderDialogs = 0;
+  dialog.showOpenDialog = async (_parent, options) => {
+    folderDialogs++;
+    assert.deepEqual(options.properties, ['openDirectory']);
+    return { canceled: false, filePaths: [path.join(folder, 'proyecto')] };
+  };
+  assert.equal((await recover(other)).success, false);
+  assert.equal(folderDialogs, 0);
+  assert.equal((await recover(window)).success, true);
+  assert.equal(folderDialogs, 1);
+  const listing = await window.webContents.executeJavaScript(`window.projectHubApi.locationFiles({workspaceId:${JSON.stringify(ID)},projectId:${JSON.stringify(ID)}})`);
+  assert.equal(listing.success, true);
+  assert.deepEqual(listing.data.files.map(file => file.name), ['prueba.txt']);
+  checks.push('carpeta-recuperada-en-perfil-con-manifiesto');
   hold = true;
   const started = new Promise(resolve => { entered = resolve; });
   const result = new Promise(resolve => { observed = item => { if (item.channel === 'project-hub:create-project') resolve(item.result); }; });

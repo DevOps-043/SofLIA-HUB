@@ -176,6 +176,8 @@ del coordinador ni constituyen un límite monetario. Ver
 | guardado de actividad | como máximo una escritura por minuto durante el uso, más guardado al suspender o salir | `electron/main/desktop-session-activity.ts` |
 | reintento de restauración tras un error temporal de Auth | 5 s tras el intento fallido, con una sola restauración activa y cancelación al cambiar de sesión o desmontar | `src/contexts/auth/useAuthLifecycle.ts` |
 | recuperación automática de proyectos | 3 reintentos, tras 300 / 1000 / 3000 ms desde el fallo anterior; manual reinicia el presupuesto | `src/components/sidebar/UnifiedProjectsSection.tsx` |
+| métricas de proyectos | hasta 5.000 tareas y 5.000 evidencias. Páginas de hasta 500 filas con total confirmado por IRIS | `electron/project-hub/direct-views.ts` |
+| manifiesto para recuperar una carpeta | versión 1, estado activo, archivo de hasta 16 KiB dentro de `.soflia` | `electron/project-hub/project-creation.ts` |
 | recuperación inicial de conversaciones | 2 intentos tras 500 / 2000 ms, sin solapamiento; después conserva reintento manual | `src/app/ChatUnavailableState.tsx` |
 
 ## Navegador integrado

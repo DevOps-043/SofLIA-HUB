@@ -2,6 +2,7 @@ import type { CSSProperties, DragEvent, ReactNode } from 'react';
 import { dateLabel, relation, text, type DataRecord } from './dashboard-data';
 import { taskColumns, type Column } from './task-board-model';
 import { taskDifficultyFor, taskDifficultyOptions } from '../../shared/task-difficulty';
+import { isProjectTaskOverdue } from '../../shared/project-task-dates';
 
 export function TaskIcon({ name }: { name: 'board' | 'list' | 'search' | 'refresh' | 'plus' | 'calendar' | 'filter' }) {
   const paths = {
@@ -48,9 +49,8 @@ function Difficulty({ task }: { task: DataRecord }) {
 }
 function TaskDate({ task }: { task: DataRecord }) {
   if (!task.due_date) return null;
-  const now = new Date(); const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const status = relation(task.task_statuses);
-  const overdue = text(task.due_date) < today && !status.is_closed && !['done', 'cancelled'].includes(text(status.status_type));
+  const overdue = isProjectTaskOverdue(task.due_date, status.status_type, status.is_closed);
   return <span className={`task-date ${overdue ? 'is-overdue' : ''}`} title={overdue ? 'Fecha vencida' : 'Fecha límite'}><TaskIcon name="calendar" />{dateLabel(task.due_date)}</span>;
 }
 interface Props {

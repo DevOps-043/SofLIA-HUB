@@ -55,8 +55,11 @@ export function SavePageDialog({ organizationId, title, url, onClose, onSaved }:
       const result = await projectHubApi.listProjects(workspace, undefined, next);
       if (!live.current) return;
       if (!result.success || !result.data) throw new Error(result.error || 'No se pudieron consultar los proyectos.');
-      const rows = result.data.filter(project => ['owner', 'admin', 'member'].includes(project.role ?? project.membership?.project_role ?? ''));
-      setProjects(previous => next ? [...previous, ...rows] : rows); setCursor(result.meta?.next_cursor || undefined);
+      const rows = result.data.filter(project => project.workspace_id === workspace
+        && ['owner', 'admin', 'member'].includes(project.role ?? project.membership?.project_role ?? ''));
+      setProjects(previous => next ? [...new Map([...previous, ...rows].map(project => [project.project_id, project])).values()] : rows);
+      const continuation = result.meta?.next_cursor;
+      setCursor(continuation && continuation !== next ? continuation : undefined);
     } catch (error) { if (live.current) setMessage(error instanceof Error ? error.message : 'No se pudieron consultar los proyectos.'); }
     finally { if (live.current) setLoading(false); }
   };

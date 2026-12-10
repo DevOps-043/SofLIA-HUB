@@ -12,16 +12,18 @@ import type { ProjectHubApiService } from '../project-hub/service';
 const org = randomUUID(), workspace = randomUUID(), projectId = randomUUID();
 const cloudBackend = { prepare: vi.fn().mockResolvedValue({}), create: vi.fn().mockResolvedValue({ provider: 'google_drive', accountEmail: 'demo@example.test', folderId: 'root-project', name: 'Proyecto QA' }) };
 const auth = { userId: 'usuario-a', assertCurrent: () => {}, signal: new AbortController().signal };
-const project = { project_id: projectId, workspace_id: workspace, project_name: 'Proyecto QA' };
+const project = { project_id: projectId, workspace_id: workspace, project_name: 'Proyecto QA', role: 'owner' };
 let temporary: string;
 let creation: ProjectCreationService;
 let create: ReturnType<typeof vi.fn>;
+let getProject: ReturnType<typeof vi.fn>;
 let store: ProjectLocationStore;
 beforeEach(async () => {
   temporary = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), 'soflia-creation-test-')));
   store = new ProjectLocationStore(path.join(temporary, 'private'), { available: async () => true, encrypt: async value => Buffer.from(value), decrypt: async value => ({ result: value.toString(), shouldReEncrypt: false }) });
   create = vi.fn().mockResolvedValue({ success: true, data: project });
-  creation = new ProjectCreationService({ store, cloud: cloudBackend as unknown as ProjectCloudStorage, defaultDirectory: temporary, service: { createProject: create, getProject: vi.fn().mockResolvedValue({ success: true, data: project }) } as unknown as ProjectHubApiService, resolveOrganization: vi.fn().mockResolvedValue({ workspaceId: workspace, name: 'Organización A', role: 'owner' }) });
+  getProject = vi.fn().mockResolvedValue({ success: true, data: project });
+  creation = new ProjectCreationService({ store, cloud: cloudBackend as unknown as ProjectCloudStorage, defaultDirectory: temporary, service: { createProject: create, getProject } as unknown as ProjectHubApiService, resolveOrganization: vi.fn().mockResolvedValue({ workspaceId: workspace, name: 'Organización A', role: 'owner' }) });
 });
 afterEach(async () => {
   creation.dispose();
@@ -32,6 +34,35 @@ afterEach(async () => {
 const cloud = () => ({ operationId: randomUUID(), organizationId: org, name: 'Proyecto QA', storage: { mode: 'google_drive' as const, parentSelectionId: org }, additionalSelectionIds: [] });
 
 describe('Ubicación de proyectos y creación recuperable', () => {
+  it('recupera la carpeta movida de un proyecto y conserva el archivo original', async () => {
+    const parent = await creation.selectFolder(temporary, auth);
+    await creation.create({ ...cloud(), storage: { mode: 'local', parentSelectionId: parent.selectionId } }, auth);
+    const original = path.join(temporary, 'Proyecto QA');
+    const moved = path.join(temporary, 'Proyecto movido');
+    await fs.writeFile(path.join(original, 'nota.txt'), 'Documento ficticio');
+    await fs.rename(original, moved);
+
+    const target = { workspaceId: workspace, projectId };
+    expect(await creation.recoverLocalFolder(target, moved, auth)).toMatchObject({ success: true, data: { rootPath: moved } });
+    expect(await creation.location(target, auth)).toMatchObject({ rootPath: moved });
+    expect(await fs.readFile(path.join(moved, 'nota.txt'), 'utf8')).toBe('Documento ficticio');
+    expect(await creation.recoverLocalFolder(target, temporary, auth)).toMatchObject({ success: false, error: expect.stringContaining('ya tiene') });
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('rechaza un manifiesto ajeno y el intento de un lector, sin guardar ubicaciones', async () => {
+    const folder = path.join(temporary, 'Otra carpeta');
+    await fs.mkdir(path.join(folder, '.soflia'), { recursive: true });
+    await fs.writeFile(path.join(folder, '.soflia', 'project.json'), JSON.stringify({
+      schema_version: 1, state: 'active', workspace_id: workspace, project_id: randomUUID(),
+    }));
+    const target = { workspaceId: workspace, projectId };
+    expect(await creation.recoverLocalFolder(target, folder, auth)).toMatchObject({ success: false, error: expect.stringContaining('manifiesto') });
+    getProject.mockResolvedValueOnce({ success: true, data: { ...project, role: 'viewer' } });
+    expect(await creation.recoverLocalFolder(target, folder, auth)).toMatchObject({ success: false, error: expect.stringContaining('permiso') });
+    expect(await creation.location(target, auth)).toBeNull();
+  });
+
   it('un rechazo confirmado permite reintento explícito reutilizando sólo su carpeta intacta', async () => {
     const parent = await creation.selectFolder(temporary, auth);
     const input = { ...cloud(), storage: { mode: 'local' as const, parentSelectionId: parent.selectionId } };

@@ -86,6 +86,7 @@ export function registerProjectHubHandlers(
   register('project-hub:create-browser-collection', projectHubInputs.createBrowserCollection, 'Compartir investigación y textos de pestañas', (input, auth) => service.createBrowserCollection(input, auth));
   register('project-hub:import-meeting', projectHubInputs.importMeeting, 'Importar reunión, evidencia y tareas', (input, auth) => service.importMeeting(input, auth));
   register('project-hub:get-task-options', projectHubInputs.getTaskOptions, null, (input, auth) => service.getTaskOptions(input, auth));
+  register('project-hub:create-project-cycle', projectHubInputs.createProjectCycle, 'Crear ciclo del equipo principal', (input, auth) => service.createProjectCycle(input, auth));
   register('project-hub:archive-task', projectHubInputs.archiveTask, 'Archivar tarea', (input, auth) => service.archiveTask(input, auth));
   register('project-hub:list-milestones', projectHubInputs.listMilestones, null, (input, auth) => service.listMilestones(input, auth));
   register('project-hub:create-milestone', projectHubInputs.createMilestone, 'Crear hito', (input, auth) => service.createMilestone(input, auth));

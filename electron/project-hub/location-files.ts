@@ -10,6 +10,7 @@ import type { ProjectLocationStore } from './location-store';
 import type { ProjectCloudStorage } from './cloud-storage';
 import type { ProjectHubApiService } from './service';
 import { randomUUID } from 'node:crypto';
+import { localProjectRoot } from './local-project-root';
 
 export class ProjectLocationFilesService {
   constructor(private readonly locations: ProjectCreationService, private readonly store: ProjectLocationStore, private readonly cloud: ProjectCloudStorage, private readonly backend: ProjectHubApiService) {}
@@ -19,8 +20,10 @@ export class ProjectLocationFilesService {
     if (!project.success || !current.success || current.data.project_id !== input.projectId || current.data.workspace_id !== input.workspaceId || !['owner', 'admin', 'member'].includes(current.data.role ?? current.data.membership?.project_role ?? '')) throw new Error('No tienes permiso para añadir archivos a este proyecto.');
   }
   private async root(location: ProjectLocation, auth: ProjectHubOperationAuthorization) {
-    if (location.mode !== 'local' || !location.rootPath || await fs.realpath(location.rootPath) !== location.rootPath || !(await fs.lstat(location.rootPath)).isDirectory()) throw new Error('La carpeta del proyecto ya no está disponible.');
-    auth.assertCurrent(); return location.rootPath;
+    const root = location.mode === 'local' ? await localProjectRoot(location.rootPath) : null;
+    auth.assertCurrent();
+    if (!root) throw new Error('La carpeta del proyecto ya no está disponible.');
+    return root;
   }
   async preview(input: ProjectCreationInputs['previewLocationFile'], auth: ProjectHubOperationAuthorization): Promise<ProjectFilePreview> {
     const location = await this.locations.location(input, auth);
@@ -52,13 +55,16 @@ export class ProjectLocationFilesService {
       const page = await current.port.children(current.folder, undefined, false);
       return { location, files: page.items.filter(item => !item.folder && item.name !== '.soflia-project.json').map(item => ({ id: item.id, name: item.name, size: item.size ?? 0, webUrl: item.webUrl })), partial: !!page.next };
     }
-    const directory = await fs.opendir(await this.root(location, auth));
+    const root = await localProjectRoot(location.rootPath);
+    auth.assertCurrent();
+    if (!root) return { location, missingLocalFolder: true, files: [], partial: false };
+    const directory = await fs.opendir(root);
     const files: ProjectLocationFiles['files'] = []; let scanned = 0; let partial = false;
     for await (const entry of directory) {
       auth.assertCurrent();
       if (++scanned > 5000 || files.length >= 200) { partial = true; break; }
       if (!entry.isFile() || entry.isSymbolicLink() || entry.name.startsWith('.soflia')) continue;
-      const stat = await fs.lstat(path.join(location.rootPath!, entry.name)); auth.assertCurrent();
+      const stat = await fs.lstat(path.join(root, entry.name)); auth.assertCurrent();
       if (stat.isFile() && !stat.isSymbolicLink()) files.push({ id: entry.name, name: entry.name, size: stat.size });
     }
     return { location, files, partial };

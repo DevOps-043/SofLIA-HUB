@@ -7,16 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { registerProjectCreationHandlers } from '../project-hub/creation-handlers';
 import { resetAuthStateForTests, setAuthState } from '../main/auth-state';
+import { setOrganizationContext } from '../main/organization-context';
 import { exposeProjectHubApi } from '../preload/project-hub-api';
 import { createSafeIpc } from '../preload/safe-ipc';
 import { projectHubApi } from '../../src/services/project-hub-api';
 import type { ProjectHubApiService } from '../project-hub/service';
 
-const fixtures = vi.hoisted(() => ({ resolve: vi.fn(), select: vi.fn(), create: vi.fn(), location: vi.fn(), cloudCreate: vi.fn(), cloudFiles: vi.fn(), selectedFile: vi.fn(), preview: vi.fn(), getProject: vi.fn(), createDocument: vi.fn() }));
+const fixtures = vi.hoisted(() => ({ resolve: vi.fn(), select: vi.fn(), create: vi.fn(), location: vi.fn(), recover: vi.fn(), cloudCreate: vi.fn(), cloudFiles: vi.fn(), selectedFile: vi.fn(), preview: vi.fn(), getProject: vi.fn(), createDocument: vi.fn() }));
 vi.mock('../project-hub/cloud-storage', () => ({ createProjectCloudStorage: () => ({ storage: { createFolder: fixtures.cloudCreate, folders: fixtures.cloudFiles, selectedFile: fixtures.selectedFile } }) }));
 vi.mock('../project-hub/location-files', () => ({ ProjectLocationFilesService: class { preview = fixtures.preview; } }));
 vi.mock('../project-hub/organization', () => ({ resolveProjectOrganization: fixtures.resolve }));
-vi.mock('../project-hub/project-creation', () => ({ ProjectCreationService: class { selectFolder = fixtures.select; create = fixtures.create; location = fixtures.location; } }));
+vi.mock('../project-hub/project-creation', () => ({ ProjectCreationService: class { selectFolder = fixtures.select; create = fixtures.create; location = fixtures.location; recoverLocalFolder = fixtures.recover; } }));
 const id = randomUUID();
 let event: IpcMainInvokeEvent;
 let window: BrowserWindow;
@@ -40,9 +41,32 @@ beforeEach(() => {
   vi.mocked(reviewInApp).mockResolvedValue({ response: 1, checkboxChecked: false });
   registerProjectCreationHandlers({ getProject: fixtures.getProject, createDocument: fixtures.createDocument } as unknown as ProjectHubApiService, () => [window]);
 });
-afterEach(() => { resetAuthStateForTests(); vi.unstubAllGlobals(); });
+afterEach(() => { resetAuthStateForTests(); setOrganizationContext(null, null); vi.unstubAllGlobals(); });
 
 describe('Contrato completo de creación configurada', () => {
+  it('recupera una carpeta por el selector nativo y no recibe rutas del renderer', async () => {
+    fixtures.recover.mockResolvedValue({ success: true, data: { mode: 'local' } });
+    const invoke = vi.fn((channel: string, ...input: unknown[]) => handler(channel)(event, ...input));
+    const ipc = createSafeIpc({ invoke, send: vi.fn(), on: vi.fn(), off: vi.fn(), removeAllListeners: vi.fn() });
+    let bridge: unknown;
+    exposeProjectHubApi({ exposeInMainWorld: (_key, value) => { bridge = value; } }, ipc);
+    vi.stubGlobal('window', { projectHubApi: bridge });
+    const target = { workspaceId: id, projectId: id };
+
+    expect(await projectHubApi.recoverLocalFolder(target)).toMatchObject({ success: true });
+    expect(dialog.showOpenDialog).toHaveBeenCalledWith(window, expect.objectContaining({ properties: ['openDirectory'] }));
+    expect(fixtures.recover).toHaveBeenCalledWith(target, expect.any(String), expect.objectContaining({ userId: 'usuario-qa' }));
+    expect(await handler('project-hub:recover-local-folder')(event, { ...target, path: 'ruta ajena' })).toMatchObject({ code: 'INVALID_PAYLOAD' });
+    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    expect(await projectHubApi.recoverLocalFolder(target)).toMatchObject({ cancelled: true });
+    vi.mocked(dialog.showOpenDialog).mockImplementationOnce(async () => {
+      setOrganizationContext('usuario-qa', randomUUID());
+      return { canceled: false, filePaths: ['C:/Otra'] };
+    });
+    expect(await projectHubApi.recoverLocalFolder(target)).toMatchObject({ success: false });
+    expect(fixtures.recover).toHaveBeenCalledOnce();
+  });
+
   it('lista Drive, vincula una selección verificada y lee una vista previa a través de las cuatro capas', async () => {
     const invoke = vi.fn((channel: string, ...input: unknown[]) => handler(channel)(event, ...input));
     const ipc = createSafeIpc({ invoke, send: vi.fn(), on: vi.fn(), off: vi.fn(), removeAllListeners: vi.fn() });

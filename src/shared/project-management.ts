@@ -7,6 +7,14 @@ const nonempty = (value: object) =>
   Object.values(value).some((item) => item !== undefined);
 const name = z.string().trim().min(1).max(255);
 const date = z.iso.date();
+export const cycleFields = z.object({
+  name,
+  start_date: date,
+  end_date: date,
+}).strict().refine(cycle => cycle.start_date <= cycle.end_date, {
+  path: ['end_date'],
+  message: 'La fecha de fin debe ser igual o posterior al inicio.',
+});
 export const projectPage = z
   .object({
     cursor: z.string().max(2000).optional(),
@@ -109,6 +117,7 @@ export const projectManagementInputs = {
   }),
 
   getTaskOptions: target,
+  createProjectCycle: target.extend({ cycle: cycleFields }),
   archiveTask: target.extend({ taskId: uuid, expectedUpdatedAt: expected }),
   listMilestones: target.extend(projectPage.shape),
   createMilestone: target.extend({ milestone: milestoneFields }),
@@ -200,6 +209,7 @@ export const PROJECT_MANAGEMENT_CHANNELS = [
   ],
 
   ["get-task-options", "getTaskOptions", null],
+  ["create-project-cycle", "createProjectCycle", "Crear ciclo del equipo principal"],
   ["archive-task", "archiveTask", "Archivar tarea"],
   ["list-milestones", "listMilestones", null],
   ["create-milestone", "createMilestone", "Crear hito"],

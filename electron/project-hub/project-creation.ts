@@ -9,9 +9,17 @@ import type { ProjectHubProject, ProjectHubResult } from './types';
 import { ProjectLocationStore } from './location-store';
 import { onAuthStateChange } from '../main/auth-state';
 import type { ProjectCloudStorage } from './cloud-storage';
+import { localProjectRoot } from './local-project-root';
+import { readPrivateFile } from '../storage/private-files';
 
 const SELECTION_TTL = 15 * 60_000;
 const locationSchema = z.object({ mode: z.enum(['local', 'cloud', 'google_drive', 'onedrive']), rootPath: z.string().optional(), additionalFolders: z.array(z.string()).max(10), cloud: z.object({ provider: z.enum(['google_drive', 'onedrive']), accountEmail: z.string().max(320), folderId: z.string().max(512), driveId: z.string().max(512).optional(), name: z.string().max(1024), webUrl: z.string().url().optional() }).strict().optional() }).strict();
+const activeManifest = z.object({
+  schema_version: z.literal(1),
+  state: z.literal('active'),
+  workspace_id: z.uuid(),
+  project_id: z.uuid(),
+});
 interface Selection { path: string; owner: string; device: number; inode: number; expires: number }
 interface Dependencies {
   store: Pick<ProjectLocationStore, 'read' | 'write'>;
@@ -145,11 +153,59 @@ export class ProjectCreationService {
     } finally { this.pending.delete(lock); }
   }
 
-  async location(input: ProjectCreationInputs['getLocation'], auth: ProjectHubOperationAuthorization): Promise<ProjectLocation | null> {
+  private async authorizedProject(input: ProjectCreationInputs['getLocation'], auth: ProjectHubOperationAuthorization) {
     const project = await this.dependencies.service.getProject(input, auth);
     auth.assertCurrent();
     if (!project.success || project.data?.project_id !== input.projectId || project.data.workspace_id !== input.workspaceId) throw new Error('No se pudo comprobar el acceso al proyecto.');
-    const stored = await this.dependencies.store.read(auth.userId, `project/${input.workspaceId}/${input.projectId}`, auth.assertCurrent);
+    return project.data;
+  }
+
+  private async readLocation(key: string, auth: ProjectHubOperationAuthorization): Promise<ProjectLocation | null> {
+    const stored = await this.dependencies.store.read(auth.userId, key, auth.assertCurrent);
     return stored ? locationSchema.parse(stored) : null;
+  }
+
+  async location(input: ProjectCreationInputs['getLocation'], auth: ProjectHubOperationAuthorization): Promise<ProjectLocation | null> {
+    await this.authorizedProject(input, auth);
+    return this.readLocation(`project/${input.workspaceId}/${input.projectId}`, auth);
+  }
+
+  async recoverLocalFolder(input: ProjectCreationInputs['recoverLocalFolder'], folder: string, auth: ProjectHubOperationAuthorization): Promise<ProjectHubResult<ProjectLocation>> {
+    const project = await this.authorizedProject(input, auth);
+    if (!['owner', 'admin', 'member'].includes(project.role ?? project.membership?.project_role ?? '')) {
+      return { success: false, error: 'No tienes permiso para vincular la carpeta de este proyecto.' };
+    }
+
+    const key = `project/${input.workspaceId}/${input.projectId}`;
+    const previous = await this.readLocation(key, auth);
+    if (previous && (previous.mode !== 'local' || await localProjectRoot(previous.rootPath))) {
+      return { success: false, error: 'Este proyecto ya tiene una ubicación disponible.' };
+    }
+
+    const selection = await this.selectFolder(folder, auth);
+    const root = await this.selected(selection.selectionId, auth);
+    const metadata = path.join(root, '.soflia');
+    const manifest = await this.readActiveManifest(metadata);
+    if (manifest?.workspace_id !== project.workspace_id || manifest.project_id !== project.project_id) {
+      return { success: false, error: 'Selecciona la carpeta original de este proyecto. Su manifiesto debe coincidir con el proyecto abierto.' };
+    }
+
+    await this.selected(selection.selectionId, auth);
+    if (!await localProjectRoot(metadata)) return { success: false, error: 'La carpeta del manifiesto cambió. Vuelve a seleccionarla.' };
+    const location: ProjectLocation = { mode: 'local', rootPath: root, additionalFolders: previous?.additionalFolders ?? [] };
+    await this.dependencies.store.write(auth.userId, key, location, auth.assertCurrent);
+    return { success: true, data: location };
+  }
+
+  private async readActiveManifest(metadata: string) {
+    try {
+      if (!await localProjectRoot(metadata)) return null;
+      const bytes = await readPrivateFile(path.join(metadata, 'project.json'), 16_384);
+      if (!bytes) return null;
+      const result = activeManifest.safeParse(JSON.parse(bytes.toString('utf8')));
+      return result.success ? result.data : null;
+    } catch {
+      return null;
+    }
   }
 }

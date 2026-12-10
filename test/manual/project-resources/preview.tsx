@@ -12,11 +12,18 @@ const noop = () => {};
 const ok = (data: unknown) => Promise.resolve({ success: true, data });
 const organization = { id: 'org', name: 'Organización de prueba', slug: 'qa', is_active: true, created_at: '2026-10-24' };
 const pageUrl = 'https://www.w3.org/WAI/';
-const project = { project_id: 'p', workspace_id: 'w', project_key: 'SOF', project_name: 'Soflia Hub', project_description: 'Diseño y desarrollo de la nueva experiencia de trabajo.', project_status: 'active', role: 'owner', updated_at: '2026-10-24', target_date: '2026-11-12' };
+const project = { project_id: 'p', workspace_id: 'w', project_key: 'SOF', project_name: 'Soflia Hub', project_description: 'Diseño y desarrollo de la nueva experiencia de trabajo.', project_status: 'active', role: 'owner', updated_at: '2026-10-24T15:00:00Z', target_date: '2026-11-12' };
 const docs = [{ id: 'd1', name: 'Guía de marca', provider: 'google_drive', external_url: 'https://drive.google.com/file/d/guia/view', doc_type: 'document' }, { id: 'd2', name: 'Plan de lanzamiento', provider: 'google_sheets', external_url: 'https://drive.google.com/file/d/plan/view', doc_type: 'spreadsheet' }, { id: 'd3', name: 'Presentación del producto', provider: 'google_drive', external_url: 'https://drive.google.com/file/d/deck/view', doc_type: 'presentation' }];
+let hasLocalFolder = false;
 const api = {
- getProject: () => ok(project), getAnalytics: () => ok({}), listTasks: () => ok([]), getTaskOptions: () => ok({}), listMembers: () => ok([]), getLocation: () => ok(null),
- locationFiles: () => ok({ location: { mode: 'local', rootPath: 'C:\\Proyectos\\Soflia', additionalFolders: [] }, files: [{ id: 'Notas del proyecto.md', name: 'Notas del proyecto.md', size: 1324 }, { id: 'Investigación de usuarios.pdf', name: 'Investigación de usuarios.pdf', size: 424000 }, { id: 'Arquitectura.png', name: 'Arquitectura.png', size: 128000 }], partial: false }),
+ getProject: () => ok({ ...project }),
+ updateProject: ({ updates }: { updates: { expected_updated_at?: string; description?: string } }) => {
+  if (updates.expected_updated_at !== project.updated_at) return Promise.resolve({ success: false, error: 'Revisión ficticia distinta' });
+  if (updates.description !== undefined) project.project_description = updates.description;
+  return ok({ ...project });
+ }, getAnalytics: () => ok({}), listTasks: () => ok([]), getTaskOptions: () => ok({}), listMembers: () => ok([]), getLocation: () => ok(null),
+ recoverLocalFolder: () => { hasLocalFolder = true; return ok({ mode: 'local' }); },
+ locationFiles: () => ok(!hasLocalFolder ? { location: null, files: [], partial: false } : { location: { mode: 'local', rootPath: 'C:\\Proyectos\\Soflia', additionalFolders: [] }, files: [{ id: 'Notas del proyecto.md', name: 'Notas del proyecto.md', size: 1324 }, { id: 'Investigación de usuarios.pdf', name: 'Investigación de usuarios.pdf', size: 424000 }, { id: 'Arquitectura.png', name: 'Arquitectura.png', size: 128000 }], partial: false }),
  cloudAccounts: () => ok([{ provider: 'google_drive', connected: true }]), listDocuments: () => ok(docs),
  listEvidence: () => ok([{ evidence_id: 'web1', evidence_type: 'link', title: 'Guía de accesibilidad de W3C', external_reference: 'https://www.w3.org/WAI/', metadata: { url: 'https://www.w3.org/WAI/' } }, { evidence_id: 'web2', evidence_type: 'link', title: 'Diseño de interfaces · Material Design', external_reference: 'https://m3.material.io/', metadata: { url: 'https://m3.material.io/' } }, { evidence_id: 'web3', evidence_type: 'link', title: 'Documentación de React', external_reference: 'https://react.dev/', metadata: { url: 'https://react.dev/' } }]),
  cloudFiles: (input: { selectionId?: string }) => ok({ selectionId: input.selectionId || 'root', provider: 'google_drive', name: input.selectionId ? 'Diseño' : 'Mi unidad', accountEmail: 'ana@example.test', breadcrumbs: [{ selectionId: 'root', name: 'Mi unidad' }, ...(input.selectionId ? [{ selectionId: 'design', name: 'Diseño' }] : [])], folders: input.selectionId ? [] : [{ selectionId: 'design', name: 'Diseño' }, { selectionId: 'research', name: 'Investigación' }], files: [{ selectionId: 's1', name: 'Brief del proyecto.pdf' }, { selectionId: 's2', name: 'Identidad de Soflia.png' }, { selectionId: 's3', name: 'Propuesta de navegación' }] }),
