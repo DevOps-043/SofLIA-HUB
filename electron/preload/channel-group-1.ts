@@ -83,6 +83,7 @@ export const CHANNEL_GROUP_1 = [
   // Estado de sesion publicado por el renderer para el gate del proceso main.
   'auth:set-state',
   'auth:get-state',
+  'auth:check-inactivity',
   // Controles de ventana frameless
   'app:window-minimize',
   'app:window-maximize',

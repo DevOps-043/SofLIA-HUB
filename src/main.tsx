@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './index.css'
 import { isOrbWindow } from './app/window-mode'
+import { prepareDesktopAuthStorage } from './services/auth-state'
 
 const isPresentationRuntime = new URLSearchParams(window.location.search).get('view') === 'presentation'
   || window.location.pathname.startsWith('/presentacion/')
@@ -32,6 +33,7 @@ async function bootstrap() {
     return
   }
 
+  await prepareDesktopAuthStorage()
   const [{ default: App }, { registerMainProcessMessages }] = await Promise.all([
     isOrbWindow() ? import('./app/OrbApp') : import('./App.tsx'),
     import('./app/registerMainProcessMessages'),

@@ -7,6 +7,7 @@ import type { AuthCallbackPayload, MeetingTriggerPayload } from '../app-protocol
 import type { MainRuntimeState } from './runtime-state';
 import type { LearningLiveSessionReference } from '../../src/shared/learning-live-session';
 import { initializeOrbGuidance } from '../orb-guidance/bootstrap';
+import { assignSofiaRefreshToRenderer } from '../iris/clients';
 
 export function createWindowControls(input: {
   env: { VITE_DEV_SERVER_URL?: string; RENDERER_DIST: string };
@@ -37,6 +38,7 @@ export function createWindowControls(input: {
     orbAnnouncements: orbController.announcements,
     orbGuidance,
     createWindow(showWindow = !state.startInBackground): void {
+      assignSofiaRefreshToRenderer();
       state.win = createOrFocusMainWindow({
         currentWindow: state.win,
         showWindow,

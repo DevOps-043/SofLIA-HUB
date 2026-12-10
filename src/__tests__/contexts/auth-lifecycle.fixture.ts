@@ -37,7 +37,7 @@ export function resetFixture() {
   return {
     operations: createAuthOperations(),
     usingSofia: true, subscription,
-    clearSessionState: vi.fn(), setLoading: vi.fn(), setUser: vi.fn(), setSession: vi.fn(),
+    clearSessionState: vi.fn(), setLoading: vi.fn(), setSessionRecovery: vi.fn(), setUser: vi.fn(), setSession: vi.fn(),
     setSofiaSession: vi.fn(),
     setSofiaContext: vi.fn(), setSofiaContextIssue: vi.fn(), setLiaDegraded: vi.fn(),
     setLiaStatusMessage: vi.fn(), signOut: vi.fn().mockResolvedValue(undefined),

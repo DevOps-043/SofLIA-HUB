@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { discardSofiaClient, getSofiaClient, getSofiaCredentials } from '../iris/clients';
 import {
   clearSofiaRefreshToken,
@@ -68,6 +69,7 @@ export function applySofiaSession(
         access_token: accessToken,
         refresh_token: refreshToken,
       });
+      if (isAuthRetryableFetchError(error)) return result('no-disponible');
       const authenticatedUserId = data.session?.user?.id ?? null;
       if (error || !authenticatedUserId || expected !== authenticatedUserId) {
         const revoked = error?.name === 'AuthSessionMissingError';
@@ -107,6 +109,7 @@ export function restoreSofiaSession(): Promise<SofiaSessionResult> {
 
     try {
       const { data, error } = await client.auth.refreshSession({ refresh_token: refreshToken });
+      if (isAuthRetryableFetchError(error)) return result('no-disponible');
       const authenticatedUserId = data.session?.user?.id ?? null;
       if (error || !data.session || !authenticatedUserId) {
         console.warn('[SofiaSession] La sesion guardada ya no es valida; se descarta.');

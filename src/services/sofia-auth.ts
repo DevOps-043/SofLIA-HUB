@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 
 import { isSofiaConfigured, sofiaSupa } from '../lib/sofia-client';
 import type { SofiaOrganization, SofiaTeam } from '../lib/sofia-client';
@@ -156,6 +156,7 @@ class SofiaAuthService {
     // autenticada mientras Project Hub y Lia no podían hacer el canje federado.
     if (sofiaSupa) {
       const { data, error } = await sofiaSupa.auth.getSession();
+      if (isAuthRetryableFetchError(error)) throw error;
       if (!error && data.session) return data.session;
       if (error) console.warn('[SOFIA] no se pudo restaurar la sesion verificable');
     }

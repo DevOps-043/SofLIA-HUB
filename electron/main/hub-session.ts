@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { discardHubDbClient, getHubDbClient } from '../hub-db-client';
 import { createLogger } from '../utils/logger';
 import {
@@ -125,6 +126,7 @@ export async function restoreHubSession(): Promise<HubSessionResult> {
     const client = getHubDbClient();
     const { data, error } = await client.auth.refreshSession({ refresh_token: refreshToken });
     if (generation !== ownerGeneration) return 'sin-sesion';
+    if (isAuthRetryableFetchError(error)) return 'no-disponible';
     if (error || !data.session) {
       // Token caducado, revocado o de otra instancia: se descarta y se arranca
       // sin sesion. Conservarlo solo produciria un fallo por consulta.

@@ -90,6 +90,7 @@ export function useAuthProviderModel(): AuthContextType {
     user: state.user,
     dataUserId,
     loading: state.loading,
+    sessionRecovery: state.sessionRecovery,
     signOut,
     usingSofia,
     sofiaContext: state.sofiaContext,

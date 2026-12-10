@@ -24,6 +24,19 @@ const projectHub = vi.hoisted(() => ({
   logout: vi.fn(async () => undefined),
 }));
 const logs = vi.hoisted(() => ({ warn: vi.fn() }));
+const activityFixture = vi.hoisted(() => ({ last: null as number | null }));
+vi.mock('../main/desktop-session-activity', async importOriginal => {
+  const actual = await importOriginal<typeof import('../main/desktop-session-activity')>();
+  return {
+    ...actual,
+    createPersistedDesktopSessionActivity: (expire: () => void) => actual.createDesktopSessionActivity({
+      read: () => activityFixture.last,
+      write: stamp => { activityFixture.last = stamp; },
+      now: () => Date.now(),
+      expire,
+    }),
+  };
+});
 vi.mock('../utils/logger', () => ({ createLogger: () => logs }));
 const sesionSofia = vi.hoisted(() => ({
   currentUserId: null as string | null,
@@ -45,6 +58,7 @@ vi.mock('../main/sofia-session', () => ({
 vi.mock('../project-hub', () => ({ getProjectHubApiService: () => projectHub }));
 
 import { registerAuthStateHandlers } from '../auth-state-handlers';
+import { DESKTOP_SESSION_IDLE_MS } from '../main/desktop-session-activity';
 import { linkedOpenAIHubUserId } from '../openai-runtime/session-binding';
 import { getAuthState, resetAuthStateForTests, setAuthState, type MainAuthState } from '../main/auth-state';
 import { getOrganizationContext, setOrganizationContext } from '../main/organization-context';
@@ -107,6 +121,7 @@ describe('contrato del canal de estado de sesion', () => {
     resetAuthStateForTests();
     setOrganizationContext(null, null);
     hub = authSourceFixture(); orb = authSourceFixture(); currentWindow = hub.window;
+    activityFixture.last = null;
     sesionSofia.currentUserId = null;
     sesionSofia.applySofiaSession.mockImplementation(async (pair, expectedUserId) => ({
       status: 'aplicada' as const,
@@ -117,6 +132,33 @@ describe('contrato del canal de estado de sesion', () => {
     registerAuthStateHandlers(() => currentWindow, () => orb.window);
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it('caduca las copias nativas y exige preparar el documento nuevo antes de publicar', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 1));
+    const reload = vi.fn();
+    Object.assign(hub.sender, { reload });
+    Object.assign(orb.sender, { reload });
+    const check = ipcMainHarness._getHandler('auth:check-inactivity');
+    expect(await check(hub.event)).toBe(false);
+    expect((await invocar('auth:set-state', tokens())).ok).toBe(true);
+
+    now.mockReturnValue(now.mock.results[0].value + DESKTOP_SESSION_IDLE_MS);
+    expect(await check(authSourceFixture().event)).toBe(false);
+    expect(await check(hub.event, 'extra')).toBe(false);
+    expect(await check(hub.event)).toBe(true);
+    expect(getAuthState()).toEqual(denied);
+    for (const clear of [sesion.revokeHubSession, sesionSofia.revokeSofiaSession, projectHub.logout]) {
+      expect(clear).toHaveBeenCalledOnce();
+    }
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect((await invocar('auth:set-state', tokens())).ok).toBe(false);
+
+    hub = authSourceFixture();
+    currentWindow = hub.window;
+    expect(await check(hub.event)).toBe(true);
+    expect((await invocar('auth:set-state', tokens())).ok).toBe(true);
+    expect(await check(hub.event)).toBe(false);
+  });
 
   it.each(['orbe', 'ajeno', 'subframe', 'sin-marco', 'remoto', 'destruido', 'retirado'])('deniega fuente de escritura sin revelar identidad ni causar efectos: %s', async mode => {
     setAuthState({ authenticated: true, userId: 'privado' });

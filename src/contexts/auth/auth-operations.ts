@@ -58,6 +58,10 @@ export function createAuthOperations(revoke: () => void = () => undefined) {
         return false;
       }
       if (blocked && nextSubject !== null) return false;
+      if (subject === undefined && event !== 'SIGNED_OUT') {
+        subject = nextSubject;
+        return true;
+      }
       if (subject !== nextSubject || event === 'SIGNED_OUT') {
         replace(); subject = nextSubject; blocked = event === 'SIGNED_OUT'; revoke();
       }

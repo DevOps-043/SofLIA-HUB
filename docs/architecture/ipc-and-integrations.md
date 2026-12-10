@@ -343,7 +343,7 @@ aprobación fabricada del renderer. El servicio comprueba capacidad, política,
 perfil y control humano; el borrado pregunta en main. Responde con biblioteca
 versionada, cancelación o error saneado. No existe IPC de ejecución de atajos.
 
-La allowlist actual contiene 547 canales derivados de cinco arrays (84, 52, 63, 162 y 186). El numero es verificable en `electron/preload/channel-group-*.ts`; si cambia,
+La allowlist actual contiene 548 canales derivados de cinco arrays (85, 52, 63, 162 y 186). El numero es verificable en `electron/preload/channel-group-*.ts`; si cambia,
 el catalogo y su validador deben actualizarse juntos.
 
 | Namespace | Canales | Proposito |
@@ -1022,6 +1022,19 @@ devuelve credenciales. El renderer puede recibir una URL de upload o descarga
 firmada y efímera, pero nunca una clave Supabase o un token OAuth de Drive. El
 contrato completo y los estados de degradación se documentan en
 [Project Hub unificado](project-hub-unified.md).
+
+`auth:check-inactivity` admite sólo el documento principal del Hub o del Orbe.
+Devuelve un booleano antes de cargar los SDK en el renderer. Si indica
+caducidad, el renderer borra sus credenciales locales de Supabase y el snapshot
+del perfil. Main cierra su gate y retira las copias de SOFIA, Lia y Project Hub.
+Al caducar con la app abierta invalida publicaciones pendientes y recarga las
+ventanas para aplicar el mismo procedimiento de arranque.
+
+Durante el arranque visible, el Hub restaura SOFIA y publica los tokens
+vigentes. Main valida la identidad y usa esa sesión para sus servicios. Antes
+de que exista una ventana, el arranque en segundo plano o legado puede
+restaurar desde la copia cifrada. Una vez creado el Hub, su SDK renueva SOFIA
+también cuando la ventana queda oculta y main espera la siguiente publicación.
 
 `auth:set-state` admite también `organizationId` opcional y validado como
 selección privada. No cambia la salida de `auth:get-state` ni concede acceso:

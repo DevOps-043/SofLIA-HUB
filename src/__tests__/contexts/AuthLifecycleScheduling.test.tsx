@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Session } from '@supabase/supabase-js';
+import { AuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { createAuthOperations } from '../../contexts/auth/auth-operations';
 import { useAuthLifecycle } from '../../contexts/auth/useAuthLifecycle';
 
@@ -13,7 +13,7 @@ function setup() {
   const deps = {
     operations: createAuthOperations(), setSofiaSession: vi.fn(), usingSofia: true, clearSessionState: vi.fn(), ensureLiaSession: vi.fn().mockResolvedValue(null),
     resolveSofiaContext: vi.fn().mockResolvedValue({ status: 'error' }), signOut: vi.fn(),
-    setLoading: vi.fn(), setSofiaContextIssue: vi.fn(), setSession: vi.fn(), setSofiaContext: vi.fn(), setUser: vi.fn(),
+    setLoading: vi.fn(), setSessionRecovery: vi.fn(), setSofiaContextIssue: vi.fn(), setSession: vi.fn(), setSofiaContext: vi.fn(), setUser: vi.fn(),
   };
   const view = renderHook(() => useAuthLifecycle(deps));
   const callback = mocks.subscribe.mock.calls[0][0] as (event: string, value: Session | null) => unknown;
@@ -44,6 +44,23 @@ describe('Eventos de autenticación sin retener el SDK', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(deps.resolveSofiaContext).toHaveBeenCalledTimes(1);
     expect(deps.ensureLiaSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('conserva la restauración ante una sesión inicial nula por una caída temporal', async () => {
+    mocks.getSession
+      .mockRejectedValueOnce(new AuthRetryableFetchError('Prueba sin conexión', 503))
+      .mockRejectedValueOnce(new AuthRetryableFetchError('Prueba sin conexión', 503))
+      .mockResolvedValueOnce(session);
+    const { callback, deps } = setup();
+    callback('INITIAL_SESSION', null);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(deps.setSessionRecovery).toHaveBeenLastCalledWith('retrying');
+    expect(deps.setLoading).not.toHaveBeenCalledWith(false);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(deps.setSofiaSession).toHaveBeenCalledOnce();
+    expect(deps.setSofiaSession).toHaveBeenCalledWith(session);
+    expect(deps.setSessionRecovery).toHaveBeenLastCalledWith(null);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('logout cancela un login programado y desmontar libera los timers', async () => {

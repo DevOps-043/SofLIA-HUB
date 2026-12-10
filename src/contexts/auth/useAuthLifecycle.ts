@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { sofiaAuth, type SofiaContext } from '../../services/sofia-auth';
 import { syncLiaProfile } from './lia-profile';
 import { SOFIA_CONTEXT_DEGRADED_MESSAGE, SOFIA_SESSION_EXPIRED_MESSAGE, toAuthUser } from './helpers';
-import type { AuthUser, SofiaContextIssue, SofiaContextResolution } from './types';
+import type { AuthUser, SessionRecovery, SofiaContextIssue, SofiaContextResolution } from './types';
 import type { AuthOperations } from './auth-operations';
 
 type AuthLifecycleDeps = {
@@ -15,6 +15,7 @@ type AuthLifecycleDeps = {
   resolveSofiaContext: (sofiaUserId: string, signal?: AbortSignal) => Promise<SofiaContextResolution>;
   signOut: () => Promise<void>;
   setLoading: (value: boolean) => void;
+  setSessionRecovery: (value: SessionRecovery) => void;
   setSofiaContextIssue: (value: SofiaContextIssue | null) => void;
   setSession: (value: Session | null) => void;
   setSofiaSession: (value: Session | null) => void;
@@ -29,6 +30,7 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
     let eventObserved = false;
     let subject: string | null | undefined;
     let unsubscribe: (() => void) | undefined;
+    let restoreTimer: number | undefined;
     let releaseScope = () => {};
     const linkScope = () => {
       releaseScope();
@@ -51,7 +53,10 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
         console.error('[autenticacion] no se pudo restaurar la sesion');
         deps.clearSessionState();
       } finally {
-        if (!signal.aborted) deps.setLoading(false);
+        if (!signal.aborted) {
+          deps.setSessionRecovery(null);
+          deps.setLoading(false);
+        }
       }
     };
 
@@ -76,21 +81,50 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
       await applySofiaSession(session, deps, signal);
     };
 
+    const restore = async (signal: AbortSignal) => {
+      if (signal.aborted || !deps.operations.canRestore()) return;
+      try {
+        const result = deps.usingSofia ? null : await supabase.auth.getSession();
+        if (isAuthRetryableFetchError(result?.error)) throw result.error;
+        const session = deps.usingSofia ? await sofiaAuth.getSession() : result?.data.session ?? null;
+        if (signal.aborted) return;
+        await run(signal, () => apply(session, signal));
+      } catch (error) {
+        if (signal.aborted) return;
+        if (isAuthRetryableFetchError(error)) {
+          deps.setSessionRecovery('retrying');
+          restoreTimer = window.setTimeout(() => { void restore(signal); }, 5_000);
+          return;
+        }
+        await run(signal, () => Promise.reject(error));
+      }
+    };
+
     try {
       const source = deps.usingSofia ? sofiaAuth : supabase.auth;
       const { data: { subscription } } = source.onAuthStateChange((event, session) => {
         if (disposed || event === 'INITIAL_SESSION' && eventObserved) return;
         eventObserved = true;
-        if (!deps.operations.observe(event, event === 'SIGNED_OUT' ? null : session?.user?.id ?? null)) return;
+        const initialCheck = event === 'INITIAL_SESSION' && !session?.user;
+        if (initialCheck ? !deps.operations.canRestore()
+          : !deps.operations.observe(event, event === 'SIGNED_OUT' ? null : session?.user?.id ?? null)) return;
         operation.abort();
         operation = new AbortController();
         linkScope();
         const signal = operation.signal;
+        window.clearTimeout(restoreTimer);
+        if (initialCheck) {
+          // El SDK también emite INITIAL_SESSION nula si Auth no responde.
+          // Consultar fuera de su callback distingue el fallo temporal del cierre.
+          void Promise.resolve().then(() => restore(signal));
+          return;
+        }
         // El cierre limpia inmediatamente; la resolución asíncrona se agenda
         // fuera del callback para no retener el lock Auth del SDK.
         if (event === 'SIGNED_OUT' || !session?.user) {
           subject = null;
           deps.clearSessionState();
+          deps.setSessionRecovery(null);
           deps.setLoading(false);
           return;
         }
@@ -104,24 +138,21 @@ export function useAuthLifecycle(deps: AuthLifecycleDeps): void {
       unsubscribe = () => subscription.unsubscribe();
       if (!eventObserved && deps.operations.canRestore()) {
         const signal = operation.signal;
-        void run(signal, async () => {
-          const session = deps.usingSofia
-            ? await sofiaAuth.getSession()
-            : (await supabase.auth.getSession()).data.session;
-          await apply(session, signal);
-        });
+        void restore(signal);
       }
     } catch {
       disposed = true;
       console.error('[autenticacion] no se pudo suscribir a la sesion');
       operation.abort();
       deps.clearSessionState();
+      deps.setSessionRecovery(null);
       deps.setLoading(false);
     }
 
     return () => {
       disposed = true;
       operation.abort();
+      window.clearTimeout(restoreTimer);
       releaseScope();
       try { unsubscribe?.(); } catch {
         console.warn('[autenticacion] no se pudo liberar la suscripcion');

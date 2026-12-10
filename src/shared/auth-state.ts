@@ -21,6 +21,7 @@ export interface AuthStateReply {
 export interface AuthStateBridge {
   setState: (state: AuthStatePublication) => Promise<AuthStateReply>;
   getState: () => Promise<AuthStatePayload>;
+  checkInactivity: () => Promise<boolean>;
 }
 
 export const AUTH_STATE_LIMITS = { id: 128, token: 65536 } as const;
