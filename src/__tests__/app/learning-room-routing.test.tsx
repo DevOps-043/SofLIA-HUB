@@ -11,9 +11,11 @@ const mocks = vi.hoisted(() => ({
   signedIn: true,
   restoring: false,
   workspaceLoaded: vi.fn(),
+  chatScopeId: 'borrador',
+  currentConversationId: null as string | null,
 }));
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: mocks.signedIn ? { id: 'learner' } : null, dataUserId: mocks.signedIn ? 'learner' : null, loading: mocks.restoring, sofiaContext: { currentOrganization: { id: 'org', slug: 'acme' }, teams: [] } }) }));
-vi.mock('../../hooks/useChatManager', () => ({ useChatManager: () => ({ conversations: [], chatScopeId: 'chat-de-prueba', getScopedMessagesHandler: () => mocks.scopedMessages }) }));
+vi.mock('../../hooks/useChatManager', () => ({ useChatManager: () => ({ conversations: [], chatScopeId: mocks.chatScopeId, currentConversationId: mocks.currentConversationId, getScopedMessagesHandler: () => mocks.scopedMessages }) }));
 vi.mock('../../hooks/useFolderManager', () => ({ useFolderManager: () => ({}) }));
 vi.mock('../../hooks/useIrisData', () => ({ useIrisData: () => ({}) }));
 vi.mock('../../hooks/useTheme', () => ({ useTheme: () => ({ theme: 'dark', setTheme: vi.fn() }) }));
@@ -55,13 +57,22 @@ vi.mock('../../components/agents/AgentActivityPanel', () => ({ AgentActivityPane
 vi.mock('../../components/agents/AgentActivityProvider', () => ({ AgentActivityProvider: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock('../../components/artifacts/ArtifactViewerProvider', () => ({ ArtifactViewerProvider: ({ children }: { children: React.ReactNode }) => children }));
 
-beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); mocks.signedIn = true; mocks.restoring = false; });
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  mocks.signedIn = true;
+  mocks.restoring = false;
+  mocks.workspaceLoaded.mockClear();
+  mocks.chatScopeId = 'borrador';
+  mocks.currentConversationId = null;
+});
 afterEach(() => vi.useRealTimers());
 async function openApp() {
-  render(<AppContent />);
+  const app = render(<AppContent />);
   act(() => { vi.advanceTimersByTime(6000); });
   vi.useRealTimers();
   await act(async () => { await vi.dynamicImportSettled(); });
+  return app;
 }
 
 it('revela el acceso al confirmar que no hay sesión y reserva el espacio de trabajo para después', async () => {
@@ -89,6 +100,24 @@ it('revela el acceso al confirmar que no hay sesión y reserva el espacio de tra
   expect(await screen.findByTestId('old-chat')).toBeInTheDocument();
   expect(mocks.workspaceLoaded).toHaveBeenCalledOnce();
   expect(screen.queryByTestId('intro')).not.toBeInTheDocument();
+});
+
+describe('ciclo de vida del chat en la aplicación', () => {
+  it('conserva la vista durante el primer guardado y la reinicia al navegar', async () => {
+    const app = await openApp();
+    const draftView = screen.getByTestId('old-chat');
+
+    mocks.currentConversationId = mocks.chatScopeId;
+    app.rerender(<AppContent />);
+
+    expect(screen.getByTestId('old-chat')).toBe(draftView);
+
+    mocks.chatScopeId = 'otro-borrador';
+    mocks.currentConversationId = null;
+    app.rerender(<AppContent />);
+
+    expect(screen.getByTestId('old-chat')).not.toBe(draftView);
+  });
 });
 
 describe('el aula tiene una vista exclusiva', () => {
