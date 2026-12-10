@@ -91,8 +91,9 @@ export async function runBootstrap(): Promise<void> {
   controls.registerOrbShortcut();
   // Debe registrarse antes de crear la ventana: el renderer publica su estado de
   // sesion apenas monta y el gate del main depende de ese canal.
-  registerAuthStateHandlers(() => state.win, () => state.orbWin);
+  const desktopSession = registerAuthStateHandlers(() => state.win, () => state.orbWin);
   registerPlatformHandlers({ modules, services, state, controls });
+  await desktopSession.waitForExpiryCleanup();
 
   // Ventana temprana: crear la ventana antes de la cadena de servicios no
   // esenciales para el primer pintado, de modo que la UI aparezca sin esperar a
@@ -102,7 +103,9 @@ export async function runBootstrap(): Promise<void> {
   // duplica la ventana. La ventana se revela en `ready-to-show`.
   // Rollback: SOFLIA_STARTUP_LEGACY_ORDER=1 omite la creacion temprana y conserva
   // el orden anterior (ventana creada al final de la cadena de servicios).
-  if (process.env.SOFLIA_STARTUP_LEGACY_ORDER !== '1') {
+  const legacyOrder = process.env.SOFLIA_STARTUP_LEGACY_ORDER === '1';
+  const restoreSofiaInMain = legacyOrder || !state.shouldShowInitialWindow;
+  if (!restoreSofiaInMain) {
     markBoot('ventana-temprana:inicio');
     controls.createWindow(state.shouldShowInitialWindow);
     markBoot('ventana-temprana:fin');
@@ -111,15 +114,17 @@ export async function runBootstrap(): Promise<void> {
   // La identidad SOFIA se restaura primero. Es la que gobierna el gate de
   // WhatsApp y las consultas de usuarios/membresias del proceso main.
   markBoot('sesion-sofia:restaurar:inicio');
-  const sesionSofia = await restoreSofiaSession().catch((error) => {
-    logBootstrapError('restoreSofiaSession', error);
-    return { status: 'no-disponible', userId: null } as const;
-  });
-  setAuthState({
-    authenticated: sesionSofia.status === 'aplicada' && Boolean(sesionSofia.userId),
-    userId: sesionSofia.userId,
-  });
-  console.log(`[BOOT] Sesion SOFIA: ${sesionSofia.status}`);
+  if (restoreSofiaInMain && !desktopSession.isExpired()) {
+    const sesionSofia = await restoreSofiaSession().catch((error) => {
+      logBootstrapError('restoreSofiaSession', error);
+      return { status: 'no-disponible', userId: null } as const;
+    });
+    if (!desktopSession.isExpired() && sesionSofia.status === 'aplicada' && sesionSofia.userId) {
+      desktopSession.restored();
+      setAuthState({ authenticated: true, userId: sesionSofia.userId });
+    }
+    console.log(`[BOOT] Sesion SOFIA: ${sesionSofia.status}`);
+  }
   markBoot('sesion-sofia:restaurar:fin');
 
   // La sesion guardada de Lia se restaura ANTES de los servicios: el planificador
@@ -127,7 +132,7 @@ export async function runBootstrap(): Promise<void> {
   // anonimo, sin encontrar las reglas del usuario. Es tambien lo que permite que
   // WhatsApp y Telegram funcionen sin ninguna ventana abierta.
   markBoot('sesion-hub:restaurar:inicio');
-  const sesionHub = await restoreHubSession().catch((error) => {
+  const sesionHub = desktopSession.isExpired() ? 'sin-sesion' : await restoreHubSession().catch((error) => {
     logBootstrapError('restoreHubSession', error);
     return 'no-disponible' as const;
   });
@@ -138,6 +143,7 @@ export async function runBootstrap(): Promise<void> {
   // queda para login/logout posteriores y se registra después de restaurar para
   // evitar conectar con servicios todavía no inicializados.
   registerWhatsAppAuthGate({ waService: services.waService, initWhatsAppAgent });
+  if (!legacyOrder && restoreSofiaInMain) controls.createWindow(state.shouldShowInitialWindow);
 
   markBoot('servicios:init:inicio');
   await initializeMainServices({

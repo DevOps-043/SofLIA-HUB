@@ -14,6 +14,7 @@ import path from 'node:path';
 import { createMainSupabaseClient } from '../supabase-client-factory';
 import { createIrisProjectFetch } from './project-session-fetch';
 import { getOrganizationContext } from '../main/organization-context';
+import { createSupabaseFetch } from '../../src/shared/supabase-http';
 
 const envPath = path.join(app.getAppPath(), '.env');
 if (fs.existsSync(envPath)) {
@@ -27,6 +28,16 @@ const SOFIA_KEY = process.env.VITE_SOFIA_SUPABASE_ANON_KEY || '';
 
 let irisSupa: SupabaseClient | null = null;
 let sofiaSupa: SupabaseClient | null = null;
+let sofiaRendererOwnsRefresh = false;
+const fetchSofia = createSupabaseFetch({ serviceName: 'SOFIA-Main' });
+
+export function assignSofiaRefreshToRenderer(): void {
+  if (sofiaRendererOwnsRefresh) return;
+  sofiaRendererOwnsRefresh = true;
+  void sofiaSupa?.auth.stopAutoRefresh().catch(() => {
+    console.warn('[SOFIA] No se pudo detener el ciclo nativo de renovación.');
+  });
+}
 
 export function getIrisClient(): SupabaseClient | null {
   if (irisSupa) return irisSupa;
@@ -73,7 +84,17 @@ export function getSofiaClient(): SupabaseClient | null {
     // Las consultas de organizaciones, reuniones y WhatsApp se ejecutan con la
     // identidad SOFIA publicada por el renderer. La persistencia sigue fuera
     // del SDK y cifrada en `main/sofia-session-store.ts`.
-    withUserSession: true,
+    withUserSession: !sofiaRendererOwnsRefresh,
+    fetch: (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (sofiaRendererOwnsRefresh && url.pathname === '/auth/v1/token' &&
+          url.searchParams.get('grant_type') === 'refresh_token') {
+        // El SDK conserva la sesión ante un fallo transitorio. El Hub
+        // publicará el siguiente par de tokens al completar la renovación.
+        return Promise.resolve(new Response(null, { status: 503 }));
+      }
+      return fetchSofia(input, init);
+    },
   });
   if (!result.client) {
     console.error(`[SOFIA-Main] ${result.error || 'No se pudo crear el cliente.'}`);

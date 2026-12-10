@@ -11,6 +11,7 @@ export function exposeAuthApis(bridge: PreloadBridge, safeIpc: SafeIpc): void {
   const api: AuthStateBridge = {
     setState: state => safeInvoke('auth:set-state', state),
     getState: () => safeInvoke('auth:get-state'),
+    checkInactivity: () => safeInvoke('auth:check-inactivity'),
   };
   bridge.exposeInMainWorld('authState', api);
 }

@@ -1,15 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectHubApi } from '../../services/project-hub-api';
-import { publishAuthState, waitForAuthStatePublication } from '../../services/auth-state';
+import { prepareDesktopAuthStorage, publishAuthState, waitForAuthStatePublication } from '../../services/auth-state';
 
 const authenticated = { authenticated: true, userId: 'usuario-prueba' };
 afterEach(() => {
   delete (window as Window & { authState?: unknown }).authState;
   delete (window as Window & { projectHubApi?: unknown }).projectHubApi;
+  localStorage.clear();
   vi.useRealTimers();
 });
 
 describe('Orden de sesión y lecturas iniciales', () => {
+  it('retira sólo las credenciales y el perfil de una sesión local caducada', async () => {
+    const checkInactivity = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    Object.assign(window, { authState: { checkInactivity } });
+    const credentials = ['sofia-auth-token', 'sofia-auth-token-code-verifier', 'sb-lia-auth-token', 'sofia-session'];
+    for (const key of credentials) localStorage.setItem(key, 'prueba');
+    localStorage.setItem('sofLia_sidebarPosition', 'right');
+    await prepareDesktopAuthStorage();
+    expect(credentials.every(key => localStorage.getItem(key))).toBe(true);
+    await prepareDesktopAuthStorage();
+    expect(credentials.every(key => localStorage.getItem(key) === null)).toBe(true);
+    expect(localStorage.getItem('sofLia_sidebarPosition')).toBe('right');
+  });
   it('espera la obtención del token y la confirmación de main antes de consultar proyectos', async () => {
     let tokenReady!: (value: typeof authenticated) => void;
     let mainReady!: (value: unknown) => void;

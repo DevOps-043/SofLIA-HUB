@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Auth } from '../components/Auth';
+import { AuthChrome } from '../components/auth/AuthChrome';
 import { AppLoadingScreen, type StartupLogoExitTarget } from './AppLoadingScreen';
 import { AppTitleBar } from '../components/ui/AppTitleBar';
 import { useProjectWorkspace } from './useProjectWorkspace';
@@ -203,7 +204,13 @@ export function AppContent() {
   }, [renderStartupOverlay, shouldShowStartupIntro]);
 
   const appShell = !user && !isOrbWindow ? (
-    <Auth key="auth" />
+    auth.sessionRecovery ? (
+      <AuthChrome>
+        <p className="text-center text-sm" role="status">
+          {auth.sessionRecovery === 'retrying' ? 'Esperando conexión para recuperar tu sesión…' : 'Comprobando tu sesión…'}
+        </p>
+      </AuthChrome>
+    ) : <Auth key="auth" />
   ) : isOrbWindow ? (
     <Suspense fallback={<div role="status">Cargando avatar…</div>}><OrbWindowRoot key="orb-window" /></Suspense>
   ) : (

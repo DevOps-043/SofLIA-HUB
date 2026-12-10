@@ -24,11 +24,14 @@ export type SofiaContextResolution =
   | { status: 'denied' }
   | { status: 'error'; error: unknown };
 
+export type SessionRecovery = 'checking' | 'retrying' | null;
+
 export interface AuthContextType {
   session: Session | null;
   user: AuthUser;
   dataUserId: string | null;
   loading: boolean;
+  sessionRecovery?: SessionRecovery;
   signOut: () => Promise<void>;
   usingSofia: boolean;
   sofiaContext: SofiaContext | null;

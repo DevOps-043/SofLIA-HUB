@@ -1,13 +1,14 @@
 import { useCallback, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { SofiaContext } from '../../services/sofia-auth';
-import type { AuthUser, SofiaContextIssue } from './types';
+import type { AuthUser, SessionRecovery, SofiaContextIssue } from './types';
 
 export function useAuthState() {
   const [session, setSession] = useState<Session | null>(null);
   const [sofiaSession, setSofiaSession] = useState<Session | null>(null);
   const [user, setUser] = useState<AuthUser>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionRecovery, setSessionRecovery] = useState<SessionRecovery>('checking');
   const [revocation, setRevocation] = useState(0);
   const [sofiaContext, setSofiaContext] = useState<SofiaContext | null>(null);
   const [liaDegraded, setLiaDegraded] = useState(false);
@@ -30,6 +31,7 @@ export function useAuthState() {
 
   const revokeSession = useCallback(() => {
     clearSessionState();
+    setSessionRecovery(null);
     setRevocation(value => value + 1);
   }, [clearSessionState]);
 
@@ -42,6 +44,8 @@ export function useAuthState() {
     setUser,
     loading,
     setLoading,
+    sessionRecovery,
+    setSessionRecovery,
     sofiaContext,
     setSofiaContext,
     liaDegraded,

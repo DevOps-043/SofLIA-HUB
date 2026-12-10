@@ -12,6 +12,18 @@ function getBridge(): AuthStateBridge | null {
   return (window as Window & { authState?: AuthStateBridge }).authState ?? null;
 }
 
+/** Antes de cargar cualquier cliente Auth, retira las credenciales caducadas. */
+export async function prepareDesktopAuthStorage(): Promise<void> {
+  const bridge = getBridge();
+  if (!await bridge?.checkInactivity?.()) return;
+  for (let index = localStorage.length - 1; index >= 0; index -= 1) {
+    const key = localStorage.key(index);
+    if (key && (/^(?:sofia-auth-token|sb-[\w-]+-auth-token)(?:-user|-code-verifier)?$/.test(key) || key === 'sofia-session')) {
+      localStorage.removeItem(key);
+    }
+  }
+}
+
 /**
  * La ventana orbe consume el gate pero NO es fuente de verdad del estado: si
  * publicara, su carga inicial emitiria un `authenticated: false` transitorio que

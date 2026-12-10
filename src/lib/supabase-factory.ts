@@ -3,8 +3,9 @@
  * Utilidades compartidas para crear clientes Supabase en Electron.
  * Elimina la duplicación de localStorageAdapter, isValidUrl y electronFetch.
  */
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, navigatorLock, SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseFetch } from '../shared/supabase-http';
+import { isOrbWindowRenderer } from '../services/auth-state';
 
 /** Adapter de almacenamiento usando localStorage (Electron desktop) */
 export const localStorageAdapter = {
@@ -54,11 +55,13 @@ export function createElectronSupabaseClient(
     return null;
   }
 
-  return createClient(url, anonKey, {
+  const orb = isOrbWindowRenderer();
+  const client = createClient(url, anonKey, {
     auth: {
       storage: localStorageAdapter,
       ...(storageKey ? { storageKey } : {}),
-      autoRefreshToken: true,
+      autoRefreshToken: !orb,
+      ...(globalThis.navigator?.locks ? { lock: navigatorLock } : {}),
       persistSession: true,
       detectSessionInUrl: false,
     },
@@ -66,4 +69,12 @@ export function createElectronSupabaseClient(
       fetch: electronFetch,
     },
   });
+  if (storageKey === 'sofia-auth-token' && !orb && typeof window !== 'undefined' && 'authState' in window) {
+    // Electron mantiene servicios de canal activos con el Hub oculto en bandeja.
+    // startAutoRefresh reemplaza la pausa automática por visibilidad del SDK.
+    void client.auth.startAutoRefresh().catch(() => {
+      console.warn('[SOFIA] No se pudo iniciar la renovación en segundo plano.');
+    });
+  }
+  return client;
 }

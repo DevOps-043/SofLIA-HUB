@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthRetryableFetchError } from '@supabase/supabase-js';
 
 const store = vi.hoisted(() => ({
   token: null as string | null,
@@ -124,6 +125,17 @@ describe('sesion SOFIA del proceso main', () => {
 
     expect(resultado).toEqual({ status: 'rechazada', userId: null });
     expect(store.clear).toHaveBeenCalled();
+  });
+
+  it('conserva el refresh token si Auth está temporalmente indisponible', async () => {
+    store.token = 'refresh-guardado';
+    auth.refreshSession.mockResolvedValueOnce({
+      data: { session: null }, error: new AuthRetryableFetchError('Prueba sin conexión', 503),
+    });
+
+    expect(await restoreSofiaSession()).toEqual({ status: 'no-disponible', userId: null });
+    expect(store.clear).not.toHaveBeenCalled();
+    expect(store.token).toBe('refresh-guardado');
   });
 
   it('persiste la rotacion de refresh token sin exponerlo', async () => {

@@ -10,3 +10,11 @@
 - [x] Reservar la fila de controles nativos en Configuración y navegador.
 - [x] Probar selección, teclado y Escape anidado sin cerrar Configuración.
 - [x] Terminar verificación visual y registrar resultado final.
+
+## Notificación flotante de descarga
+
+- [x] Aplicar los componentes del Hub y mostrar una sola barra de progreso accesible.
+- [x] Actualizar la referencia del renderer y cubrir las transiciones principales con una prueba.
+- [x] Verificar temas, ventana estrecha, acciones y movimiento reducido. Registrar evidencia.
+- [x] Animar el relleno, el brillo y la cifra del aviso con Framer Motion.
+- [x] Verificar la animación, la cifra final y el cambio a movimiento reducido durante la descarga.

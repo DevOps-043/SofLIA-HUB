@@ -1,4 +1,7 @@
+import { Button } from '../ui/Button';
 import type { UpdatePhase } from './types';
+
+const actionClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:active:scale-100 motion-reduce:transition-none';
 
 export function NotificationActions({
   phase,
@@ -15,17 +18,29 @@ export function NotificationActions({
 }) {
   if (phase === 'available') {
     return (
-      <>
-        <button onClick={onDownload} className="flex-1 py-2 px-3 rounded-xl bg-accent text-on-accent text-xs font-medium transition-all hover:scale-[1.02] active:scale-[0.98]">Actualizar ahora</button>
-        <button onClick={onDismiss} className="py-2 px-3 rounded-xl bg-surface-2 border border-border text-secondary text-xs font-medium hover:text-gray-900 dark:hover:text-white transition-colors">Mas tarde</button>
-      </>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={onDownload} className={`grow ${actionClass}`}>
+          Actualizar ahora
+        </Button>
+        <Button type="button" size="sm" variant="secondary" onClick={onDismiss} className={actionClass}>
+          Más tarde
+        </Button>
+      </div>
     );
   }
   if (phase === 'ready') {
-    return <button onClick={onInstall} className="flex-1 py-2 px-3 rounded-xl bg-success text-white text-xs font-medium transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-emerald-500/20">Reiniciar para actualizar</button>;
+    return (
+      <Button type="button" size="sm" onClick={onInstall} className={`w-full ${actionClass}`}>
+        Reiniciar para actualizar
+      </Button>
+    );
   }
   if (phase === 'error') {
-    return <button onClick={onRetry} className="flex-1 py-2 px-3 rounded-xl bg-surface-2 border border-border text-secondary text-xs font-medium hover:text-gray-900 dark:hover:text-white transition-colors">Reintentar</button>;
+    return (
+      <Button type="button" size="sm" variant="secondary" onClick={onRetry} className={`w-full ${actionClass}`}>
+        Reintentar
+      </Button>
+    );
   }
   return null;
 }

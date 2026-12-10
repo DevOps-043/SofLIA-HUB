@@ -1,60 +1,59 @@
+import { Button } from '../ui/Button';
+import { Card } from '../ui/Card';
+import { IconGlyph } from '../ui/IconGlyph';
 import { NotificationActions } from './NotificationActions';
 import { ProgressBar } from './ProgressBar';
 import { ReleaseNotesToggle } from './ReleaseNotesToggle';
 import { StatusIcon } from './StatusIcon';
+import type { UpdatePhase } from './types';
 import { useUpdateNotification } from './useUpdateNotification';
 
-function getTitle(phase: string): string {
-  if (phase === 'ready') return 'Lista para instalar';
-  if (phase === 'downloading') return 'Descargando...';
-  if (phase === 'error') return 'Error de actualizacion';
-  return 'Nueva version disponible';
-}
+const TITLES: Record<Exclude<UpdatePhase, 'hidden'>, string> = {
+  available: 'Actualización disponible',
+  downloading: 'Descargando actualización',
+  ready: 'Lista para instalar',
+  error: 'Error de actualización',
+};
 
 export function UpdateNotification() {
   const { state, handleDownload, handleDismiss, handleInstall, retry, toggleNotes } = useUpdateNotification();
-  if (state.phase === 'hidden' || state.dismissed) return null;
+  const { phase, dismissed, error, version, progress, releaseNotes, showNotes } = state;
+  if (phase === 'hidden' || dismissed) return null;
+
+  const description = phase === 'error' ? error : version && `Soflia Hub v${version}`;
 
   return (
-    <div className="fixed bottom-6 right-6 z-[9999] max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-500">
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl shadow-black/30">
-        {state.phase === 'downloading' && (
-          <div className="h-0.5 bg-surface-2">
-            <div className="h-full bg-accent transition-all duration-500 ease-out" style={{ width: `${state.progress}%` }} />
+    <aside aria-label="Actualizaciones de Soflia Hub" className="fixed inset-x-3 bottom-3 z-[9999] ml-auto max-w-[21rem] motion-safe:animate-slide-up sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[21rem]">
+      <Card padded={false} className="space-y-3 p-4 shadow-xl shadow-accent/10 dark:shadow-xl dark:shadow-black/25">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
+          <StatusIcon phase={phase} />
+          <div role="status" className="min-w-0 self-center">
+            <p className="text-sm leading-snug font-semibold text-(--color-text-main)">{TITLES[phase]}</p>
+            {description && <p className="mt-1 text-xs leading-relaxed wrap-anywhere text-secondary">{description}</p>}
           </div>
-        )}
-        <div className="p-4">
-          <div className="flex items-start justify-between gap-3 mb-3">
-            <div className="flex items-center gap-2.5">
-              <StatusIcon phase={state.phase} />
-              <div>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">{getTitle(state.phase)}</p>
-                <p className="text-xs text-secondary mt-0.5">
-                  {state.phase === 'error' ? state.error : `Soflia Hub v${state.version}`}
-                </p>
-              </div>
-            </div>
-            <button onClick={handleDismiss} className="text-secondary hover:text-gray-900 dark:hover:text-white transition-colors p-0.5">
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-          {state.phase === 'downloading' && <ProgressBar progress={state.progress} />}
-          {state.releaseNotes && state.phase === 'available' && (
-            <ReleaseNotesToggle releaseNotes={state.releaseNotes} showNotes={state.showNotes} onToggle={toggleNotes} />
-          )}
-          <div className="flex gap-2">
-            <NotificationActions
-              phase={state.phase}
-              onDownload={handleDownload}
-              onDismiss={handleDismiss}
-              onInstall={handleInstall}
-              onRetry={retry}
-            />
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label="Cerrar notificación de actualización"
+            onClick={handleDismiss}
+            className="size-8 p-0! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:active:scale-100 motion-reduce:transition-none"
+          >
+            <IconGlyph className="size-4"><path d="m6 6 12 12M18 6 6 18" /></IconGlyph>
+          </Button>
         </div>
-      </div>
-    </div>
+        {phase === 'downloading' && <ProgressBar progress={progress} />}
+        {phase === 'available' && releaseNotes && (
+          <ReleaseNotesToggle releaseNotes={releaseNotes} showNotes={showNotes} onToggle={toggleNotes} />
+        )}
+        <NotificationActions
+          phase={phase}
+          onDownload={handleDownload}
+          onDismiss={handleDismiss}
+          onInstall={handleInstall}
+          onRetry={retry}
+        />
+      </Card>
+    </aside>
   );
 }
