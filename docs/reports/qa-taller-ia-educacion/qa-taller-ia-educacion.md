@@ -1,5 +1,11 @@
 # QA de producción · IA en la educación
 
+Actualización operativa del 10 de diciembre: Hub integrado en main; Academy y
+Architect publicados con sus migraciones, bajo autorización explícita. Los
+resultados originales se conservan como evidencia histórica. El webhook de
+Video SDK y el piloto real siguen pendientes: véase el
+[corte de despliegue](despliegue-2026-12-10.md).
+
 Corte del 9 de diciembre de 2026 alrededor de las 17:02, hora de Ciudad de México (UTC−06:00). Curso «IA en la educación: diseña una actividad de aula». Organización SofLIA (`soflia`), salvo las pruebas de aislamiento de Empresa Demo (`pulsehub`).
 
 - **Entrega confirmada en Academy.** El historial de esta prueba registra una entrega para la sesión `61eac917-2a6c-43ac-bf3b-cb7579df76de`. El 9 de diciembre, el taller aprobado volvió a mostrar «Preparación de las sesiones», el título de la actividad, «Ver preparación y documentos» y un enlace a esa misma sesión. [Talleres híbridos](https://soflia.ai/soflia/instructor/hybrid) · [Sesión en Academy](https://soflia.ai/soflia/instructor/in-live/61eac917-2a6c-43ac-bf3b-cb7579df76de).

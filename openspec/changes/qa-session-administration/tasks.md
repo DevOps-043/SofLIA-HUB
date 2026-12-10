@@ -40,3 +40,11 @@
 - [x] 6.4 Cubrir SQL, API y UI con datos sintéticos, permisos, concurrencia y respuestas perdidas.
 - [x] 6.5 Ejecutar verificaciones locales y revisión adversarial; registrar evidencia, baseline y límites.
 - [x] 6.6 Actualizar documentación canónica, plan y matriz con casos cubiertos y pendientes, sin despliegue.
+
+## 7. Integración y despliegue autorizados después de las fases locales
+
+- [x] 7.1 Conciliar main de Hub y Academy preservando capacidades y verificar regresiones.
+- [x] 7.2 Aplicar las cuatro migraciones de Academy y la de Architect en las instancias correctas; comprobar registro y permisos.
+- [x] 7.3 Publicar Academy y Architect, verificar el commit publicado en Netlify y dejar Hub en main sin instalador.
+- [x] 7.4 Actualizar matriz y evidencia operativa sin cerrar los casos reales pendientes.
+- [ ] 7.5 Configurar el webhook auténtico de la app Zoom Video SDK; falta el secreto de suscripción en Functions.

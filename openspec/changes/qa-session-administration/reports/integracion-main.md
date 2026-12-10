@@ -26,3 +26,8 @@ no dispare el workflow de empaquetado/publicación. No equivale a publicar una
 versión de escritorio. Reversión: revertir el merge conservando ambos padres;
 no borrar auditoría ni reservas. La revisión independiente y el piloto audiovisual
 real siguen pendientes; OpenSpec permanece abierto.
+
+Academy y Architect se publicaron después con autorización explícita y cinco
+migraciones aplicadas. Netlify confirmó los commits de código esperados; el
+[registro operativo](../../../../docs/reports/qa-taller-ia-educacion/despliegue-2026-12-10.md)
+conserva IDs de deploy, verificación y la configuración externa pendiente.
