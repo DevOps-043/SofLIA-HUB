@@ -47,4 +47,4 @@
 - [x] 7.2 Aplicar las cuatro migraciones de Academy y la de Architect en las instancias correctas; comprobar registro y permisos.
 - [x] 7.3 Publicar Academy y Architect, verificar el commit publicado en Netlify y dejar Hub en main sin instalador.
 - [x] 7.4 Actualizar matriz y evidencia operativa sin cerrar los casos reales pendientes.
-- [ ] 7.5 Configurar el webhook auténtico de la app Zoom Video SDK; falta el secreto de suscripción en Functions.
+- [x] 7.5 Configurar el webhook de Zoom Video SDK en Functions y verificar en producción los estados En vivo y Finalizada al iniciar y salir de Hub. [Evidencia](../../../docs/reports/qa-taller-ia-educacion/despliegue-2026-12-10.md#prueba-del-webhook-de-zoom-video-sdk-en-producción).
