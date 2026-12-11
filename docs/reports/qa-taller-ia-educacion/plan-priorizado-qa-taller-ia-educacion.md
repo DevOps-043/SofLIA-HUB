@@ -151,3 +151,9 @@ en SofLIA Learning. Integrar fases 5–8 preservando los cambios recientes de ma
 y comprobar la publicación antes del QA operativo. La ejecución SQL se registra
 por confirmación del usuario, sin una nueva ejecución ni comprobación remota.
 [Seguimiento](../../../openspec/changes/qa-session-administration/reports/integracion-fases-5-8.md).
+
+Entrega Academy confirmada: f45588869 en producción, Netlify ready/publicado
+a las 16:49:43 CDMX del 11 dic. Hub se integra sin instalador; su gate global
+con Python 3.12 llegó a cobertura y falló por tres timeouts (las tres suites
+repetidas con un worker aprobaron 73/73). No se declaran aprobadas las métricas
+de cobertura. Continúan distribución de Hub, QA operativo y revisión independiente.

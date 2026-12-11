@@ -84,5 +84,5 @@
 
 - [x] 12.1 Registrar migración aplicada según confirmación del usuario en SofLIA Learning.
 - [x] 12.2 Conciliar main remoto conservando evidencia y corrección de webhook, revisar diff del conjunto.
-- [ ] 12.3 Verificar regresiones ampliadas y gate con Python 3.12 disponible.
-- [ ] 12.4 Integrar y comprobar despliegue de Academy; registrar entrega de Hub y pendientes del piloto.
+- [ ] 12.3 Completar gate global: Python 3.12, tipos/lint y regresiones QA aprobados; pendientes tres timeouts globales y métricas de cobertura.
+- [x] 12.4 Integrar y comprobar despliegue de Academy; registrar entrega de Hub y pendientes del piloto.

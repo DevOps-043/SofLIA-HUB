@@ -41,3 +41,53 @@ inicial de no crear commits/push sin autorización explícita. No se ejecutó es
 comando. Se presentó al usuario una autorización concreta para commits, push,
 integración de main y despliegue Academy, manteniendo Hub sin instalador.
 Sin respuesta no se ejecutará ninguna de esas operaciones.
+
+## Autorización y conciliación
+
+El usuario autorizó expresamente commits, push, integración en main y despliegue
+de Academy; Hub sin instalador. Se acotó el staging a las rutas revisadas tras
+un rechazo preventivo de git add --all; no se incluyó trabajo de los originales.
+
+Academy: commit 87cbb3ab6, conciliación ab1812750 y entrega f45588869dd35f534cb4c599a099890ee44888af.
+Push de rama QA y avance normal de main confirmados. Netlify inició despliegue
+production/main 6b1c7d1c1890430396b78175 para ese commit; estado inicial building.
+No se declara publicado todavía. La URL del repositorio redirige a SofLIA-Academy.
+Tras conciliar main: 45/45 pruebas en cuatro archivos (lifecycle, privacidad,
+preparación y fronteras).
+
+Hub: commit 9bfdca16, conciliación f9a8e808. Único conflicto en tasks.md: se
+conservó evidencia de webhook ya incorporada por otro trabajo y las fases 5–8.
+Regresión focalizada posterior: 91/91 en diez archivos. Sin publicación de
+instalador. La compuerta global ya pasó Python 3.12 (33 casos), tipos y lint;
+la suite completa con cobertura está ejecutándose y registró timeouts ajenos
+al área modificada. No se declara aprobada.
+
+## Publicación Academy comprobada
+
+Netlify 6b1c7d1c1890430396b78175 quedó ready y publicado el 11 dic 2026
+a las 16:49:43 CDMX para f45588869dd35f534cb4c599a099890ee44888af.
+Se verificó published_deploy del sitio fab9aaa1-0c4d-4924-bff6-bb91aa1b4cb7
+y main remoto con el mismo hash. Login /auth: HTTP 200. POST sin identidad
+a /api/auth/live/studio y /catalog: HTTP 401, Cache-Control no-store.
+Son smoke checks sin cuenta: no acreditan matrícula, estudio, contenido ni vídeo
+real autenticado. No se alteraron datos ni Zoom.
+
+## Resultado de compuerta Hub
+
+verify:pr con Python 3.12.10 aprobó las etapas previas, 71 tooling, 33 Python,
+tipos y lint incremental. La suite global con cobertura ejecutó 8009 pruebas:
+8001 aprobaron, 5 omitidas y 3 fallaron por timeout de 15000 ms. Archivos:
+background-teams.test.ts (generación de documento con marca),
+bootstrap-environment-order.test.ts y desktop-agent-service.test.ts.
+685 archivos aprobaron, tres fallaron y dos quedaron omitidos (690 ejecutados).
+No se generó resumen final de cobertura ni se aprobaron sus umbrales.
+Estos archivos no tienen cambios en el diff contra main; eso no demuestra
+por sí solo que el fallo sea preexistente. Se repiten focalizadamente con
+un worker sin ampliar timeout ni modificar aserciones. No declarar gate aprobado.
+
+Repetición focalizada de las tres suites: **73/73 aprobadas**, un worker,
+mismos timeouts/aserciones y sin cobertura. Esto acota sensibilidad a la pasada
+global, pero no aprueba el gate ni sus métricas y no demuestra causalidad previa.
+Hub se integra con esta limitación registrada y **sin instalador**; la validación
+global y la revisión independiente permanecen abiertas antes de distribuir.
+La publicación de Academy no acredita el piloto autenticado.

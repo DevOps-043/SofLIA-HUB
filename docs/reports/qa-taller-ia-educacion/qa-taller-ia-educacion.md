@@ -295,3 +295,17 @@ preparación nueva, migración pendiente y webhook. No hubo operaciones de produ
 [Seguimiento de integración](../../../openspec/changes/qa-session-administration/reports/integracion-fases-5-8.md).
 Los resultados anteriores conservan su fecha. El fetch actual identificó evidencia
 nueva del webhook en main, procedente de otra sala QA; no sustituye el piloto del taller.
+
+### Entrega de Academy · fases 5–8 · 11 dic 2026
+
+| Plataforma | Operación | Resultado observado | Hora CDMX |
+|---|---|---|---|
+| SofLIA Learning · migración | 20261211120000_hybrid_preparation_receipt.sql | Aplicada según confirmación del usuario; no reejecutada ni verificada remotamente por el agente. | Hora de aplicación no informada |
+| Academy · main/Netlify | Integración de fases 5–8 preservando receptor de Zoom de main | Publicado f45588869; deploy 6b1c7d1c1890430396b78175 ready, publicado y activo en soflia.ai. | 11 dic · 16:49:43 |
+| Academy · smoke público | Login y rutas protegidas sin cuenta | /auth 200; estudio y agenda sin identidad 401/no-store. No acredita piloto autenticado. | 11 dic · continuación de entrega |
+| Hub · validación local | Python disponible y suite global | Pasaron 33 Python, tipos y lint; global 8001 aprobadas/3 timeouts/5 omitidas. Gate y cobertura sin aprobar. 91 pruebas focalizadas QA aprobadas tras conciliar main. | 11 dic · continuación de entrega |
+
+[Commits, límites y resultados](../../../openspec/changes/qa-session-administration/reports/integracion-fases-5-8.md).
+La evidencia de webhook incorporada desde main corresponde a otra sala QA; no
+sustituye la prueba de este taller. Continúan instalación de Hub, participantes/
+tenants reales, nueva plantilla y programación, publicación Architect y medios reales.

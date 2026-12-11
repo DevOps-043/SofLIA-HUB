@@ -40,3 +40,7 @@ Una falla de despliegue no se resuelve retirando validaciones ni debilitando RLS
 
 Esta propuesta no es un PR publicado ni acredita un despliegue. La autorización
 explícita de commits/push/integración se pidió tras rechazo de la revisión automática.
+
+Autorización explícita recibida después de preparar esta propuesta: commits,
+push, main y despliegue Academy; Hub sin instalador. Resultados actuales en
+[integración](integracion-fases-5-8.md).
