@@ -47,7 +47,7 @@
 - [x] 7.2 Aplicar las cuatro migraciones de Academy y la de Architect en las instancias correctas; comprobar registro y permisos.
 - [x] 7.3 Publicar Academy y Architect, verificar el commit publicado en Netlify y dejar Hub en main sin instalador.
 - [x] 7.4 Actualizar matriz y evidencia operativa sin cerrar los casos reales pendientes.
-- [ ] 7.5 Configurar el webhook auténtico de la app Zoom Video SDK; falta el secreto de suscripción en Functions.
+- [x] 7.5 Configurar el webhook de Zoom Video SDK en Functions y verificar en producción los estados En vivo y Finalizada al iniciar y salir de Hub. [Evidencia](../../../docs/reports/qa-taller-ia-educacion/despliegue-2026-12-10.md#prueba-del-webhook-de-zoom-video-sdk-en-producción).
 
 ## 8. Fase 5 · P1 de apertura y autenticación
 
@@ -83,6 +83,6 @@
 ## 12. Integración de fases 5–8
 
 - [x] 12.1 Registrar migración aplicada según confirmación del usuario en SofLIA Learning.
-- [ ] 12.2 Conciliar main remoto conservando evidencia y corrección de webhook, revisar diff del conjunto.
+- [x] 12.2 Conciliar main remoto conservando evidencia y corrección de webhook, revisar diff del conjunto.
 - [ ] 12.3 Verificar regresiones ampliadas y gate con Python 3.12 disponible.
 - [ ] 12.4 Integrar y comprobar despliegue de Academy; registrar entrega de Hub y pendientes del piloto.

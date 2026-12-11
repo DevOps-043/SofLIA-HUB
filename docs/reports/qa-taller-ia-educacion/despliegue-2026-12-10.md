@@ -35,16 +35,27 @@ y en la integración; no se declara comprobación global aprobada.
 Architect repitió y aprobó verify:pr completo. Su migración reemplazó funciones
 sin modificar materiales históricos; al comprobarla no había lecciones generando.
 
+## Prueba del webhook de Zoom Video SDK en producción
+
+El 10 de diciembre de 2026 se abrió desde Soflia Hub la sesión «QA webhook
+corregido · 23:11» en un curso de QA sin alumnos. El registro de producción
+conservó las dos marcas de tiempo de Zoom para la misma sesión, en hora de
+Ciudad de México (UTC−06:00).
+
+| Evento | Hora CDMX | Resultado en Academy |
+|---|---:|---|
+| `session.started` | 23:09:31 | La sesión pasó a **En vivo**. |
+| `session.ended` | 23:10:17 | Tras usar **Salir del aula** en Hub, Academy mostró **Finalizada** y la base registró el estado `ended`. |
+
+La corrección permite identificar el aula por su nombre exacto y su cuenta
+autorizada cuando un evento firmado omite `session_key`. El secreto del webhook
+quedó configurado en Functions de producción y la suscripción de Zoom incluye
+los eventos de inicio y fin. [Ficha de la sesión en Academy](https://soflia.ai/soflia/instructor/in-live/738a3e02-6f32-44bd-a0b7-538d29a850ad) · [PR 31 de Academy](https://github.com/DevOps-043/SofLIA-Academy/pull/31).
+
 ## Pendientes que conserva la matriz
 
-- Falta `ZOOM_VIDEO_WEBHOOK_SECRET_TOKEN` en los metadatos de producción de
-  Netlify. El P0 de confirmación audiovisual requiere registrar la suscripción
-  session.started/session.ended de la app Video SDK hacia
-  `https://soflia.ai/api/internal/jobs/zoom-video` y guardar su secreto en Functions.
-  Sin ello el endpoint devuelve 503; no se simula live ni se usa una clave de Meetings.
-- El piloto autenticado del nuevo instructor, la confirmación audiovisual real,
-  la preparación visible, la privacidad y el aislamiento con cuentas QA siguen
-  pendientes. Un build ready no acredita esos casos.
+- Siguen pendientes el piloto autenticado con el nuevo instructor, la preparación
+  visible, la privacidad y el aislamiento con cuentas QA.
 - La revisión adversarial independiente y los demás P1 del plan continúan abiertos.
 
 Recuperación: conservar auditoría y reservas. Antes de volver a un programador
