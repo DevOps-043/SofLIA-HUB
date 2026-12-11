@@ -1,6 +1,6 @@
 # Integración de fases 5–8
 
-Estado: preparación de entrega, 11 dic 2026, CDMX.
+Estado: Academy publicada y Hub integrado sin instalador, 11 dic 2026, CDMX. Los apartados previos registran el avance cronológico; el cierre de entrega figura al final.
 
 El usuario autorizó continuar la entrega y confirmó que ejecutó
 `20261211120000_hybrid_preparation_receipt.sql` en **SofLIA Learning**.
@@ -91,3 +91,16 @@ global, pero no aprueba el gate ni sus métricas y no demuestra causalidad previ
 Hub se integra con esta limitación registrada y **sin instalador**; la validación
 global y la revisión independiente permanecen abiertas antes de distribuir.
 La publicación de Academy no acredita el piloto autenticado.
+
+## Cierre de integración confirmado
+
+Push de Hub confirmado por Git: main avanzó de 1aee93f8 a
+519c7cdc66655e6132b97c96c0384f0bc17bfe24. La consulta de referencias remotas
+confirmó ese mismo hash en main y codex/qa-academy-hub-opening. No se publicó
+instalador. Academy permanece publicada en f45588869; ambos worktrees estaban
+limpios al comprobar la entrega, antes de añadir esta constancia documental.
+
+Permanecen pendientes el gate global/cobertura de Hub, revisión independiente
+y QA operativo con instalación y cuentas reales, nueva plantilla aprobada,
+programación única/preparación automática y reproducción real de medios.
+La evidencia externa del webhook continúa separada del piloto de este taller.

@@ -309,3 +309,12 @@ nueva del webhook en main, procedente de otra sala QA; no sustituye el piloto de
 La evidencia de webhook incorporada desde main corresponde a otra sala QA; no
 sustituye la prueba de este taller. Continúan instalación de Hub, participantes/
 tenants reales, nueva plantilla y programación, publicación Architect y medios reales.
+
+### Confirmación final de integración de Hub · 11 dic 2026
+
+| Plataforma | Operación | Evidencia | Límite |
+|---|---|---|---|
+| Hub | Push de rama QA e integración en main | Ambas referencias remotas confirmadas en 519c7cdc66655e6132b97c96c0384f0bc17bfe24; trabajo de main preservado. | Sin instalador. Gate global/cobertura y piloto operativo siguen pendientes. |
+
+Academy continúa publicada en f45588869. Esta constancia cierra la entrega del
+código autorizado, sin cerrar el QA operativo descrito en las filas anteriores.
