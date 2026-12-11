@@ -60,3 +60,97 @@ y el aula por el evento auténtico; no se implementa reapertura de estados termi
 - DEC-QA-015: migración aditiva SOFIA en el repositorio propietario Academy. RLS sin políticas de cliente, tabla solo lectura para servicio y mutación mediante RPC; grants explícitos y transacción de DDL. Sin backfill: vínculos existentes se consultan antes de insertar reservas. Rollback de aplicación conserva reservas/vínculos; no borrar para reintentar estados inciertos. Aplicación y despliegue solo con autorización separada.
 
 Alternativas: enlazar genéricamente a Talleres híbridos no resuelve qué revisión/sesión corresponde; impedir duplicados solo al finalizar deja efectos remotos concurrentes; crear otra sesión para reprogramar rompe el ID y su preparación. Se reutiliza el flujo existente y se añade únicamente la coordinación anterior al efecto.
+
+## Fase 5 · apertura y autenticación Academy → Hub
+
+Causa confirmada: Academy emite `soflia://learning-session`, reconocido por el
+parser de la aplicación. El navegador integrado aplica su regla HTTP(S) antes
+de derivar ese destino y presenta «El protocolo no está permitido». La referencia
+ya sobrevive al login en el hook, pero la pantalla no explica qué retomará y el
+descarte local no retira la copia pendiente de main.
+
+- DEC-QA-016: reconocer únicamente el comando de aula estricto desde el origen
+  configurado de Academy, sin credenciales incrustadas, desde el marco principal
+  vigente. La navegación se cancela en Chromium y emite una referencia interna al
+  mismo router usado por el protocolo del SO. No usar shell.openExternal para
+  volver a abrir Hub ni ampliar la política general de navegación. Redirecciones,
+  subframes y otros comandos/esquemas permanecen bloqueados. Aperturas de ventana
+  requieren además referrer nativo del origen confiable; no heredar about:blank.
+- DEC-QA-017: impedir derivación durante cambio/cierre de perfil, control del
+  agente y bloqueo local/empresarial del origen. No enviar URL ni credenciales por
+  el evento. Recibir una referencia no autentica, autoriza ni conecta medios.
+- DEC-QA-018: conservar la referencia durante login manual o SSO, manteniendo
+  state/PKCE actuales y autorización de cada snapshot en Academy. La pantalla de
+  acceso informa organización y continuidad, sin revelar datos privados del aula.
+  Descartar retira solo la referencia coincidente en main, sin borrar una nueva
+  solicitud distinta recibida mientras se resuelve el IPC.
+- DEC-QA-019: Academy conserva un enlace nativo explícito y una guía accesible
+  para abrir Hub, entrar con la misma cuenta y buscar la sesión en su agenda.
+  No inferir éxito mediante un temporizador ni añadir credenciales a la URL.
+
+Pruebas: reproducción del bloqueo antes del arreglo; navegación/ventana válidas,
+origen/subframe/redirect/destino inválidos, revocación de perfil, login demorado,
+cancelación, StrictMode, solicitud nueva frente a lectura tardía y permisos
+denegados del aula. Datos y transportes sintéticos; no cuentas, Zoom ni producción.
+
+## Fase 6 · preparación automática de una sesión nueva
+
+La creación automática ya arma el manifiesto y finaliza sesión, assets y estudio
+en una transacción. El finalizador solo comprueba revisión/identidad, permitiendo
+un estado sin preparación. Falta un acuse visible y persistido; no se atribuye
+un fallo de copia de producción sin observarlo.
+
+- DEC-QA-020: un trigger de inserción del estudio de una plantilla híbrida valida
+  preparación, escenas, materiales, quizzes y prácticas contra el paquete aprobado
+  y sus rutas privadas. Un desacuerdo revierte sesión, credenciales, vínculo y
+  acuse. Los reintentos usan la reserva existente; no reimportan ni sobrescriben.
+- DEC-QA-021: guardar fecha del primer depósito y revisiones de publicación y
+  preparación en el vínculo, dentro de la misma transacción. Sin backfill de
+  horas históricas ni cambios de estado posteriores. Migración reentrante de SOFIA
+  en Academy, compatible con el escritor existente; no ejecutarla remotamente.
+- DEC-QA-022: Academy y Hub muestran un resumen autorizado, no contenido privado
+  ni credenciales. Distinguir disponible, ausente, modificada e imposible de
+  comprobar. Datos históricos sin acuse no reciben una hora inventada. La lectura
+  no escribe. Participantes no reciben el acuse ni notas/preparación privada.
+- DEC-QA-023: snapshot ampliado solo con cabecera nueva de acuse; preservar la
+  forma estricta para Hub antiguo. Hub antiguo conserva el plan existente; Hub
+  nuevo con Academy anterior no afirma un acuse que no recibió.
+
+Verificación: cadena local de programación a persistencia SQL sintética y lectura
+autorizada del aula, assets fallidos, estado incompleto, respuesta perdida,
+unicidad, modificación posterior y roles/tenant. No proveedor real ni sesiones QA
+de producción. La migración debe preceder al código en un despliegue futuro.
+
+## Fase 7 · privacidad y aislamiento
+
+Comprobar rutas reales con Auth simulado y PostgreSQL efímero: instructor, participante asignado, no asignado y organización ajena. Proyección del dominio antes de firmar assets y negociación posterior; ningún permiso procede de cabeceras o controles ocultos. Los documentos ya distinguen secciones y publicación explícita. Material añadido al grupo es público; una subida staged no lo es. Verificar quizzes inactivos y respuestas tardías en Hub, y cambios durante firma/lectura. Mantener pendientes los perfiles QA reales, instalación, nueva plantilla, webhook y P2. No migración remota ni despliegue.
+
+
+DEC-QA-024: el snapshot de participante incluye solo el quiz activo sin clave.
+Los tipos exclusivos del instructor son rechazados como documentos publicados
+en el contrato. Los documentos requieren publicación expresa de secciones públicas;
+añadir archivos al material del grupo ya los publica, mientras que staged no se
+proyecta. Preparación, hash y acuse permanecen privados.
+
+DEC-QA-025: tras firmar URLs se reconstruye autorización y se releen revisión y
+bloqueo del estado. Un cambio de publicación produce 409 para recuperar la vista;
+acceso revocado produce 403. Academy revalida al terminar la consulta del acuse.
+Hub ordena respuestas independientemente de la revisión, borra snapshot/caché
+tras denegación y vincula el render a organización/aula. Un cambio de rol se aplica
+aunque comparta revisión; la clave existente de actor/rol desmonta medios y grants.
+
+Límite: URLs previamente autorizadas duran hasta 900 s. Retirar contenido impide
+emitirlo en siguientes snapshots, pero no revoca descargas ni URLs vigentes. No se
+promete revocación instantánea sin lectura/invalidación; cada operación revalida.
+
+## Fase 8 · recuperación de lecturas y medios
+
+DEC-QA-026: mostrar el origen del título antes de programar, manteniendo el contrato
+que utiliza el título aprobado y solo pide un título de aula para plantillas largas.
+No inferir qué valor recibió la sesión histórica ni modificarla.
+DEC-QA-027: el reintento de lista/detalle solo revalida su GET. Sin reintentos
+automáticos nuevos de mutaciones. Mensajes de red/JSON ilegible son comprensibles;
+se conservan errores de dominio del servidor. SWR mantiene sus claves por tenant/revisión.
+DEC-QA-028: proveedor e identificador forman la identidad de la fuente de vídeo.
+La verificación usa MP4 generado localmente y embebidos simulados; no acredita
+acceso a Storage o disponibilidad de YouTube/Vimeo reales.

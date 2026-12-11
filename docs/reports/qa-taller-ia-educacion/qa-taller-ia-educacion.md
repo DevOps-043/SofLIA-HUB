@@ -227,3 +227,71 @@ hubo despliegue, SQL remoto, generación pagada ni publicación en esta fase.
 La revisión 1 y su sesión histórica no se recrearon ni se modificaron en producción.
 La entrega/plantilla nueva real, su programación y la preparación en Hub siguen
 pendientes. No hubo despliegue, SQL remoto, invitaciones ni llamadas reales al proveedor.
+
+### Seguimiento de resolución · fase 5 local · 11 dic 2026
+
+| Plataforma | Rol · organización | Caso | Resultado de resolución | Hora CDMX |
+|---|---|---|---|---|
+| Academy → Hub · navegador integrado local | Instructor/alumno · qa-local y sitios sintéticos | «El protocolo no está permitido» al pulsar Abrir Soflia Hub. | **Corregido y verificado localmente.** El origen Academy configurado deriva la referencia estricta al router nativo y cancela Chromium. No crea pestaña ni conecta medios. Se conservan rechazos de otros orígenes, subframes, redirecciones, políticas bloqueadas y otros comandos. Electron 44.9.3 confirma el contrato nativo. | 11 dic · verificación local. |
+| Hub · login y estado pendiente local | Cuenta sin login y cuentas sintéticas | Aula solicitada antes de autenticar; solicitudes duplicadas/tardías y descarte. | Organización visible y referencia conservada al autenticar; SSO existente mantiene PKCE/state. Descarte IPC restringido al renderer principal y al destino coincidente; fallo recuperable y petición posterior preservada. Suites de SSO y acceso académico aprobadas con transporte simulado. | 11 dic · verificación local. |
+| Academy y Hub · UI local | Instructor/alumno · datos sintéticos | Recuperación desde navegador externo y continuidad de identidad. | Ayuda en ficha/tarjetas es/en/pt, navegación a Sesiones y orientación para revisar cuenta/asignación. Capturas de componentes reales en escritorio/móvil, sin desbordamiento y descarte por teclado. **Pendiente** Chrome/Windows con esquema registrado, instalación actualizada, login y misma aula/cuenta QA reales. | 11 dic · verificación local. |
+
+[Casos QA-F5-01 a QA-F5-08, evidencia y límites](fase-5-apertura-autenticacion.md).
+Este P1 está implementado localmente; no se reemplaza la observación histórica
+del protocolo bloqueado ni se acredita el recorrido operativo. No hubo despliegue,
+push, instalador publicado, SQL remoto ni intervención en Zoom. El webhook sigue
+pendiente con el compañero informado. Preparación nueva, privacidad/Empresa Demo,
+participante QA y los P2 continúan pendientes.
+
+### Seguimiento de resolución · fase 6 local · 11 dic 2026
+
+| Plataforma | Rol · organización | Caso | Resultado de resolución | Hora CDMX |
+|---|---|---|---|---|
+| Academy · programación/SQL local | Instructor habilitado · organizaciones sintéticas | Preparación automática para una sesión nueva de plantilla aprobada. | **Reforzada y verificada localmente.** La creación valida estado completo y assets contra la plantilla y guarda acuse en la misma transacción. La prueba roja confirmó aceptación anterior de preparación ausente. Copia fallida o contenido alterado no dejan sesión/credenciales/vínculo parciales. Reintentos conservan el ID y no vuelven a importar. | 11 dic · verificación local. |
+| Academy y Hub · contratos/UI locales | Instructor y participante · datos sintéticos | Acuse de carga y contenido disponible en el aula exacta. | Estado visible y fecha/revisiones coincidentes, sin fecha histórica inventada. Ausencia, modificación y fallo de consulta diferenciados; actualización sin escritura. Preparación privada y acuse excluidos para participante y rechazados por Hub si se filtran. Campo de snapshot negociado para clientes anteriores. | 11 dic · verificación local. |
+| Academy → Hub · operativo | Cuentas QA por verificar · SofLIA y Empresa Demo | Nueva plantilla real, programación única y carga automática sin envío manual. | **Pendiente.** Falta plantilla nueva aprobada, migración/despliegue autorizados y recorrido con almacenamiento, API, instalación de Hub y cuentas reales. Esta fase no programó ni reimportó la sesión histórica. | — |
+
+[Casos QA-F6-01 a QA-F6-08, evidencia y pendientes](fase-6-preparacion-automatica.md).
+No hubo despliegue, push, SQL remoto, conexión audiovisual ni publicación de
+instalador. La fecha de acuse de las capturas corresponde a datos sintéticos.
+Preparación real nueva, aislamiento/participante QA y los demás pendientes
+operativos conservan su estado hasta obtener evidencia real.
+
+### Seguimiento de resolución · fase 7 local · 11 dic 2026
+
+| Plataforma | Rol · organización | Caso | Resultado local | Hora CDMX |
+|---|---|---|---|---|
+| Academy · HTTP/SQL/snapshot | Instructor/participante · tenant sintético | Privacidad antes/después de compartir y retiro | Un documento público, sin notas, guía, claves, acuse ni entregas ajenas. Corregida inclusión de quizzes inactivos y carreras de bloqueo/retiro/acuse. | 11 dic · local |
+| Academy y Hub · agenda/enlace | Participante/instructor · dos tenants sintéticos | Ausencia de sesiones ajenas y denegación directa | Rutas reales/PGlite verifican asignación y organización; no se confirmó defecto nuevo en ese filtro. Cuenta bloqueada/organización inactiva denegadas. | 11 dic · local |
+| Hub · transporte/hook/UI | Degradación/cambio de cuenta · sintéticos | Payload reservado y respuestas tardías | Contrato rechaza campos incompatibles; denegación/degradación impide restauración tardía. UI con publicación/retiro y móvil. Falta QA/Empresa Demo real. | 11 dic · local |
+
+[Casos QA-F7-01 a QA-F7-08 y límites](fase-7-privacidad-aislamiento.md).
+El P1 queda corregido y cubierto localmente; las filas históricas de producción
+siguen pendientes. Sin despliegue ni SQL remoto. Continúan preparación real nueva,
+instalación/login, perfiles QA separados, webhook y P2. URLs ya autorizadas de
+archivos públicos conservan TTL de hasta 15 minutos.
+
+### Seguimiento de resolución · fase 8 local · 11 dic 2026
+
+| Plataforma | Rol · organización | Caso | Resultado local | Hora CDMX |
+|---|---|---|---|---|
+| Academy · Talleres híbridos | Instructor · tenant sintético | Failed to fetch y recuperación | Mensaje de red/JSON legible y reintento explícito por lista/revisión, solo lecturas y cero mutaciones. Causa remota histórica sin confirmar. | 11 dic · local |
+| Academy · plantilla y programación | Instructor · tenant sintético | Diferencia de título | Explica el origen en plantilla aprobada; contrato conserva título normal y pide uno breve si supera 160. No modifica título histórico. | 11 dic · local |
+| Academy · reproductor | Participante sintético | MP4, YouTube y Vimeo | MP4 sintético reproducido hasta finalizar en Chromium. Embebidos probados con respuestas simuladas y activación por fuente. Reproducción de los videos reales pendiente. | 11 dic · local |
+| Academy · contratos/regresión | Instructor/participante · tenants sintéticos | IDs, preparación y reserva | 52 pruebas/11 archivos aprobadas, incluidos recorrido por IDs, reserva, preparación y privacidad. Sin nueva generación/publicación de Architect. | 11 dic · local |
+
+[QA-F8-01 a QA-F8-06 y evidencia](fase-8-recuperacion-titulo-medios.md).
+El P2 queda atendido localmente en recuperación, claridad de título y cambio de
+fuente. No acredita reproducción de los cuatro videos reales, Vimeo independiente,
+nueva publicación ni QA operativo. Permanecen también cuentas/instalación,
+preparación nueva, migración pendiente y webhook. No hubo operaciones de producción.
+
+### Continuación de entrega · migración confirmada por el usuario
+
+| Plataforma | Actor | Operación | Evidencia y alcance | Fecha |
+|---|---|---|---|---|
+| SofLIA Learning · base de datos | Usuario | Aplicar 20261211120000_hybrid_preparation_receipt.sql | El usuario confirmó «ya corrí la migración». No comprobada remotamente por el agente; no se reejecutó SQL. El código de fases 5–8 sigue pendiente de integración/despliegue. | 11 dic 2026 · hora de aplicación no informada |
+
+[Seguimiento de integración](../../../openspec/changes/qa-session-administration/reports/integracion-fases-5-8.md).
+Los resultados anteriores conservan su fecha. El fetch actual identificó evidencia
+nueva del webhook en main, procedente de otra sala QA; no sustituye el piloto del taller.

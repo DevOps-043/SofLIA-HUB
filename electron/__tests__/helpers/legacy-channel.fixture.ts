@@ -32,8 +32,9 @@ export function legacyChannelFixture() {
   const telegram = { getStatus: vi.fn(async () => ({ success: true, configured: true, enabled: true, polling: true, recent_chats: [], last_error: 'error privado' })), updateConfig: vi.fn(async () => ({ success: true })), testConnection: vi.fn(async () => ({ success: true })), sendMessage: vi.fn(async () => ({ success: true })), listRecentChats: vi.fn(async () => ({ success: true, chats: [] })) };
   const service = new CommunicationHubService({ waService: wa, telegramService: telegram }); service.init();
   const init = vi.fn(), briefing = vi.fn();
-  registerMainServiceIpcHandlers({ services: { waService: wa as unknown as WhatsAppService, communicationHubService: service, dailyBriefingService: { updateConfig: briefing } }, state: { win: hub.window, orbWin: orb.window } as unknown as MainRuntimeState, initWhatsAppAgent: init });
+  const state = { win: hub.window, orbWin: orb.window } as unknown as MainRuntimeState;
+  registerMainServiceIpcHandlers({ services: { waService: wa as unknown as WhatsAppService, communicationHubService: service, dailyBriefingService: { updateConfig: briefing } }, state, initWhatsAppAgent: init });
   registerTelegramHandlers(telegram as unknown as TelegramService, service, () => [hub.window, orb.window]); registerCommunicationHubHandlers(service, () => [hub.window, orb.window]);
   const call = (channel: string, ...args: unknown[]) => legacyHarness._getHandler(channel)(hub.event, ...args);
-  return { hub, orb, wa, telegram, status, service, init, briefing, call, send: () => (hub.sender as unknown as { send: ReturnType<typeof vi.fn> }).send };
+  return { hub, orb, state, wa, telegram, status, service, init, briefing, call, send: () => (hub.sender as unknown as { send: ReturnType<typeof vi.fn> }).send };
 }

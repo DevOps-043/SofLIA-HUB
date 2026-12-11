@@ -13,6 +13,13 @@ organización revocadas impiden los efectos y respuestas posteriores.
 <!-- evidence: electron/preload/safe-ipc.ts -->
 <!-- evidence: electron/main/service-ipc.ts -->
 
+El canal `learning-live:dismiss-pending` retira únicamente la referencia de aula
+coincidente en main. Requiere el documento principal actual de Hub, verificado
+por `rendererSource`; no admite Orbe, subframes ni navegación externa. Puede
+usarse antes del login porque no consulta contenidos ni concede acceso al aula.
+Handler valida organización/ID, preload lo declara en allowlist y renderer usa
+el wrapper tipado con confirmación/error. [Apertura y límites](learning-live-workspace.md#apertura-desde-academy-qa-fase-5--local-2026-12-11).
+
 ## Contratos de automatización
 
 OpenAI Responses cruza `ai:openai-open/start/pull/cancel`: servicio/handler main,
@@ -343,7 +350,7 @@ aprobación fabricada del renderer. El servicio comprueba capacidad, política,
 perfil y control humano; el borrado pregunta en main. Responde con biblioteca
 versionada, cancelación o error saneado. No existe IPC de ejecución de atajos.
 
-La allowlist actual contiene 550 canales derivados de cinco arrays (85, 52, 63, 162 y 188). El numero es verificable en `electron/preload/channel-group-*.ts`; si cambia,
+La allowlist actual contiene 551 canales derivados de cinco arrays (86, 52, 63, 162 y 188). El numero es verificable en `electron/preload/channel-group-*.ts`; si cambia,
 el catalogo y su validador deben actualizarse juntos.
 
 | Namespace | Canales | Proposito |
@@ -363,7 +370,7 @@ el catalogo y su validador deben actualizarse juntos.
 | `skill-workspace` | 14 | espacio de trabajo de Skills: crear, estado, leer, escribir, editar, borrar, guardar y descargar imagenes, abrir carpeta, progreso y URL de vista previa |
 | `presentation`, `presentation-view` | 5 | vista a pantalla completa, exportacion a HTML autocontenido y preparacion de la identidad de marca |
 | `project-hub` | 65 | proyectos, tareas, ciclos, recursos y seguimiento |
-| otros | 72 | voice, updater, automation, drive, pytools, telegram, gchat, app, auth, background-host, root, AI y learning-live |
+| otros | 131 | resto de namespaces, incluidos voice, updater, automation, drive, pytools, telegram, gchat, app, auth, background-host, root, AI y learning-live; subtotal derivado de la allowlist |
 
 ### Recorrido obligatorio
 

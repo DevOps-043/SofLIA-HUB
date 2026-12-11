@@ -15,12 +15,19 @@ interface LearningLiveApi {
   workspace: (reference: LearningLiveSessionReference, operation: WorkspaceOperation) => Promise<LearningWorkspaceResult>;
   open: (reference: LearningLiveSessionReference) => Promise<LearningLiveOpenResult>;
   getPending: () => Promise<LearningLiveSessionReference | null>;
+  dismissPending?: (reference: LearningLiveSessionReference) => Promise<{ success: boolean; error?: string }>;
   onRequested: (callback: (reference: LearningLiveSessionReference) => void) => () => void;
 }
 
 declare global { interface Window { learningLive?: LearningLiveApi } }
 
 export const learningLiveService = {
+  async dismissPending(reference: LearningLiveSessionReference): Promise<void> {
+    const parsed = parseLearningLiveSession(reference);
+    if (!parsed || !window.learningLive?.dismissPending) throw new Error('Actualiza Soflia Hub para descartar la solicitud pendiente.');
+    const result = await window.learningLive.dismissPending(parsed);
+    if (!result.success) throw new Error('No se pudo descartar la solicitud pendiente.');
+  },
   async catalog(request: LiveCatalogRequest): Promise<LiveCatalogResult> {
     if (!window.learningLive?.catalog) return { success: false, code: 'unavailable', error: 'Actualiza Soflia Hub para consultar tus sesiones.' };
     const result = await window.learningLive.catalog(request);

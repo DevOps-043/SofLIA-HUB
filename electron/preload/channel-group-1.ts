@@ -9,6 +9,7 @@ export const CHANNEL_GROUP_1 = [
   'app:share-link',
   'app:meeting-trigger',
   'learning-live:open',
+  'learning-live:dismiss-pending',
   'app:get-pending-learning-session',
   'app:learning-session',
   // Inicio de sesion federado con SofLIA Learning: apertura del navegador del

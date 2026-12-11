@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "sameReceipt": "Carga confirmada: 11 dic 2026, 14:00 · CDMX",
+  "mobileNoOverflow": true,
+  "keyboardRefresh": true,
+  "participantHidden": true,
+  "imports": 0,
+  "network": "solo loopback; datos sintéticos"
+}

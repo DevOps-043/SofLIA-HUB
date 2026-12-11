@@ -25,6 +25,36 @@ de disponibilidad posterior se administra exclusivamente en Learning.
 
 ## Agenda y acceso a gestión
 
+### Apertura desde Academy (QA fase 5 · local, 2026-12-11)
+
+El navegador integrado deriva únicamente `soflia://learning-session` válido
+desde el documento principal de la pestaña activa y visible del origen Academy
+configurado. Reutiliza el router de protocolo del sistema sin abrir otra pestaña.
+La navegación Chromium se cancela antes de enviar la referencia. Las ventanas
+nuevas requieren además referrer nativo del mismo origen; los subframes, las
+redirecciones, otros comandos y las políticas bloqueadas conservan el rechazo.
+No se deriva mientras un agente controla el navegador, cambia el ámbito o cierra
+la aplicación. La política general del navegador sigue admitiendo solo sus
+protocolos web existentes.
+
+Durante el login se muestra la organización solicitada y se conserva la referencia
+del aula. Duplicados no reinician SSO y una lectura tardía no reemplaza una petición
+nueva. El SSO existente conserva PKCE/state y su ticket de un solo uso. Recibir un
+enlace no concede acceso: el snapshot de Academy decide el rol y los permisos de
+la cuenta autenticada; los medios requieren la acción de conexión habitual.
+
+Descartar usa `learning-live:dismiss-pending`, restringido al documento principal
+actual de Hub, con validación estricta de la referencia. Main solo elimina la
+solicitud coincidente. Renderer conserva la solicitud y explica cómo reintentar
+si no recibe confirmación. La guía accesible de Academy permite volver a la
+agenda nativa cuando el navegador externo no abre Hub. Requiere una compilación
+de escritorio con esta corrección; estar en main no actualiza clientes instalados.
+
+Verificación nativa focalizada: `npm run browser:smoke:native -- --learning-opening-only --electron RUTA_ABSOLUTA`.
+Comprueba eventos Electron y parser real con perfil temporal y servidor loopback;
+no sustituye la pasada del instalador, Chrome ni el canje remoto de SSO.
+Evidencia y límites: [fase 5 del QA](../reports/qa-taller-ia-educacion/fase-5-apertura-autenticacion.md).
+
 La agenda separa Mi agenda de Organización/Clases que imparto e Historial.
 Learning confirma permisos por organización; el rol global de plataforma solo
 identifica la etiqueta y no sustituye la membresía ni concede permisos académicos.
@@ -68,6 +98,26 @@ El instructor puede publicar mensajes, cerrar/abrir chat, habilitar el acceso al
 Los participantes reciben sus entregas y respuestas, sin claves de quiz, respuestas ajenas ni conversaciones de otras salas. Las salas académicas distribuyen identidades realmente conectadas por tamaño o cantidad; se puede visitar su chat y regresar al principal. Video SDK sincroniza las salas académicas mediante user_key firmado, crea destinos audiovisuales y asigna participantes conectados; quienes llegan tarde se incorporan al actualizar la lista del proveedor. Entrar espera confirmación audiovisual antes de cambiar la presencia académica y compensa un fallo. Meeting conserva su gestión de salas en la llamada.
 
 ## Preparación, materiales y reloj
+
+### Preparación automática de plantillas híbridas (QA fase 6 · local)
+
+Academy deposita el estado inicial y los assets de la plantilla aprobada en la
+misma transacción que crea la sesión. Valida el contenido completo y registra
+fecha/revisiones del primer depósito en su vínculo privado. Falta de preparación
+o assets revierte la creación. No se crea otra sesión al reintentar ni se vuelve
+a importar el contenido de una ya vinculada; una corrección posterior se conserva.
+
+Hub solicita el acuse con `X-Soflia-Studio-Preparation-Receipt: 1`. Solo el gestor
+académico recibe `snapshot.preparation_delivery`; una respuesta sin cabecera
+conserva su forma anterior. El resumen distingue disponible, ausente, modificada
+e indisponible. Fecha desconocida histórica se muestra sin inventar acuse. El
+botón Actualizar preparación solo consulta de nuevo. Una preparación ausente no
+se oculta por la falta del panel; se indica revisión sin programar otra reunión.
+El contrato rechaza acuses privados para participantes y acuses disponibles sin
+la preparación correspondiente. No se cambian SDK, IDs ni medios.
+
+Requiere la migración `20261211120000_hybrid_preparation_receipt.sql` en Academy
+antes de un despliegue futuro. Esta fase está verificada localmente y no desplegada.
 
 ### Salas de trabajo por actividad
 
@@ -140,7 +190,7 @@ no acredita un piloto con audio/video real.
 
 El dominio valida escenas, material, prácticas y quizzes. Archivos privados de hasta 25 MB se suben por URL firmada; el servidor comprueba pertenencia de ruta, existencia, tamaño y MIME antes de publicarlos. Lecturas usan el mismo flujo. Crear o importar un quiz JSON no lo publica hasta que el instructor lo indique. Entregas y reloj se guardan en Learning; el reloj se representa a partir de hora de servidor sin escribir cada segundo.
 
-El manifiesto Engine versión 1 incluye curso, revisión y bancos de escenas/materiales/quizzes/prácticas. La importación valida el curso y aplica una preparación completa. Sus rutas de archivos ya deben pertenecer al bucket de esa sesión. Engine permite entregar láminas y prácticas aprobadas a una sesión programada, mediante un endpoint firmado de Learning y comprobación académica del actor. La preparación completa reemplaza el banco anterior; se rechazan excesos y revisiones antiguas sin truncado. Notas, respuestas y guía del facilitador permanecen en Engine. Es un contrato de preparación nuevo, no el manifiesto audiovisual `film.json`.
+El manifiesto Engine versión 1 incluye curso, revisión y bancos de escenas/materiales/quizzes/prácticas. La importación valida el curso y aplica una preparación completa. Sus rutas de archivos ya deben pertenecer al bucket de esa sesión. Engine permite entregar láminas y prácticas aprobadas a una sesión programada, mediante un endpoint firmado de Learning y comprobación académica del actor. La preparación completa reemplaza el banco anterior; se rechazan excesos y revisiones antiguas sin truncado. Las notas y la guía se reservan al instructor; las respuestas correctas no se proyectan al participante. Es un contrato de preparación nuevo, no el manifiesto audiovisual `film.json`.
 
 El banco del instructor contiene escenas locales: láminas, fuentes de pantalla, imágenes y videos. Crear, seleccionar y quitar no envía comandos ni archivos a Learning. El contenido del manifiesto puede servir como preparación inicial; el participante conserva el contenido académico publicado y recibe la pantalla por Zoom. Las URLs firmadas académicas se renuevan a los 10 minutos; las URLs blob locales se liberan al quitar la escena o salir.
 
@@ -286,3 +336,17 @@ Despliegue, configuración y barreras pendientes están en [operación del estud
 Las escenas creadas localmente se guardan en IndexedDB por usuario y sesión, con hasta doce archivos de 25 MB y 100 MB acumulados. No se guardan URLs firmadas ni vínculos de captura. Al volver se recuperan archivos y textos; una pantalla requiere vincularse de nuevo. Las URLs blob se liberan al cerrar. Las escenas académicas recibidas desde Learning se actualizan por revisión y se mantienen separadas de la preparación local. Un error de cuota o almacenamiento se presenta sin anunciar guardado exitoso.
 
 Audio del programa y salas automáticas se ofrecen en Video SDK; Meeting conserva sus controles existentes. La pista de audio se clona al compartir, por lo que detener una emisión no destruye el programa. La mezcla conserva la voz en la llamada; no captura otros sonidos del equipo. El compositor y sus nodos/pistas se liberan al cerrar o cambiar de identidad/sesión.
+
+## Privacidad y respuestas tardías · QA local, 11 dic 2026
+
+El contrato rechaza snapshots de participantes con preparación, acuse, claves,
+quizzes inactivos, respuestas/entregas ajenas o documentos exclusivos del instructor.
+Main y wrapper validan; la autoridad sigue en Academy. Ocultar controles no basta.
+useStudioSession ordena respuestas por solicitud además de revisión: una respuesta
+anterior no restaura permisos tras denegación/degradación. El snapshot está ligado
+a organización/aula; AppContent remonta por cuenta y ConnectedStudio desmonta
+medios por actor/rol. Sin nuevos canales IPC.
+
+[Cobertura sintética y límites](../reports/qa-taller-ia-educacion/fase-7-privacidad-aislamiento.md).
+Faltan cuentas QA reales separadas e instalación de Hub. TTL de URLs ya emitidas:
+900 s; una copia descargada no se revoca. Sin despliegue.

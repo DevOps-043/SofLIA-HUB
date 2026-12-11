@@ -169,6 +169,8 @@ import {
 import type { BrowserAgentCapability, BrowserAgentPolicyPromptRequest, BrowserAgentPolicyMode, BrowserAgentSiteDecision, BrowserEnterprisePolicy, BrowserPrivacyCategory, BrowserPrivacyLevel, BrowserRuntimeDiagnostic, BrowserSessionTab, BrowserTabGroup, BrowserTabGroupColor } from './platform-types';
 import { describeBlockedUrl, isAllowedBrowserUrl, normalizeBrowserTarget, parseBrowserViewport } from './validation';
 import { canCheckBrowserNavigationRemotely, checkBrowserNavigation, checkBrowserNavigationLocal, type BrowserNavigationSafetyVerdict } from './safe-navigation';
+import { academySessionNavigation } from '../learning-session-navigation';
+import { readLearningBaseUrl } from '../learning-sso';
 import { BrowserRequestSafety } from './request-safety';
 import { BrowserSafetyInterstitials } from './safety-interstitial';
 import {
@@ -3287,6 +3289,7 @@ export class IntegratedBrowserService extends EventEmitter {
     contents.setWindowOpenHandler((details) => {
       if (!isCurrentView()) return { action: 'deny' };
       const { url } = details;
+      if (details.referrer?.url && this.routeAcademySession(contents, url, details.referrer.url)) return { action: 'deny' };
       const nativeCall = isGoogleChatDirectCall(contents.getURL(), url);
       if (nativeCall && (!this.enterpriseUrlAllowed(url) || checkBrowserNavigationLocal(url).action === 'block')) {
         this.recordError(new Error('La llamada fue bloqueada por la política de navegación.'));
@@ -3397,6 +3400,8 @@ export class IntegratedBrowserService extends EventEmitter {
       if (!isCurrentView()) return;
       if ((event as typeof event & { isMainFrame?: boolean }).isMainFrame === false) return;
       const url = event.url;
+      if (event.isMainFrame && event.initiator === contents.mainFrame &&
+          this.routeAcademySession(contents, url, contents.getURL(), () => event.preventDefault())) return;
       const safety = this.localNavigationVerdict(url);
       this.setNavigationSafety(tab, url, safety);
       if (isAllowedBrowserUrl(url) && this.enterpriseUrlAllowed(url) && safety.action !== 'block') {
@@ -3406,6 +3411,9 @@ export class IntegratedBrowserService extends EventEmitter {
       event.preventDefault();
       console.warn('[Navegador][Seguridad] Navegacion bloqueada:', describeBlockedUrl(url));
       this.recordError(new Error('La navegacion fue bloqueada por seguridad.'), tabId);
+    });
+    contents.on('will-frame-navigate', (event) => {
+      if (isCurrentView() && !event.isMainFrame && event.url.toLowerCase().startsWith('soflia:')) event.preventDefault();
     });
     contents.on('will-redirect', (event) => {
       if (!isCurrentView()) return;
@@ -3662,6 +3670,20 @@ export class IntegratedBrowserService extends EventEmitter {
     const local = checkBrowserNavigationLocal(target);
     if (local.action === 'block' || this.enterpriseUrlAllowed(target)) return local;
     return { ...local, action: 'block', reason: 'La política de tu organización no permite esta solicitud.' };
+  }
+
+  private routeAcademySession(contents: WebContents, target: string, source: string, cancelNavigation: () => void = () => {}): boolean {
+    if (contents.isDestroyed() || this.scopeChanging || this.shutdownCommitted || this.shutdownFlushing || this.agentControlling) return false;
+    const tab = this.tabs.get(this.activeTabId ?? '');
+    if (!tab || tab.view?.webContents !== contents || tab.appliedVisible === false || tab.navigationSafety?.action === 'block') return false;
+    const current = contents.getURL();
+    if (checkBrowserNavigationLocal(current).action === 'block' || !this.enterpriseUrlAllowed(current)) return false;
+    const reference = academySessionNavigation(target, current, readLearningBaseUrl());
+    if (!reference || !academySessionNavigation(target, source, readLearningBaseUrl()) || !this.listenerCount('learning-session-requested')) return false;
+    cancelNavigation();
+    try { this.emit('learning-session-requested', reference); }
+    catch { this.recordError(new Error('No se pudo abrir el aula. Vuelve a intentarlo desde Academy.')); }
+    return true;
   }
 
   private certificateBlockVerdict(): BrowserNavigationSafetyVerdict {

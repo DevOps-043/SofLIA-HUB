@@ -63,6 +63,7 @@ export async function requestLearningStudio(input: unknown, deps: { baseUrl: str
       'Content-Type': 'application/json',
       'X-Soflia-Studio-Participation': '1',
       'X-Soflia-Studio-Preparation': '1',
+      'X-Soflia-Studio-Preparation-Receipt': '1',
       'X-Soflia-Studio-Documents': '1',
       'X-Soflia-Studio-Lifecycle': '1',
       'X-Soflia-Studio-Rooms': '1',
@@ -90,7 +91,8 @@ export async function requestLearningStudio(input: unknown, deps: { baseUrl: str
     }
     phase = 'respuesta';
     const result = studioResponseSchema.parse(await readLearningResponse(response, 2 * 1024 * 1024));
-    if (result.snapshot?.state.engine_preparation && !result.snapshot.can_manage) throw new Error('Preparación privada incompatible');
+    if ((result.snapshot?.state.engine_preparation || result.snapshot?.preparation_delivery) && !result.snapshot?.can_manage) throw new Error('Preparación privada incompatible');
+    if (result.snapshot?.preparation_delivery?.status === 'ready' && !result.snapshot.state.engine_preparation) throw new Error('Acuse de preparación incompatible');
     if (result.tutor_answer && operation.type !== 'soflia_private') throw new Error('Respuesta de SofLIA incompatible');
     if (result.snapshot && (result.snapshot.session_id !== parsed.data.session_id || result.snapshot.user_id !== identity.userId)) throw new Error('Actor incompatible');
     if(result.recording_snapshot && (result.recording_snapshot.session_id!==parsed.data.session_id || result.recording_snapshot.user_id!==identity.userId))throw new Error('Archivo incompatible');

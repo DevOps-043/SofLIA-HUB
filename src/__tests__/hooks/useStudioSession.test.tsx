@@ -58,3 +58,54 @@ describe('suscripción y recuperación del estudio',()=>{
     studio.mockClear();await act(async()=>invalidate({session_id:'otra',status:'changed'}));expect(studio).not.toHaveBeenCalled();unmount();expect(unwatch).toHaveBeenCalledOnce();
   });
 });
+
+describe('revocación y respuestas tardías',()=>{
+  it.each(['access_denied','not_ready'])('no restaura una respuesta de instructor después de %s',async code=>{
+    snapshot={...snapshot,can_manage:true};
+    const {result}=renderHook(()=>useStudioSession(ref));
+    await waitFor(()=>expect(watch).toHaveBeenCalledOnce());
+    await waitFor(()=>expect(result.current.busy).toBe(false));
+    let finish!:(value:unknown)=>void;
+    studio.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
+    let sending!:Promise<boolean>;
+    act(()=>{sending=result.current.send({type:'moderation',locked:true,reactions:true});});
+    studio.mockResolvedValueOnce({success:false,code,error:'Acceso revocado'});
+    await act(async()=>result.current.refresh());
+    expect(result.current.snapshot).toBeNull();
+    await act(async()=>{finish({success:true,snapshot});await sending;});
+    expect(result.current.snapshot).toBeNull();
+  });
+  it('no restaura permisos de instructor desde una respuesta anterior a la degradación',async()=>{
+    snapshot={...snapshot,can_manage:true};
+    const {result}=renderHook(()=>useStudioSession(ref));
+    await waitFor(()=>expect(watch).toHaveBeenCalledOnce());await waitFor(()=>expect(result.current.busy).toBe(false));
+    const previous=snapshot;let finish!:(value:unknown)=>void;
+    studio.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
+    let sending!:Promise<boolean>;act(()=>{sending=result.current.send({type:'moderation',locked:true,reactions:true});});
+    snapshot={...snapshot,can_manage:false};
+    await act(async()=>result.current.refresh());expect(result.current.snapshot?.can_manage).toBe(false);
+    await act(async()=>{finish({success:true,snapshot:previous});await sending;});
+    expect(result.current.snapshot?.can_manage).toBe(false);
+  });
+});
+
+it('oculta la sesión anterior de inmediato al cambiar la referencia y descarta su respuesta tardía',async()=>{
+  const {result,rerender}=renderHook(({reference})=>useStudioSession(reference),{initialProps:{reference:ref}});
+  await waitFor(()=>expect(watch).toHaveBeenCalledOnce());await waitFor(()=>expect(result.current.busy).toBe(false));
+  let finish!:(value:unknown)=>void;studio.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
+  let reading!:Promise<void>;act(()=>{reading=result.current.refresh();});
+  studio.mockReturnValueOnce(new Promise(()=>{}));
+  rerender({reference:{...ref,session_id:'00000000-0000-4000-8000-000000000032'}});
+  expect(result.current.snapshot).toBeNull();
+  await act(async()=>{finish({success:true,snapshot});await reading;});expect(result.current.snapshot).toBeNull();
+});
+
+it('una denegación observada invalida todas las solicitudes que ya estaban en vuelo',async()=>{
+ snapshot={...snapshot,can_manage:true};
+ const {result}=renderHook(()=>useStudioSession(ref));await waitFor(()=>expect(watch).toHaveBeenCalledOnce());await waitFor(()=>expect(result.current.busy).toBe(false));
+ let finishRead!:(value:unknown)=>void;studio.mockReturnValueOnce(new Promise(resolve=>{finishRead=resolve;}));
+ let reading!:Promise<void>;act(()=>{reading=result.current.refresh();});
+ await act(async()=>result.current.send({type:'moderation',locked:true,reactions:true}));expect(result.current.snapshot?.can_manage).toBe(true);
+ await act(async()=>{finishRead({success:false,code:'access_denied',error:'Revocado'});await reading;});
+ expect(result.current.snapshot).toBeNull();
+});

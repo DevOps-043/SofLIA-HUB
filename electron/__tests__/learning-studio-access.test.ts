@@ -1,13 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 import { requestLearningStudio } from '../learning-studio-access';
 import { emptyStudioState } from '../../src/shared/live-studio-domain';
-import { STUDIO_RECORDING_NOTICE_HEADER, STUDIO_RECORDING_NOTICE_VERSION, studioRequestSchema,studioResponseSchema } from '../../src/shared/live-studio.contract';
+import { STUDIO_RECORDING_NOTICE_HEADER, STUDIO_RECORDING_NOTICE_VERSION, studioRequestSchema,studioResponseSchema, type StudioSnapshot } from '../../src/shared/live-studio.contract';
 
 const user = '00000000-0000-4000-8000-000000000001', session = '00000000-0000-4000-8000-000000000031';
 const input = { organization_slug: 'acme', session_id: session, operation: { type: 'snapshot' } };
 const deps = { baseUrl: 'https://learning.test', getIdentity: async () => ({ userId: user, accessToken: 'privado' }) };
 const snapshot = { user_id: user, session_id: session, title: 'Clase', server_time: '2026-10-12T20:00:00.000Z', can_manage: true, state: emptyStudioState(), asset_urls: {} };
 describe('frontera HTTP del estudio', () => {
+  it('negocia el acuse privado y rechaza filtrarlo a un participante',async()=>{
+    const preparation_delivery={status:'ready',prepared_at:'2026-12-11T20:00:00.000Z',source_revision:1,preparation_revision:7};
+    const state={...snapshot.state,engine_preparation:{minutes:15,blocks:[{id:'inicio',purpose:'Inicio',minutes:15,explanation:'Contexto',activity:'Caso',criteria:['Claridad'],practice_ids:[]}],speaker_notes:[]}};
+    const fetcher=vi.fn().mockImplementationOnce(async()=>new Response(JSON.stringify({snapshot:{...snapshot,state,preparation_delivery}})))
+      .mockImplementationOnce(async()=>new Response(JSON.stringify({snapshot:{...snapshot,can_manage:false,preparation_delivery}})));
+    expect(await requestLearningStudio(input,{...deps,fetcher})).toMatchObject({success:true,snapshot:{preparation_delivery}});
+    expect(fetcher.mock.calls[0][1].headers['X-Soflia-Studio-Preparation-Receipt']).toBe('1');
+    expect(await requestLearningStudio(input,{...deps,fetcher})).toMatchObject({success:false,code:'unavailable'});
+    const inconsistent=vi.fn(async()=>new Response(JSON.stringify({snapshot:{...snapshot,preparation_delivery}})));
+    expect(await requestLearningStudio(input,{...deps,fetcher:inconsistent})).toMatchObject({success:false,code:'unavailable'});
+  });
   it('negocia tutoría sin cambiar el cuerpo del snapshot de clientes anteriores',async()=>{
     const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({snapshot})));
     expect(await requestLearningStudio(input,{...deps,fetcher})).toMatchObject({success:true,snapshot});
@@ -190,4 +201,21 @@ it('negocia el estado académico sin cambiar el cuerpo ni aceptarlo como permiso
   expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('X-Soflia-Studio-Lifecycle')).toBe('1');
   expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual(input);
   expect(await requestLearningStudio({...input,operation:{type:'set_status',status:'live'}},{...deps,fetcher})).toMatchObject({success:false,code:'access_denied'});
+});
+
+describe('privacidad de snapshots en transporte main',()=>{
+  it.each(['correct','unpublished','answer','submission','document'])('rechaza contenido reservado %s aunque el HTTP sea exitoso',async kind=>{
+    const state: StudioSnapshot['state']={...emptyStudioState(),active_quiz_id:session};
+    if(kind==='correct')state.quizzes=[{id:session,question:'Pregunta',options:['A','B'],correct:0}];
+    if(kind==='unpublished')state.quizzes=[{id:user,question:'NO_PUBLICADO',options:['A','B']}];
+    if(kind==='answer')state.answers=[{quiz_id:session,user_id:session,answer:1}];
+    if(kind==='submission')state.submissions=[{practice_id:session,user_id:session,content:'RESERVADO',created_at:snapshot.server_time}];
+    const payload={snapshot:{...snapshot,can_manage:false,state,...(kind==='document'?{published_documents:[{id:'guia',kind:'facilitator_guide',title:'Guía reservada',sections:[{heading:'Respuesta',body:'RESERVADO'}]}]}:{})}};
+    const result=await requestLearningStudio(input,{...deps,fetcher:async()=>new Response(JSON.stringify(payload))});
+    expect(result).toMatchObject({success:false,code:'unavailable'});expect(result).not.toHaveProperty('snapshot');
+  });
+  it('descarta el snapshot si cambia la cuenta mientras llega la respuesta',async()=>{
+    const getIdentity=vi.fn().mockResolvedValueOnce({userId:user,accessToken:'sintetico'}).mockResolvedValueOnce({userId:session,accessToken:'otro_sintetico'});
+    expect(await requestLearningStudio(input,{...deps,getIdentity,fetcher:async()=>new Response(JSON.stringify({snapshot}))})).toMatchObject({success:false,code:'not_ready'});
+  });
 });

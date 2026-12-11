@@ -1,8 +1,9 @@
 // Generado desde Learning. Sincronizar con scripts/quality/sync-learning-studio.mjs.
-import { engineConductionSchema, engineSessionManifestSchema, studioPracticeSchema } from './engine-preparation.contract';
 import { publishedSessionDocumentSchema } from './engine-session-documents.contract';
+import { engineConductionSchema, engineSessionManifestSchema, studioPracticeSchema } from './engine-preparation.contract';
 export { engineSessionManifestSchema } from './engine-preparation.contract';
 import { z } from 'zod';
+import { preparationDeliverySchema } from './preparation-delivery.contract';
 import { recordingOperationSchema,recordingResponseSchema,recordingSnapshotSchema } from './recordings.contract';
 
 const id = z.string().uuid();
@@ -96,6 +97,7 @@ export const studioStateSchema = z.object({
 }).strict();
 export type StudioState = z.infer<typeof studioStateSchema>;
 export const studioSnapshotSchema = z.object({
+  preparation_delivery: preparationDeliverySchema.optional(),
   session_status:z.enum(['scheduled','live','ended','cancelled']).optional(),
   tutor_replies: z.array(studioTutorReplySchema).max(100).optional(),
   rooms_version:z.literal(1).optional(),
@@ -104,7 +106,14 @@ export const studioSnapshotSchema = z.object({
   state: studioStateSchema.omit({ engine_payload_hash: true, published_document_ids: true, quizzes: true }).extend({ quizzes: z.array(quizBase.omit({ correct: true }).extend({ correct: z.number().int().min(0).max(5).optional() })).max(20) }),
   published_documents: z.array(publishedSessionDocumentSchema).max(14).optional(),
   asset_urls: z.record(z.string(), z.string().url().max(4096)),
-}).strict();
+}).strict().superRefine((snapshot, context) => {
+  if (!snapshot.can_manage && (snapshot.state.engine_preparation || snapshot.preparation_delivery ||
+    snapshot.state.quizzes.some(quiz => quiz.correct !== undefined || quiz.id !== snapshot.state.active_quiz_id) ||
+    snapshot.state.answers.some(answer => answer.user_id !== snapshot.user_id) ||
+    snapshot.state.submissions.some(submission => submission.user_id !== snapshot.user_id))) {
+    context.addIssue({ code: 'custom', message: 'El snapshot contiene contenido reservado para otra audiencia.' });
+  }
+});
 export type StudioSnapshot = z.infer<typeof studioSnapshotSchema>;
 const meetingJoinSchema = z.object({ provider: z.literal("zoom-meeting").optional(), meetingNumber: z.string().regex(/^\d{9,11}$/), signature: text(4096), userName: text(160), password: z.string().max(100), zak: z.string().max(8192).optional(), userEmail:z.string().email().max(254).optional(), recording_required:z.literal(true).default(true), recording_recovery_allowed:z.boolean().default(false) }).strict();
 export const videoJoinSchema = z.object({ provider: z.literal("zoom-video"), sessionName: text(200), token: text(4096), userName: text(160), password: z.string().min(1).max(10), recording_required: z.literal(true).default(true) }).strict();

@@ -210,7 +210,7 @@ export function AppContent() {
           {auth.sessionRecovery === 'retrying' ? 'Esperando conexión para recuperar tu sesión…' : 'Comprobando tu sesión…'}
         </p>
       </AuthChrome>
-    ) : <Auth key="auth" />
+    ) : <Auth key="auth" sessionRequest={liveWorkspace.pendingReference} sessionRequestError={liveWorkspace.pendingError} onDismissSessionRequest={liveWorkspace.dismiss} />
   ) : isOrbWindow ? (
     <Suspense fallback={<div role="status">Cargando avatar…</div>}><OrbWindowRoot key="orb-window" /></Suspense>
   ) : (

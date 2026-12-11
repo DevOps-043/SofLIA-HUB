@@ -25,6 +25,7 @@ import { BrowserSyncDeviceIdentity } from '../integrated-browser/sync-device-ide
 import type { BrowserSyncControlContext } from '../integrated-browser/sync-controller';
 import type { BrowserSyncRemote } from '../integrated-browser/sync-remote';
 import * as navigationSafety from '../integrated-browser/safe-navigation';
+vi.mock('../learning-sso', () => ({ readLearningBaseUrl: () => 'https://academy.test' }));
 import * as pageObservation from '../integrated-browser/page-observation';
 import { inspectBrowserSensitivePage } from '../integrated-browser/sensitive-page';
 vi.mock('../integrated-browser/sensitive-page', () => ({ inspectBrowserSensitivePage: vi.fn(async () => null) }));
@@ -291,6 +292,60 @@ async function openSupervisedBrowser(service: IntegratedBrowserService): Promise
 }
 
 describe('IntegratedBrowserService', () => {
+describe('apertura nativa del aula desde Academy', () => {
+  const reference = {organization_slug:'acme',session_id:'00000000-0000-4000-8000-000000000031'};
+  const target = `soflia://learning-session?organization_slug=acme&session_id=${reference.session_id}`;
+  it('deriva el enlace del documento principal sin mostrar el protocolo bloqueado ni abrir otra pestaña', async () => {
+    const service = newService(); service.attachWindow(new BrowserWindow());
+    await service.open('https://academy.test/acme/live');
+    service.setViewport({x:0,y:80,width:800,height:500});
+    const contents = browserViewHarness.instances[0].webContents;
+    const frame = {url:'https://academy.test/acme/live'};
+    Object.assign(contents,{mainFrame:frame}); contents.getURL.mockReturnValue(frame.url);
+    const requested=vi.fn();service.on('learning-session-requested',requested);
+    const preventDefault=vi.fn();
+    contents.emit('will-navigate',{url:target,isMainFrame:true,initiator:frame,preventDefault});
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(requested).toHaveBeenCalledExactlyOnceWith(reference);
+    expect(service.getState().tabs[0].navigationSafety?.action).not.toBe('block');
+    expect(service.getState().tabs).toHaveLength(1);
+    service.detachWindow();
+  });
+  it('deriva una apertura de ventana solo con referrer nativo de Academy',async()=>{
+    const service=newService();service.attachWindow(new BrowserWindow());
+    await service.open('https://academy.test/acme/live');service.setViewport({x:0,y:80,width:800,height:500});
+    const contents=browserViewHarness.instances[0].webContents;
+    contents.getURL.mockReturnValue('https://academy.test/acme/live');
+    const requested=vi.fn();service.on('learning-session-requested',requested);
+    const open=contents.setWindowOpenHandler.mock.calls[0][0];
+    expect(open({url:target,referrer:{url:'https://academy.test/acme/live'}})).toEqual({action:'deny'});
+    expect(requested).toHaveBeenCalledExactlyOnceWith(reference);
+    requested.mockClear();
+    open({url:target,referrer:{url:'https://otra.test'}});open({url:target,referrer:{url:''}});
+    expect(requested).not.toHaveBeenCalled();service.detachWindow();
+  });
+  it.each(['foreign','frame','redirect','unhandled','blocked','hidden'])('conserva el rechazo para %s',async kind=>{
+    const service=newService();service.attachWindow(new BrowserWindow());
+    await service.open('https://academy.test/acme/live');service.setViewport({x:0,y:80,width:800,height:500});
+    const contents=browserViewHarness.instances[0].webContents;
+    const frame={url:'https://academy.test/acme/live'};Object.assign(contents,{mainFrame:frame});contents.getURL.mockReturnValue(frame.url);
+    const requested=vi.fn();if(kind!=='unhandled')service.on('learning-session-requested',requested);
+    if(kind==='foreign')contents.getURL.mockReturnValue('https://otra.test/');
+    if(kind==='blocked')vi.stubEnv('BROWSER_SAFE_BROWSING_BLOCKED_HOSTS','academy.test');
+    if(kind==='hidden')await service.createTab('https://otra.test/',true);
+    const preventDefault=vi.fn();
+    contents.emit(kind==='redirect'?'will-redirect':'will-navigate',{url:target,isMainFrame:true,initiator:kind==='frame'?{url:'https://otra.test'}:frame,preventDefault});
+    expect(preventDefault).toHaveBeenCalled();expect(requested).not.toHaveBeenCalled();service.detachWindow();
+  });
+  it('impide que un subframe navegue al protocolo de la aplicación',async()=>{
+    const service=newService();service.attachWindow(new BrowserWindow());await service.open('https://academy.test/acme/live');
+    const requested=vi.fn();service.on('learning-session-requested',requested);
+    const preventDefault=vi.fn();browserViewHarness.instances[0].webContents.emit('will-frame-navigate',{url:target,isMainFrame:false,preventDefault});
+    expect(preventDefault).toHaveBeenCalledOnce();expect(requested).not.toHaveBeenCalled();service.detachWindow();
+  });
+});
+
+
   it('mantiene la portada en la interfaz y muestra Chromium al navegar fuera', async () => {
     const { service } = await sessionFixture(null); service.attachWindow(new BrowserWindow());
     try {

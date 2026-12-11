@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "network": "solo loopback",
+  "data": "sintéticos",
+  "profiles": "dos contextos Chromium aislados; simulación local de publicación, sin Auth",
+  "beforeHidden": true,
+  "onePublishedDocument": true,
+  "withdrawnHidden": true,
+  "privateSnapshotAbsent": true,
+  "mobileNoOverflow": true
+}

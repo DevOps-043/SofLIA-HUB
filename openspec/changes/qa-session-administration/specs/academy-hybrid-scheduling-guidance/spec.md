@@ -4,6 +4,28 @@ Guiar la programación de cursos híbridos hacia su plantilla aprobada o la sesi
 
 ## ADDED Requirements
 
+### Requirement: Preparación automática confirmada
+El sistema SHALL guardar la preparación completa de la plantilla aprobada en la
+misma transacción de creación del aula, con acuse temporal y revisiones de origen.
+Una preparación ausente o distinta SHALL revertir la creación. Un reintento MUST
+NOT crear otra sesión ni sobrescribir el contenido de una ya vinculada.
+
+#### Scenario: Nueva sesión preparada
+- **WHEN** un instructor autorizado programa una plantilla aprobada y sus archivos se copian correctamente
+- **THEN** Academy y Hub muestran la misma preparación y el mismo acuse del ID nuevo sin envío manual
+
+#### Scenario: Preparación incompleta o archivo fallido
+- **WHEN** el estado inicial no coincide con la plantilla o falta un archivo
+- **THEN** no se confirma sesión, credenciales, vínculo ni acuse y se conserva la reserva para recuperación segura
+
+#### Scenario: Reintento o modificación posterior
+- **WHEN** la respuesta se pierde o el instructor modifica después la preparación
+- **THEN** se recupera el vínculo existente, se distingue el contenido modificado y no se vuelve a importar automáticamente
+
+#### Scenario: Privacidad y compatibilidad
+- **WHEN** un participante, tenant ajeno o cliente anterior consulta la sesión
+- **THEN** no recibe preparación privada ni un campo no negociado; la fecha histórica desconocida no se inventa
+
 ### Requirement: Diagnóstico previo por curso
 Academy SHALL comprobar en servidor organización, actor y curso antes de ofrecer el flujo de programación. Un curso híbrido MUST NOT usar el formulario estándar y SHALL mostrar plantilla aprobada, sesión vinculada o el motivo de bloqueo con el siguiente paso autorizado.
 
@@ -47,3 +69,21 @@ La lectura y reserva SHALL denegar actores no habilitados, cuentas o membresías
 #### Scenario: Tenant o actor ajeno
 - **WHEN** se consulta o programa desde otra organización o sin autoridad sobre el curso
 - **THEN** no se devuelve el contenido del curso ni se crea una reserva o efecto externo
+
+### Requirement: Recuperación explícita de lecturas y origen del título
+Academy SHALL explicar que el título normal del aula procede de la plantilla aprobada y cuándo requiere un título abreviado. Un fallo de carga SHALL ofrecer reintentar la lectura correspondiente sin repetir una programación, decisión o activación. Los errores de red y respuestas no interpretables SHALL tener mensajes comprensibles, sin afirmar una causa remota no verificada.
+
+#### Scenario: Carga transitoria
+- **WHEN** falla la lista o el detalle de un taller
+- **THEN** el usuario recibe un mensaje recuperable y puede reintentar la lectura conservando selección y sin emitir una mutación
+
+#### Scenario: Título procedente de la plantilla
+- **WHEN** se programa una plantilla con título válido
+- **THEN** la interfaz explica y conserva ese título en Academy/Hub; una plantilla histórica demasiado larga exige un título de aula explícito
+
+### Requirement: Reproducción aislada por fuente
+El reproductor SHALL renovar su estado de carga, error y activación cuando cambia el proveedor o identificador de fuente. La cobertura sintética de MP4 y embebidos MUST NOT declararse como reproducción de los videos reales del taller.
+
+#### Scenario: Misma identidad textual con proveedor distinto
+- **WHEN** cambia YouTube a Vimeo conservando el mismo identificador textual válido para ambos
+- **THEN** no se heredan el error ni la activación del proveedor anterior

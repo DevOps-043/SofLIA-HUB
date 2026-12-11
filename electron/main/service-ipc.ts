@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { MainRuntimeState } from './runtime-state';
 import { registerLearningLiveHandlers } from '../learning-live-handlers';
+import { rendererSource } from '../ipc/renderer-source';
 
 export function registerMainServiceIpcHandlers(input: {
   services: any;
@@ -14,6 +15,11 @@ export function registerMainServiceIpcHandlers(input: {
   registerLearningLiveHandlers((url) => services.integratedBrowserService.createTab(url, true, undefined, { sensitive: true, waitForLoad: false }), (reference) => {
     if (state.pendingLearningSession?.session_id === reference.session_id && state.pendingLearningSession.organization_slug === reference.organization_slug)
       state.pendingLearningSession = null;
+  }, (event) => {
+    const source = rendererSource(event.sender, event.senderFrame, () => [state.win]);
+    try { source.assert(); return true; }
+    catch { return false; }
+    finally { source.dispose(); }
   });
   ipcMain.handle('app:get-pending-learning-session', async () => {
     // Lectura no destructiva: StrictMode puede desmontar antes de adoptar

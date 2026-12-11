@@ -16,6 +16,7 @@ export function exposeLearningLiveApi(bridge: PreloadBridge, ipc: SafeIpc): void
     open: (reference: LearningLiveSessionReference) => ipc.safeInvoke('learning-live:open', reference),
     workspace: (reference: LearningLiveSessionReference, operation: WorkspaceOperation) => ipc.safeInvoke('learning-live:workspace', { ...reference, operation }),
     getPending: () => ipc.safeInvoke('app:get-pending-learning-session'),
+    dismissPending: (reference: LearningLiveSessionReference) => ipc.safeInvoke('learning-live:dismiss-pending', reference),
     onRequested: (callback: (reference: LearningLiveSessionReference) => void) =>
       ipc.safeOn('app:learning-session', (_event: unknown, reference: LearningLiveSessionReference) => callback(reference)),
   });

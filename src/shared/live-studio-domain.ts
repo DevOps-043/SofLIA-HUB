@@ -164,7 +164,7 @@ export function projectStudioState(state: StudioState, actor: StudioActor, now: 
     members: state.members.filter((member) => Date.parse(now) - Date.parse(member.seen_at) < 90000),
     moderation: { ...state.moderation, restrictions: actor.canManage ? state.moderation.restrictions : state.moderation.restrictions[actor.id] ? { [actor.id]: state.moderation.restrictions[actor.id] } : {} },
     rooms: state.rooms.map((entry) => ({ ...entry, user_ids: actor.canManage || rooms && entry.user_ids.includes(actor.id) ? entry.user_ids : entry.user_ids.filter((user) => user === actor.id) })),
-    quizzes: state.quizzes.map(({ correct, ...quiz }) => actor.canManage ? { ...quiz, correct } : quiz),
+    quizzes: state.quizzes.filter(quiz => actor.canManage || quiz.id === state.active_quiz_id).map(({ correct, ...quiz }) => actor.canManage ? { ...quiz, correct } : quiz),
     answers: state.answers.filter((answer) => actor.canManage || answer.user_id === actor.id),
     submissions: state.submissions.filter((submission) => actor.canManage || submission.user_id === actor.id),
   };

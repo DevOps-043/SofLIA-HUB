@@ -4,9 +4,13 @@ import { logBootstrapError } from './bootstrap-steps';
 import type { MainRuntimeState } from './runtime-state';
 import type { SkillChannel } from '../../src/shared/skills/types';
 import { onAuthStateChange } from './auth-state';
+import type { LearningLiveSessionReference } from '../../src/shared/learning-live-session';
 
 export function registerServiceEvents(input: { modules: any; services: any; state: MainRuntimeState; controls: any }): void {
   const { modules, services, state } = input;
+  services.integratedBrowserService.on('learning-session-requested', (reference: LearningLiveSessionReference) => {
+    input.controls.routeLearningSessionToRenderer(reference);
+  });
   services.meetingPassiveDetectionService.on('meeting-detected', (payload: any) => {
     state.win?.webContents.send('meeting:detected', payload);
     if (Notification.isSupported()) {

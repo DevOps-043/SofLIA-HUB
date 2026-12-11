@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { getSofiaClient } from './iris/clients';
 import { getSofiaSessionUserId } from './main/sofia-session';
 import { readLearningBaseUrl } from './learning-sso';
@@ -21,7 +21,15 @@ async function readIdentity() {
   return { userId: expectedUser, accessToken: data.session.access_token };
 }
 
-export function registerLearningLiveHandlers(openTab: (url: string) => Promise<unknown>, onProcessed: (reference: LearningLiveSessionReference) => void): void {
+export function registerLearningLiveHandlers(openTab: (url: string) => Promise<unknown>, onProcessed: (reference: LearningLiveSessionReference) => void,
+  canDismissPending: (event: IpcMainInvokeEvent) => boolean = () => false): void {
+  ipcMain.handle('learning-live:dismiss-pending', async (event, input: unknown) => {
+    if (!canDismissPending(event)) return { success: false, error: 'Solicitud no autorizada.' };
+    const reference = parseLearningLiveSession(input);
+    if (!reference) return { success: false, error: 'Referencia de sesión inválida.' };
+    onProcessed(reference);
+    return { success: true };
+  });
   const pending = new Map<string, Promise<LearningLiveOpenResult>>();
   ipcMain.handle('learning-live:open', async (_event, input: unknown) => {
     const reference = parseLearningLiveSession(input);

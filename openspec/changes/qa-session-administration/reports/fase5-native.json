@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "electron": "44.9.3",
+  "checks": [
+    "Documento principal: initiator nativo, navegación cancelada y referencia exacta",
+    "Ventana nueva: referrer nativo y ventana denegada",
+    "Subframe: cancelado sin derivar aula"
+  ],
+  "events": [
+    {
+      "name": "will-navigate",
+      "isMainFrame": true,
+      "sameInitiator": true
+    },
+    {
+      "name": "blocked-subframe"
+    }
+  ],
+  "limitations": [],
+  "scope": "Eventos nativos y parser real; no app completa, instalador ni SSO remoto"
+}

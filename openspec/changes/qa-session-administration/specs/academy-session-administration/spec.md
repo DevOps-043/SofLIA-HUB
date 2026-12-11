@@ -4,6 +4,28 @@ Sustituir las intervenciones SQL del QA por consulta y edición administrativa a
 
 ## ADDED Requirements
 
+### Requirement: Apertura de aula confiable y continuidad del acceso
+Hub SHALL derivar internamente enlaces de aula estrictos procedentes del origen
+configurado de Academy sin permitir navegación web a protocolos arbitrarios.
+La referencia SHALL sobrevivir a la autenticación y no conceder permisos ni
+conectar medios. Academy SHALL ofrecer una guía accesible de recuperación.
+
+#### Scenario: Enlace del documento principal de Academy
+- **WHEN** el documento principal vigente de Academy solicita un enlace de aula válido
+- **THEN** Hub cancela su navegación web y presenta la misma sesión en su vista nativa, sin shell externo ni credenciales en el enlace
+
+#### Scenario: Fuente o destino no autorizados
+- **WHEN** el enlace viene de otro origen, subframe, redirección, perfil revocado o contiene otro comando, esquema o parámetros inválidos
+- **THEN** no se deriva al aula y se conservan las restricciones de navegación y autorización
+
+#### Scenario: Inicio de sesión y descarte
+- **WHEN** Hub necesita autenticar al usuario para una solicitud de aula
+- **THEN** informa la continuidad, conserva la referencia y vuelve a autorizarla después del login; descartarla no elimina una solicitud posterior distinta
+
+#### Scenario: Navegador externo no abre la aplicación
+- **WHEN** el usuario necesita recuperar la apertura desde Academy
+- **THEN** puede consultar cómo iniciar sesión y seleccionar la misma sesión en Hub sin que la interfaz afirme una apertura no confirmada
+
 ### Requirement: Asignaciones independientes visibles
 El sistema SHALL distinguir al instructor del curso del instructor de cada sesión sin conceder permisos por coincidencia de curso. Los mensajes SHALL ajustarse al rol y omitir información privada.
 
@@ -82,3 +104,18 @@ El sistema SHALL negociar el estado académico sin alterar la forma de las respu
 #### Scenario: Negociación y recuperación
 - **WHEN** Hub actualizado solicita lifecycle y llega una confirmación tardía o se recupera una lectura fallida
 - **THEN** recibe el estado autorizado vigente mediante la API y las invalidaciones existentes, mientras un cliente anterior recibe su contrato original
+
+### Requirement: Privacidad por audiencia y organización
+El sistema SHALL autorizar en servidor cada lectura y escritura, excluir sesiones de otros tenants de la agenda y denegar su enlace directo. El participante SHALL recibir solo documentos publicados y quizzes activos, sin claves correctas, notas del instructor, guía privada, acuse ni entregas ajenas. Añadir un archivo al material del grupo constituye su publicación; el borrador de subida no se comparte.
+
+#### Scenario: Publicación selectiva y retiro
+- **WHEN** el instructor comparte un documento sintético y activa un quiz
+- **THEN** el participante recibe únicamente sus secciones públicas y el quiz sin respuesta correcta; el retiro elimina ambos del siguiente snapshot
+
+#### Scenario: Acceso revocado durante una lectura
+- **WHEN** cambian membresía, permisos, bloqueo o publicación mientras se preparan URLs o contenido
+- **THEN** el servidor rechaza la respuesta obsoleta y Hub retira el contenido tras la denegación, sin permitir que otra respuesta anterior restaure privilegios
+
+#### Scenario: Cambio de identidad o aula
+- **WHEN** cambia la cuenta o la referencia mientras hay solicitudes pendientes
+- **THEN** Hub descarta respuestas incompatibles y no conserva la vista privada del contexto anterior

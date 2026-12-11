@@ -370,6 +370,14 @@ identidades.
 
 ## 10. Fuera de alcance / deuda conocida
 
+La fase 5 del QA de aulas conserva el flujo federado existente. El enlace del
+aula solo transporta organización e ID; no comparte cookies entre Academy y Hub
+ni incluye bearer, ticket o verificador. La solicitud permanece visible antes
+del login y se retoma con los permisos de la cuenta que finalmente se autentica.
+Cancelar SSO conserva el aula para reintentar; descartar el aula confirma su
+retiro en main mediante un canal restringido al renderer principal. Véase
+[apertura del aula](learning-live-workspace.md#apertura-desde-academy-qa-fase-5--local-2026-12-11).
+
 El inicio de sesión por WhatsApp del Hub (`electron/iris/auth/`) sigue
 exigiendo contraseña; las cuentas solo-SSO no pueden autenticarse por ese
 canal. Es una consecuencia conocida y documentada, no resuelta por este

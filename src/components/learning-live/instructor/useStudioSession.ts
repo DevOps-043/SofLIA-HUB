@@ -7,13 +7,34 @@ import { StudioAssetUrls } from '../../../services/studio-asset-urls';
 
 export function useStudioSession(reference: LearningLiveSessionReference) {
   const slug = reference.organization_slug, session = reference.session_id;
-  const [snapshot, setSnapshot] = useState<StudioSnapshot | null>(null);
+  const scope = slug + ':' + session;
+  const [scopedSnapshot, setScopedSnapshot] = useState<{ scope: string; value: StudioSnapshot } | null>(null);
+  const snapshot = scopedSnapshot?.scope === scope ? scopedSnapshot.value : null;
+  const setSnapshot = useCallback((value: StudioSnapshot | null) => {
+    setScopedSnapshot(value ? { scope, value } : null);
+  }, [scope]);
   const [error, setError] = useState('');
   const [readError,setReadError]=useState('');
   const [busy, setBusy] = useState(false);
   const [realtime, setRealtime] = useState('Conectando Realtime');
   const current = useRef<StudioSnapshot | null>(null);
   const epoch = useRef(0);
+  const requestOrder = useRef(0);
+  const acceptedOrder = useRef(0);
+  // La revisión de contenido no cambia al revocar permisos. Ordenar también las respuestas.
+  const accept = useCallback((order: number, result: Awaited<ReturnType<typeof studioOperation>>) => {
+    const denied = !result.success && ['not_ready', 'access_denied'].includes(result.code);
+    const downgraded = result.success && result.snapshot && current.current?.can_manage && !result.snapshot.can_manage;
+    // Una revocación observada invalida todas las respuestas ya solicitadas, sea cual sea su orden.
+    if (denied || downgraded) {
+      acceptedOrder.current = ++requestOrder.current;
+      if (denied) { current.current = null; assets.current.clear(); setSnapshot(null); }
+      return true;
+    }
+    if (order < acceptedOrder.current) return false;
+    acceptedOrder.current = order;
+    return true;
+  }, [setSnapshot]);
   const commandPending = useRef(false);
   const reading = useRef(false);
   const dirty = useRef(false);
@@ -27,18 +48,18 @@ export function useStudioSession(reference: LearningLiveSessionReference) {
     try {
       do {
         dirty.current = false;
+        const order = ++requestOrder.current;
         const result = await studioOperation({ organization_slug: slug, session_id: session }, { type: 'snapshot' });
-        if (generation !== epoch.current) return;
+        if (generation !== epoch.current || !accept(order, result)) return;
         if (!result.success || !result.snapshot) {
           setReadError(result.success ? 'Learning no devolvió el estado del estudio.' : result.error);
-          if (!result.success && ['not_ready', 'access_denied'].includes(result.code)) { current.current = null; setSnapshot(null); }
           return;
         }
         setReadError('');
-        if (!current.current || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, result.snapshot), Date.now()); setSnapshot(current.current); }
+        if (!current.current || result.snapshot.user_id !== current.current.user_id || result.snapshot.can_manage !== current.current.can_manage || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, result.snapshot), Date.now()); setSnapshot(current.current); }
       } while (dirty.current);
     } finally { if (generation === epoch.current) reading.current = false; }
-  }, [slug, session]);
+  }, [slug, session, accept, setSnapshot]);
   const subscribe = useCallback(async () => {
     if(watching.current)return;
     if(!current.current){setRealtime('Realtime no disponible');return;}
@@ -56,22 +77,24 @@ export function useStudioSession(reference: LearningLiveSessionReference) {
     const generation = epoch.current;
     commandPending.current = true; setBusy(true); setError('');
     try {
+      const order = ++requestOrder.current;
       const result = await studioCommand({ organization_slug: slug, session_id: session }, current.current.state.revision, command, id);
-      if (generation !== epoch.current) return false;
+      if (generation !== epoch.current || !accept(order, result)) return false;
       if (!result.success || !result.snapshot) {
         if (result.success || result.code !== 'conflict' || command.type !== 'presence') setError(result.success ? 'Learning no confirmó la acción.' : result.error);
         await refresh(); return false;
       }
-      if (!current.current || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, result.snapshot), Date.now()); setSnapshot(current.current); }
+      if (!current.current || result.snapshot.user_id !== current.current.user_id || result.snapshot.can_manage !== current.current.can_manage || result.snapshot.state.revision >= current.current.state.revision) { current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, result.snapshot), Date.now()); setSnapshot(current.current); }
       return true;
     } finally { if (generation === epoch.current) { commandPending.current = false; setBusy(false); } }
-  }, [slug, session, refresh]);
+  }, [slug, session, refresh, accept, setSnapshot]);
   const askTutor = useCallback(async (postId: string) => {
     const generation = epoch.current;
     const userId = current.current?.user_id;
     if (!userId) return STUDIO_TUTOR_UNAVAILABLE;
+    const order = ++requestOrder.current;
     const result = await studioOperation({ organization_slug: slug, session_id: session }, { type: 'soflia_public', post_id: postId });
-    if (generation !== epoch.current || current.current?.user_id !== userId) return STUDIO_TUTOR_UNAVAILABLE;
+    if (generation !== epoch.current || !accept(order, result) || current.current?.user_id !== userId) return STUDIO_TUTOR_UNAVAILABLE;
     if (!result.success) return result.error;
     const updated = result.snapshot;
     if (!updated || updated.user_id !== userId ||
@@ -79,11 +102,11 @@ export function useStudioSession(reference: LearningLiveSessionReference) {
       await refresh();
       return STUDIO_TUTOR_UNAVAILABLE;
     }
-    if (updated.state.revision >= current.current.state.revision) {
+    if (updated.can_manage !== current.current.can_manage || updated.state.revision >= current.current.state.revision) {
       current.current = assets.current.normalize(keepConfirmedSessionStatus(current.current, updated), Date.now());
       setSnapshot(current.current);
     }
-  }, [slug, session, refresh]);
+  }, [slug, session, refresh, accept, setSnapshot]);
   const reconnect=useCallback(async()=>{
     if(reconnecting.current||watching.current)return;
     reconnecting.current=true;const generation=epoch.current;setError('');

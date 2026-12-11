@@ -59,3 +59,15 @@ describe('documentos de sesión en Hub',()=>{
     expect(screen.queryByRole('button',{name:/Compartir con el grupo/})).not.toBeInTheDocument();
   });
 });
+
+it('antes de compartir y después del retiro no representa el material del participante',()=>{
+  const value=runtime(false);delete value.snapshot.state.engine_preparation;
+  const view=render(<StudioRuntimeContext.Provider value={value}><ParticipantActivities onPractice={vi.fn()} /></StudioRuntimeContext.Provider>);
+  fireEvent.click(screen.getByRole('tab',{name:/Materiales/}));
+  expect(screen.queryByText('Contenido público')).not.toBeInTheDocument();
+  const published={...value,snapshot:{...value.snapshot,published_documents:[{id:'document',kind:'assessment' as const,title:'Instrumento',sections:[{heading:'Consigna',body:'Contenido público'}]}]}};
+  view.rerender(<StudioRuntimeContext.Provider value={published}><ParticipantActivities onPractice={vi.fn()} /></StudioRuntimeContext.Provider>);
+  expect(screen.getByText('Contenido público')).toBeInTheDocument();expect(screen.queryByText('SOLUCION_RESERVADA')).not.toBeInTheDocument();
+  view.rerender(<StudioRuntimeContext.Provider value={value}><ParticipantActivities onPractice={vi.fn()} /></StudioRuntimeContext.Provider>);
+  expect(screen.queryByText('Contenido público')).not.toBeInTheDocument();
+});

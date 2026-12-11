@@ -48,3 +48,41 @@
 - [x] 7.3 Publicar Academy y Architect, verificar el commit publicado en Netlify y dejar Hub en main sin instalador.
 - [x] 7.4 Actualizar matriz y evidencia operativa sin cerrar los casos reales pendientes.
 - [ ] 7.5 Configurar el webhook auténtico de la app Zoom Video SDK; falta el secreto de suscripción en Functions.
+
+## 8. Fase 5 · P1 de apertura y autenticación
+
+- [x] 8.1 Inspeccionar ambos consumidores, reproducir la causa y especificar el límite de confianza.
+- [x] 8.2 Derivar enlaces de aula confiables al router nativo sin ampliar esquemas ni abrir medios.
+- [x] 8.3 Mostrar la solicitud durante el login y descartar la referencia pendiente mediante el contrato IPC completo.
+- [x] 8.4 Añadir guía de apertura y recuperación accesible en Academy, con traducciones.
+- [x] 8.5 Cubrir navegación, autenticación y casos adversos con regresiones y QA visual local sintéticos.
+- [x] 8.6 Ejecutar verificación y revisión propias; actualizar matriz, documentación y evidencia sin desplegar.
+
+## 9. Fase 6 · P1 de preparación automática
+
+- [x] 9.1 Inspeccionar creación, persistencia y lectura de preparación y especificar brechas verificadas.
+- [x] 9.2 Reforzar la finalización atómica y persistir acuse sin alterar sesiones históricas.
+- [x] 9.3 Mostrar estado de preparación autorizado en Academy y Hub con compatibilidad negociada.
+- [x] 9.4 Cubrir programación nueva, integridad, reintentos, privacidad y lectura con datos sintéticos.
+- [x] 9.5 Ejecutar verificación local, revisión propia y QA visual; actualizar matriz y evidencia sin desplegar.
+
+## 10. Fase 7 · P1 de privacidad y aislamiento
+
+- [x] 10.1 Reproducir brechas y cubrir rutas HTTP/SQL con instructor, participante y tenant sintéticos.
+- [x] 10.2 Garantizar proyección por publicación y revalidación antes de entregar contenido privado.
+- [x] 10.3 Proteger transporte y UI de Hub ante identidad/permisos cambiados y respuestas tardías.
+- [x] 10.4 Verificar regresiones locales, revisar diff y actualizar documentación, matriz y evidencia.
+
+## 11. Fase 8 · P2 de recuperación, título y medios
+
+- [x] 11.1 Reproducir mensajes de carga y cambios de proveedor; documentar alcance desde la matriz.
+- [x] 11.2 Añadir recuperación explícita de lecturas sin repetir mutaciones y explicar el título desde la plantilla.
+- [x] 11.3 Verificar reproducción sintética y contratos de MP4/YouTube/Vimeo, conservando IDs y contenido.
+- [x] 11.4 Ejecutar comprobaciones locales, revisar diff y actualizar matriz/evidencia sin publicar.
+
+## 12. Integración de fases 5–8
+
+- [x] 12.1 Registrar migración aplicada según confirmación del usuario en SofLIA Learning.
+- [ ] 12.2 Conciliar main remoto conservando evidencia y corrección de webhook, revisar diff del conjunto.
+- [ ] 12.3 Verificar regresiones ampliadas y gate con Python 3.12 disponible.
+- [ ] 12.4 Integrar y comprobar despliegue de Academy; registrar entrega de Hub y pendientes del piloto.

@@ -2,16 +2,19 @@ import { useStudioRuntime } from './StudioRuntimeContext';
 import { LiveIcon } from '../LiveIcon';
 import { StudioPreparationDocument } from './StudioPreparationDocument';
 import './studio-preparation.css';
+import { PreparationDeliveryNotice } from '../PreparationDeliveryNotice';
 
 /** Las notas se muestran fuera de las escenas que componen la salida audiovisual. */
 export function StudioConductionPanel() {
   const runtime = useStudioRuntime();
   const snapshot = runtime?.snapshot;
   const preparation = snapshot?.state.engine_preparation;
-  if (!runtime || !snapshot?.can_manage || !preparation) return null;
+  if (!runtime || !snapshot?.can_manage) return null;
+  if (!preparation) return <PreparationDeliveryNotice delivery={snapshot.preparation_delivery} refresh={() => void runtime.refresh()} />;
 
   const scenes = new Map(snapshot.state.scenes.map(scene => [scene.id, scene]));
   return <section aria-label="Preparación del instructor" className="studio-preparation">
+    <PreparationDeliveryNotice delivery={snapshot.preparation_delivery} refresh={() => void runtime.refresh()} />
     <header className="studio-preparation-heading">
       <span className="studio-tool-icon"><LiveIcon name="book" /></span>
       <div><h3>Preparación de la sesión</h3><p>{preparation.blocks.length} {preparation.blocks.length === 1 ? 'bloque' : 'bloques'} · {preparation.minutes} min</p></div>

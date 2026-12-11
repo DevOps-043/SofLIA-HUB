@@ -86,3 +86,68 @@ Consulta [casos cubiertos, evidencia y bloqueos](fase-4-programacion-hibrida-aca
 Queda pendiente la pasada real después de un despliegue autorizado y la nueva
 entrega aprobada desde Architect. Continúan los P1 de apertura/autenticación,
 preparación y privacidad, además del QA audiovisual real de fases 1/2.
+
+## 8. Resolución local del P1 de apertura y autenticación
+
+La fase 5 corrige el bloqueo del enlace nativo dentro del navegador integrado
+desde el origen Academy configurado. Hub conserva el aula durante el login y
+retira la petición solo tras confirmar su descarte, sin borrar otra más reciente.
+Academy ofrece una guía accesible para permitir apertura, usar la misma cuenta
+o recuperar la sesión desde la agenda nativa. El enlace no concede permisos ni
+comparte credenciales. Consulta [cobertura y evidencia local](fase-5-apertura-autenticacion.md).
+
+El código está verificado localmente en Academy y Hub; **no desplegado** en esta
+fase. Falta el recorrido Chrome/Windows → instalación actualizada → login real
+→ misma aula, con cuenta QA confirmada y cuenta de otra organización denegada.
+Estar en main no actualiza Hub instalado. Continúan preparación automática nueva,
+privacidad/aislamiento, el ciclo audiovisual pendiente del webhook y los P2.
+
+## 9. Resolución local del P1 de preparación automática
+
+La fase 6 conserva el depósito automático al programar una plantilla nueva,
+refuerza su integridad transaccional y añade acuse visible para el instructor en
+Academy y Hub. Un fallo de preparación/archivo no confirma una sesión parcial.
+Los reintentos consultan el vínculo existente y preservan trabajo posterior.
+Consulta [cobertura, evidencia y límites](fase-6-preparacion-automatica.md).
+
+El P1 está implementado localmente. Falta una plantilla nueva real aprobada,
+migración/despliegue autorizados y verificar la carga automática sin envío manual
+con la misma cuenta en ambas aplicaciones. No se reenvió contenido ni se alteró
+la sesión histórica. Siguen privacidad/aislamiento con participante QA y Empresa
+Demo, apertura/login operativo, webhook audiovisual y P2.
+
+## 10. Resolución local del P1 de privacidad y aislamiento
+
+La fase 7 verifica publicación selectiva y aislamiento mediante rutas reales,
+snapshot, transporte y UI con identidades/tenants sintéticos. Corrige quizzes
+inactivos en payload y respuestas obsoletas durante firma, consulta de acuse o
+cambios de permisos. Filtro de agenda/tenant y exclusión de notas/guía ya correctos
+en los casos cubiertos. [QA-F7-01 a QA-F7-08](fase-7-privacidad-aislamiento.md).
+
+Sin despliegue ni SQL remoto. Mantener separados: plantilla real/preparación
+automática nueva, apertura/login instalado, participante QA/Empresa Demo, webhook,
+publicación regenerada de Architect y P2 de medios/título/errores transitorios.
+El bloqueo Zoom sigue con el compañero. Las copias de consulta del repositorio
+original permanecen intactas; la evidencia actual está en este worktree.
+
+## 11. Resolución local del P2 de recuperación, título y medios
+
+La fase 7 quedó completa localmente y sus pruebas reales conservan su bloqueo.
+La fase 8 continúa con los P2: recuperación explícita de cargas fallidas sin
+duplicar efectos, origen del título aprobado visible y cambio de fuente del
+reproductor sin heredar activación/error. MP4 sintético reproducido en Chromium;
+YouTube/Vimeo con contratos y respuestas simuladas. [QA-F8-01 a QA-F8-06](fase-8-recuperacion-titulo-medios.md).
+
+La siguiente pasada de cierre requiere evidencia operativa: nueva publicación
+aprobada de Architect, plantilla/sesión nueva, instalación/login y perfiles QA
+separados, reproducción de videos reales y webhook auténtico. Estas acciones no
+se ejecutaron ni se autorizaron por inferencia. Originales intactos; documentación
+vigente de esta continuación en los worktrees de QA.
+
+## 12. Continuación de entrega autorizada
+
+El usuario confirmó la aplicación de 20261211120000_hybrid_preparation_receipt.sql
+en SofLIA Learning. Integrar fases 5–8 preservando los cambios recientes de main
+y comprobar la publicación antes del QA operativo. La ejecución SQL se registra
+por confirmación del usuario, sin una nueva ejecución ni comprobación remota.
+[Seguimiento](../../../openspec/changes/qa-session-administration/reports/integracion-fases-5-8.md).

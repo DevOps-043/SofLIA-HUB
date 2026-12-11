@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "network": "solo loopback; respuestas embebidas simuladas, sin peticiones a proveedores",
+  "recovery": {
+    "list": true,
+    "detail": true,
+    "mutations": 0
+  },
+  "mobileNoOverflow": true,
+  "nativeMp4": {
+    "duration": 2,
+    "completed": 1,
+    "progress": 7
+  },
+  "embeddedContracts": [
+    "www.youtube.com",
+    "player.vimeo.com"
+  ]
+}

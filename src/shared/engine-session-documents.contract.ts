@@ -56,4 +56,4 @@ export type EngineSessionDocument = z.infer<typeof engineSessionDocumentSchema>;
 export const publishedSessionDocumentSchema = z.object({
   id: text(200), kind: engineDocumentKindSchema, title: text(160),
   sections: z.array(engineDocumentSectionSchema).min(1).max(200),
-}).strict();
+}).strict().refine(document => publicKinds.has(document.kind), 'El documento es exclusivo del instructor.');

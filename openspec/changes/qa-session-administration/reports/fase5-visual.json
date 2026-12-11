@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "actualComponents": true,
+  "mobileNoOverflow": true,
+  "keyboardDismiss": true,
+  "privateIdHidden": true,
+  "network": "solo loopback; autenticación sintética"
+}

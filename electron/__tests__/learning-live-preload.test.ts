@@ -20,9 +20,13 @@ describe('contrato preload de clases Learning', () => {
       unwatchStudio: () => Promise<unknown>;
       onStudioEvent: (cb: () => void) => () => void;
       getPending: () => Promise<unknown>; onRequested: (cb: () => void) => () => void;
+      dismissPending: (ref: { organization_slug: string; session_id: string }) => Promise<unknown>;
     };
     const ref = { organization_slug: 'acme', session_id: '00000000-0000-4000-8000-000000000031' };
     await api.open(ref); await api.getPending(); api.onRequested(() => {});
+    await api.dismissPending(ref);
+    expect(ipc.safeInvoke).toHaveBeenCalledWith('learning-live:dismiss-pending', ref);
+    expect(ALLOWED_IPC_CHANNELS).toContain('learning-live:dismiss-pending');
     await api.workspace(ref, { type: 'snapshot' });
     await api.studio(ref, { type: 'snapshot' });
     await api.watchStudio(ref); await api.unwatchStudio(); api.onStudioEvent(() => {});
