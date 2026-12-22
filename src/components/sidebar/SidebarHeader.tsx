@@ -1,3 +1,4 @@
+import hubLogo from '../../assets/hub.png';
 export function SidebarHeader({ isOpen, onToggle, compactOnly = false }: { isOpen: boolean; onToggle: () => void; compactOnly?: boolean }) {
   return (
     <div
@@ -7,7 +8,7 @@ export function SidebarHeader({ isOpen, onToggle, compactOnly = false }: { isOpe
       {isOpen ? (
         <div className="flex w-full items-center justify-between min-w-0">
           <div className="flex min-w-0 items-center gap-2.5 overflow-hidden whitespace-nowrap">
-            <img src="./assets/Icono.png" alt="Soflia Hub" className="h-6 w-6 shrink-0 object-contain" />
+            <img src={hubLogo} alt="Soflia Hub" className="h-6 w-6 shrink-0 object-contain" />
             <div className="min-w-0 leading-tight">
               <p className="truncate text-[13.5px] font-bold tracking-tight text-[#0A2540] dark:text-white">Soflia Hub</p>
             </div>
@@ -34,7 +35,7 @@ export function SidebarHeader({ isOpen, onToggle, compactOnly = false }: { isOpe
           aria-label={compactOnly ? 'Menú compacto por el ancho disponible' : 'Expandir menú'}
           disabled={compactOnly}
         >
-          <img src="./assets/Icono.png" alt="Soflia Hub" className="h-7 w-7 object-contain transition-transform group-hover:scale-105" />
+          <img src={hubLogo} alt="Soflia Hub" className="h-7 w-7 object-contain transition-transform group-hover:scale-105" />
         </button>
       )}
     </div>

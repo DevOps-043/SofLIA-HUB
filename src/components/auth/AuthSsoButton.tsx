@@ -1,3 +1,4 @@
+import hubLogo from '../../assets/hub.png';
 import { AnimatePresence, motion } from 'framer-motion';
 
 interface AuthSsoButtonProps {
@@ -42,7 +43,7 @@ export function AuthSsoButton({ disabled, error, pending, onCancel, onStart }: A
           </>
         ) : (
           <>
-            <img src="./assets/Icono.png" alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />
+            <img src={hubLogo} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />
             <span>Continuar con SofLIA Academy</span>
           </>
         )}

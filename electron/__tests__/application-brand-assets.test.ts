@@ -12,6 +12,8 @@ describe('recursos de marca y distribución de Soflia Hub', () => {
     const logo = await sharp('public/assets/Icono.png').metadata();
     expect(logo).toMatchObject({ width: 1024, height: 1024, hasAlpha: true });
     expect(readFileSync('build/installer/sources/Icono.png').equals(readFileSync('public/assets/Icono.png'))).toBe(true);
+    const thumbnail = await sharp('public/assets/Icono.png').resize(256, 256).raw().toBuffer();
+    expect((await sharp('src/assets/hub.png').raw().toBuffer()).equals(thumbnail)).toBe(true);
     const master = await sharp('public/assets/icon.png').metadata();
     expect(master).toMatchObject({ width: 1024, height: 1024, hasAlpha: true });
     const { data } = await sharp('public/assets/icon.png').ensureAlpha().raw().toBuffer({ resolveWithObject: true });

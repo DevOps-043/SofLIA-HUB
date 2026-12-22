@@ -4,7 +4,7 @@ Estado vigente. El nudo de vidrio azul y turquesa identifica la aplicación. Los
 
 ## Recurso compartido
 
-[Icono.png](../../public/assets/Icono.png) es la imagen transparente de 1024 px que usan el arranque, el acceso, la barra lateral, las pestañas y el instalador. Proviene de apps/web/public/evolution-glass.webp en SofLIA Academy. Para reproducirla se recorta la transparencia con Sharp y se ajusta a un cuadrado transparente con fit contain. Con 256 px el resultado debe coincidir con apps/web/public/products/hub.png.
+[Icono.png](../../public/assets/Icono.png) es el original transparente de 1024 px del instalador y los iconos. El generador también produce [hub.png](../../src/assets/hub.png) a 256 px para la carga, el acceso, las barras lateral y de título, las pestañas y el favicon. Vite añade una huella del contenido al nombre compilado para evitar que Electron reutilice el logo anterior. El símbolo que lleva el robot en el casco se conserva en todas sus expresiones, en las miniaturas y en el navegador integrado. Proviene de apps/web/public/evolution-glass.webp en SofLIA Academy. Para reproducirla se recorta la transparencia con Sharp y se ajusta a un cuadrado transparente con fit contain. Con 256 px el resultado debe coincidir con apps/web/public/products/hub.png.
 
 ## Actualización y pruebas
 

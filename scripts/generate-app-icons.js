@@ -62,6 +62,8 @@ async function main() {
     throw new Error(`No se encontro el logotipo base: ${SOURCE}`);
   }
 
+  // Vite versiona esta miniatura para invalidar la caché de la interfaz.
+  await sharp(SOURCE).resize(256, 256).png().toFile(path.join(ROOT, 'src/assets/hub.png'));
   const master = await buildSquareMaster();
   fs.writeFileSync(MASTER_PNG, master);
 

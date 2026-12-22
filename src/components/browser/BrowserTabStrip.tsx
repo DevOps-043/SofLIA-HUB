@@ -1,3 +1,4 @@
+import hubLogo from '../../assets/hub.png';
 import '../../styles/window-chrome.css';
 import { HubGlyph } from '../ui/HubGlyph';
 import { IconGlyph } from '../ui/IconGlyph';
@@ -50,7 +51,7 @@ function TabFavicon({ url, isLoading, isDetached, active, isSuspended }: { url: 
   }, [url]);
 
   if (isBrowserHomeUrl(url)) {
-    return <img src="assets/Icono.png" alt="" className="h-3.5 w-4 shrink-0 object-contain pointer-events-none" />;
+    return <img src={hubLogo} alt="" className="h-3.5 w-4 shrink-0 object-contain pointer-events-none" />;
   }
 
   if (isLoading) {

@@ -1,3 +1,4 @@
+import hubLogo from '../../assets/hub.png';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserTabStrip } from '../../components/browser/BrowserTabStrip';
@@ -9,7 +10,7 @@ describe('BrowserTabStrip', () => {
     render(<BrowserTabStrip tabs={[{ id: 'home', title: 'Inicio', url: BROWSER_HOME_URL, isLoading: false, error: null, isSuspended: false, isDetached: false }]}
       activeTabId="home" secondaryTabId={null} viewMode="single" onActivateTab={vi.fn()} onCloseTab={vi.fn()} onCreateTab={vi.fn()} onSetViewMode={vi.fn()} />);
     const image = screen.getByRole('tab', { name: /Inicio/ }).querySelector('img');
-    expect(image?.getAttribute('src')).toBe('assets/Icono.png');
+    expect(image?.getAttribute('src')).toBe(hubLogo);
   });
   const tabs: IntegratedBrowserTabState[] = [
     { id: 'tab-1', title: 'Pestaña 1', url: 'https://example.com/1', isLoading: false, error: null, isSuspended: false, isDetached: false },

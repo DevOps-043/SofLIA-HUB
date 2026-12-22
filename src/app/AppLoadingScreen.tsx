@@ -1,9 +1,8 @@
+import hubLogo from '../assets/hub.png';
 import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { ThemeMode } from '../hooks/useTheme';
 import startupSoundSrc from '../assets/audio/soflia-startup.mp3';
-
-const LOGO_SRC = './assets/Icono.png';
 
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
 const STARTUP_SOUND_VOLUME = 0.62;
@@ -234,7 +233,7 @@ function LogoIgnition({ colorScheme, exitTarget, isExiting, reducedMotion }: { c
       />
 
       <motion.img
-        src={LOGO_SRC}
+        src={hubLogo}
         alt="Soflia Hub"
         className="relative h-56 w-56 object-contain"
         style={{ filter: logoFilter }}

@@ -1,3 +1,4 @@
+import hubLogo from '../../assets/hub.png';
 import { AgentActivityButton } from '../agents/AgentActivityButton';
 import { WindowControls } from './WindowControls';
 import '../../styles/window-chrome.css';
@@ -11,7 +12,7 @@ export function AppTitleBar() {
     >
       <div className="flex items-center [app-region:no-drag] [-webkit-app-region:no-drag]">
         <img
-          src="/assets/icono.ico"
+          src={hubLogo}
           alt="SofLIA"
           className="h-4.5 w-4.5 rounded-md object-contain transition-transform duration-200 hover:scale-105"
           onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}

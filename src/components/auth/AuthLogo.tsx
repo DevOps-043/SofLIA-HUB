@@ -1,3 +1,4 @@
+import hubLogo from '../../assets/hub.png';
 import { motion } from 'framer-motion';
 
 const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
@@ -19,7 +20,7 @@ export function AuthLogo() {
           transition={{ delay: 0.08, duration: 0.5, ease: EASE_OUT_EXPO }}
         />
         <motion.img
-          src="./assets/Icono.png"
+          src={hubLogo}
           alt="SofLIA Hub"
           className="relative w-full h-full object-contain"
           style={{ filter: 'drop-shadow(0 0 22px rgba(0, 212, 179, 0.28)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.34))' }}
