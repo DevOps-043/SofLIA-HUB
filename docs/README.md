@@ -106,3 +106,7 @@ contenido no es normativo y no debe cargarse automaticamente en agentes.
 
 Toda funcionalidad que cambie contratos, datos, IPC o comportamiento visible
 debe actualizar el documento canonico correspondiente en el mismo cambio.
+
+## Identidad de escritorio
+
+El [logotipo y los iconos de distribución](operations/identidad-hub.md) se generan desde el mismo render de Hub que usa Academy.

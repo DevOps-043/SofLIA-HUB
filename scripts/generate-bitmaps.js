@@ -44,7 +44,7 @@ async function renderBrandSources() {
     <rect x="48" y="197" width="244" height="138" rx="25" fill="url(#glass)" stroke="#FFFFFF" stroke-width="2"/>
     <g fill="#0A2540" fill-opacity=".24"><rect x="78" y="225" width="100" height="8" rx="4"/><rect x="78" y="247" width="182" height="5" rx="2.5"/><rect x="78" y="263" width="153" height="5" rx="2.5"/></g>
     <path d="M78 302 L110 280 L140 296 L178 274 L206 288 L263 259" fill="none" stroke="#00D4B3" stroke-width="4"/>
-    ${brandMark(282, 408, 52, 66)}
+    ${brandMark(282, 415, 52, 52)}
     <rect x="75" y="592" width="226" height="85" rx="23" fill="url(#glass)" stroke="#FFFFFF" stroke-width="2"/>
     <circle cx="115" cy="634" r="16" fill="#0A2540"/>
     <path d="M108 634 L113 639 L123 628" stroke="#00D4B3" stroke-width="3" fill="none"/>
@@ -54,7 +54,7 @@ async function renderBrandSources() {
   await sharp(welcome).png().toFile(path.join(SRC_DIR, 'welcome-scene.png'));
   await sharpToBmp(sharp(welcome), path.join(BUILD_DIR, 'welcome-scene.bmp'));
   const sidebarBase = svg(164, 314, `
-    ${brandMark(22, 32, 28, 36)}
+    ${brandMark(22, 36, 28, 28)}
     <path d="M0 258 C44 222 66 269 111 230 C132 212 148 202 164 199" fill="none" stroke="#00D4B3" stroke-opacity=".2"/>
     <circle cx="21" cy="247" r="3" fill="#00D4B3" fill-opacity=".7"/>
     <circle cx="75" cy="248" r="2" fill="#FFFFFF" fill-opacity=".35"/>
@@ -69,7 +69,7 @@ async function renderBrandSources() {
   await sharp(sidebarBase).png().toFile(path.join(SRC_DIR, 'sidebar.png'));
 
   const uninstallBase = svg(164, 314, `
-    ${brandMark(22, 32, 28, 36)}
+    ${brandMark(22, 36, 28, 28)}
     <path d="M0 250 C50 215 98 269 164 214" fill="none" stroke="#00D4B3" stroke-opacity=".16"/>
     <rect x="20" y="91" width="34" height="2" rx="1" fill="#6C757D"/>
     <text x="20" y="124" fill="#FFFFFF" font-family="Inter,Segoe UI,Arial" font-size="23" font-weight="700">Soflia Hub</text>
@@ -83,7 +83,7 @@ async function renderBrandSources() {
     <rect y="55" width="150" height="2" fill="#00D4B3"/>
     <text x="12" y="25" fill="#0A2540" font-family="Inter,Segoe UI,Arial" font-size="12" font-weight="700">Soflia Hub</text>
     <text x="12" y="40" fill="#6C757D" font-family="Inter,Segoe UI,Arial" font-size="8">TU ESPACIO DE IA</text>
-    ${brandMark(124, 12, 18, 25)}
+    ${brandMark(122, 14, 22, 22)}
   `, '#FFFFFF');
   await sharp(headerBase).png().toFile(path.join(SRC_DIR, 'header.png'));
 
@@ -93,7 +93,7 @@ async function renderBrandSources() {
     <path d="M386 208 L400 218 L386 228" fill="none" stroke="#00D4B3" stroke-width="2"/>
     <text x="330" y="52" text-anchor="middle" fill="#0A2540" font-family="Inter,Segoe UI,Arial" font-size="24" font-weight="700">Soflia Hub</text>
     <text x="330" y="75" text-anchor="middle" fill="#6C757D" font-family="Inter,Segoe UI,Arial" font-size="12">Arrastra la aplicacion a Aplicaciones</text>
-    ${brandMark(311, 96, 38, 48)}
+    ${brandMark(311, 101, 38, 38)}
     <text x="330" y="362" text-anchor="middle" fill="#6C757D" fill-opacity=".75" font-family="Inter,Segoe UI,Arial" font-size="10">Runtime privado de Python incluido</text>
   `, '#F4FAF9');
   await sharp(dmgBase).png().toFile(path.join(BUILD_DIR, 'dmg-background.png'));
@@ -158,6 +158,7 @@ async function sharpToBmp(pipeline, outPath) {
 async function generateBitmaps() {
   console.log('[Instalador] Generando recursos visuales Soflia Hub...');
   try {
+    fs.copyFileSync(path.join(ROOT, 'public/assets/Icono.png'), path.join(SRC_DIR, 'Icono.png'));
     await renderBrandSources();
     // Generate Header (NSIS: 150x57)
     await sharpToBmp(

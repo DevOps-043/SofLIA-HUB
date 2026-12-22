@@ -74,7 +74,7 @@
       filter: ["**/*"],
     },
   ],
-  // Icono.png es el logotipo vertical que usa la UI; los empaquetadores
+  // Icono.png es el logotipo de Hub que usa la UI; los empaquetadores
   // exigen iconos cuadrados, por eso apuntan al master generado por
   // `node scripts/generate-app-icons.js`.
   mac: {

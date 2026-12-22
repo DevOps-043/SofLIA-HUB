@@ -1,8 +1,7 @@
 /**
  * Genera los iconos de aplicacion a partir del logotipo de marca.
  *
- * `public/assets/Icono.png` es el logotipo vertical transparente que la UI
- * renderiza con object-contain, asi que no puede volverse cuadrado. Los
+ * Icono.png contiene el nudo transparente de SofLIA Hub. Los
  * empaquetadores si exigen iconos cuadrados: NSIS rechaza cualquier .ico con
  * lado menor a 256 y macOS pide al menos 512x512 para construir el .icns.
  *
@@ -69,7 +68,9 @@ async function main() {
   const frames = await Promise.all(
     ICO_SIZES.map((size) => sharp(master).resize(size, size).png().toBuffer()),
   );
-  fs.writeFileSync(ICO, await pngToIco(frames));
+  const windows = await pngToIco(frames);
+  fs.writeFileSync(ICO, windows);
+  fs.writeFileSync(path.join(ASSETS, 'icono_new.ico'), windows);
 
   console.log(`[icons] ${path.relative(ROOT, MASTER_PNG)} ${MASTER_SIZE}x${MASTER_SIZE}`);
   console.log(`[icons] ${path.relative(ROOT, ICO)} ${ICO_SIZES.join(', ')}`);
