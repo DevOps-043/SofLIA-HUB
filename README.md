@@ -1,8 +1,17 @@
-# Soflia Hub
+# SofLIA Hub
 
-Aplicación de escritorio Electron para operaciones asistidas por IA: WhatsApp,
-Google Workspace, reuniones, monitoreo, memoria, automatización de escritorio y
-gestión operativa para equipos hispanohablantes.
+SofLIA Hub es la aplicación de escritorio para trabajar con SofLIA, navegar,
+gestionar proyectos, conectar herramientas como WhatsApp y Google Workspace y
+participar en las clases en directo de SofLIA Academy. Usa Electron y React.
+
+## Cambios recientes
+
+- **Aula síncrona de Academy.** La agenda muestra las sesiones disponibles según la organización y el rol. El instructor dispone de un estudio con escenas, materiales, salas, prácticas y cuestionarios. El participante puede abrir el aula desde Academy o la agenda de Hub. La programación y los permisos se administran en Academy. [Aula de sesiones](docs/architecture/learning-live-workspace.md).
+- **Cuestionarios y métricas.** La versión 1.0.1 permite combinar hasta 20 preguntas de elección única y respuesta abierta, guardar el cuestionario en Academy, publicarlo durante la clase y consultar la participación y los aciertos por pregunta. [Historial de versiones](CHANGELOG.md#101---2026-12-14).
+- **Teleprompter.** El panel Conducción abre el guion en una ventana flotante con controles de lectura y atajos cuando la sesión dispone de preparación. [Teleprompter del instructor](openspec/changes/extend-live-session-preparation/reports/teleprompter.md).
+- **Grabaciones.** El estudio consulta el estado y las grabaciones disponibles según los permisos de la sesión. El alcance de publicación y la aparición en el dashboard se gestionan en Academy. [Grabación y repeticiones](docs/operations/webinar-recordings.md).
+- **Identidad de escritorio.** El logotipo azul y turquesa de Hub se usa en el acceso, las barras, las pestañas, los iconos y los instaladores. El avatar de SofLIA conserva su identidad. [Identidad de Hub](docs/operations/identidad-hub.md).
+- **Notas del curso en desarrollo local.** El editor permite guardar notas en el cuaderno de Academy, filtrar por lección y consultar los apuntes generados en modo de solo lectura. Queda pendiente la comprobación en una sesión real. [Editor de notas](src/components/learning-live/participant/notes/).
 
 ## Inicio rápido
 
@@ -66,6 +75,7 @@ En release cada variable se alimenta de un secret homónimo del repositorio. Tod
 npm run typecheck
 npm run test
 npm run verify:pr
+npm run docs:check
 node scripts/quality/check-release-env.mjs
 ```
 
